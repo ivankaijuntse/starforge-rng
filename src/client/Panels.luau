@@ -211,10 +211,10 @@ function Panels.renderIndex(
 				formatNumber(entry.incomePerSecond),
 				entry.bestMutation or "None",
 				entry.timesRolled,
-				entry.oddsPercent
+				entry.displayOddsPercent
 			)
 		else
-			row.Text = string.format("??? (%s)\nodds %.4f%%", entry.tierDisplayName, entry.oddsPercent)
+			row.Text = string.format("??? (%s)\nodds %.4f%%", entry.tierDisplayName, entry.displayOddsPercent)
 		end
 	end
 	for index = #entries + 1, #refs.indexRows do
