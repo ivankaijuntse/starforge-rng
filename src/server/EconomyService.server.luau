@@ -4,15 +4,14 @@
 -- GetState/StateSync remotes, and every timestamp (server clock only --
 -- clients never supply amounts or times, AGENTS.md).
 --
--- State ownership seam: PlayerStates is the in-memory registry. On join
--- a fresh default state is registered only if nothing is registered yet
--- (pre-DataStore behavior; progress resets each session). When T8
--- lands, DataService registers the loaded state and this default
--- registration is removed; applyOffline below is idempotent per join,
--- so whichever service credits offline gains first, the other sees a
--- zero absence. On leave lastSeenAt is stamped before unregistering;
--- T8 must save from the registry before/without depending on this
--- handler's order.
+-- State ownership seam: PlayerStates is the in-memory registry and
+-- DataService (T8) is its only registrar: it registers the loaded
+-- save and credits offline gains against it. This service registers
+-- no pre-load default, so no progress is made on a state the load
+-- would replace; the tick and GetState only touch players whose
+-- save DataService has loaded (isLoaded). On leave lastSeenAt is
+-- stamped before unregistering; DataService saves from its own
+-- record without depending on this handler's order.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +20,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 local Types = require(ReplicatedStorage:WaitForChild("Types"))
 
+local DataService = require(script.Parent:WaitForChild("DataService"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local HandlerCore = require(script.Parent:WaitForChild("HandlerCore"))
 local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
@@ -63,6 +63,7 @@ end
 -- specs pin it; this script supplies the server clocks only.
 local getStateHandler = HandlerCore.newGetStateHandler({
 	isEmptyRequest = Types.isEmptyRequest,
+	isLoaded = DataService.isLoaded,
 	syncPayload = PlayerStates.syncPayload,
 })
 
@@ -73,27 +74,16 @@ getState.OnServerInvoke = function(player: Player, request: any): any
 end
 
 -- Join handler, also run below for players already connected before
--- this script's WaitForChild yields finished (Studio solo / fast join):
--- PlayerAdded alone would never fire for them, leaving GetState nil and
--- the tick skipping them all session. Idempotent if run twice for one
--- player: registerIfAbsent keeps the first state and applyOffline
--- stamps lastSeenAt, so a second run credits a zero absence.
+-- this script's WaitForChild yields finished (Studio solo / fast
+-- join). It registers nothing: DataService loads the save, registers
+-- it, credits offline gains, and pushes the initial StateSync when
+-- loading finishes (agent-board #466). If that already finished
+-- before this script started, push the loaded state once here too;
+-- a duplicate push carries the same revision and is harmless.
 local function onPlayerAdded(player: Player)
-	PlayerStates.registerIfAbsent(player, Types.defaultPlayerState())
-	local state = PlayerStates.get(player)
-	local quote = Economy.applyOffline(state, Config, os.time())
-	if quote.amount > 0 then
-		print(
-			string.format(
-				"[Starforge] %s offline gains %.0f stardust (%.0fs credited)",
-				player.Name,
-				quote.amount,
-				quote.creditedSeconds
-			)
-		)
+	if DataService.isLoaded(player) then
+		pushState(player)
 	end
-	PlayerStates.bumpRevision(player)
-	pushState(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -121,7 +111,10 @@ task.spawn(function()
 		local elapsed = now - lastTickAt
 		lastTickAt = now
 		PlayerStates.forEach(function(player: Player, state: any)
-			if Economy.tick(state, Config, elapsed) > 0 then
+			-- Only loaded saves tick: a registered-but-unloaded (or
+			-- lock-lost) player must not accrue progress DataService
+			-- will replace or refuse to save.
+			if DataService.isLoaded(player) and Economy.tick(state, Config, elapsed) > 0 then
 				PlayerStates.bumpRevision(player)
 				pushState(player)
 			end

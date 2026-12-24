@@ -19,6 +19,10 @@
 -- via a dynamic FindFirstChild lookup, so this still runs before T8
 -- merges. Not loaded returns ok=false, error=NotLoaded with no state
 -- mutation and no cooldown/rate-limit consumption (RollCore pins it).
+-- DataService is the sole registrar of player state (board #473): this
+-- service registers NO pre-load default on join, so no handler that
+-- reads PlayerStates.get (prestige included) can reach a default the
+-- load would replace; pre-load state is simply absent (nil).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -106,19 +110,9 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 	}
 end
 
--- Join handler, also run below for players already connected before
--- this script's WaitForChild yields finished (EconomyService pattern).
--- registerIfAbsent: whichever service runs first registers the default
--- and later defaults never overwrite live progress.
-local function onPlayerAdded(player: Player)
-	PlayerStates.registerIfAbsent(player, Types.defaultPlayerState())
-end
-
-Players.PlayerAdded:Connect(onPlayerAdded)
-for _, player in ipairs(Players:GetPlayers()) do
-	onPlayerAdded(player)
-end
-
+-- No join handler: DataService registers the loaded save (sole
+-- registrar, board #473); registering a default here would make a
+-- pre-load state reachable by handlers without an isLoaded gate.
 Players.PlayerRemoving:Connect(function(player: Player)
 	-- Only this service's gate/rate-limit entries: registry removal is
 	-- owned by Economy/DataService.

@@ -2,13 +2,17 @@
 -- Pure remote-handler cores for GetState (EconomyService) and
 -- StarforgeUpgrade (UpgradeService), extracted for agent-board #449 so
 -- Lune can pin the reject/throttle paths headless: the .server.luau
--- scripts are DataModel-bound and not Lune-loadable. No behavior
--- change from the inline handlers -- validation order, rate limits,
--- and response shapes are identical; the services still own the
--- RemoteFunction instances, the clocks (os.clock/os.time), and the
--- StateSync push. Dependencies (validators, state lookup, purchase)
--- are injected so tests drive the real Types validators and
--- Upgrades.purchase against a fake clock and registry.
+-- scripts are DataModel-bound and not Lune-loadable. Validation order,
+-- rate limits, and response shapes match the inline handlers; the
+-- services still own the RemoteFunction instances, the clocks
+-- (os.clock/os.time), and the StateSync push. Dependencies
+-- (validators, loaded gate, state lookup, purchase) are injected so
+-- tests drive the real Types validators and Upgrades.purchase
+-- against a fake clock and registry. The isLoaded gate (T8,
+-- agent-board #466) sits after validation and before any payload,
+-- state lookup, or purchase: a player whose save has not loaded (or
+-- whose lock was lost) gets nil / NotLoaded with no mutation, never
+-- a pre-load default.
 --
 -- `any` below is deliberate: requests are untrusted client input
 -- (validators narrow them), keys are Player instances on the server
@@ -24,6 +28,7 @@ local UPGRADE_MIN_INTERVAL_SECONDS = 0.2
 
 export type GetStateDeps = {
 	isEmptyRequest: (request: any) -> boolean,
+	isLoaded: (key: any) -> boolean,
 	syncPayload: (key: any, serverTime: number) -> any,
 }
 
@@ -41,6 +46,7 @@ export type PurchaseResultLike = {
 
 export type UpgradeDeps = {
 	isUpgradeRequest: (request: any) -> boolean,
+	isLoaded: (key: any) -> boolean,
 	getState: (key: any) -> any,
 	purchase: (state: any, track: string) -> PurchaseResultLike,
 	-- Called only after a successful purchase (revision bump +
@@ -89,6 +95,9 @@ function HandlerCore.newGetStateHandler(deps: GetStateDeps): GetStateHandler
 		if not deps.isEmptyRequest(request) then
 			return nil
 		end
+		if not deps.isLoaded(key) then
+			return nil -- save not loaded yet; never serve a pre-load default
+		end
 		return deps.syncPayload(key, serverTime())
 	end
 	return { invoke = invoke, forget = forget }
@@ -104,6 +113,9 @@ function HandlerCore.newUpgradeHandler(deps: UpgradeDeps): UpgradeHandler
 		end
 		if not deps.isUpgradeRequest(request) then
 			return { ok = false, error = "InvalidRequest", serverTime = serverTime() }
+		end
+		if not deps.isLoaded(key) then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
 		end
 		local state = deps.getState(key)
 		if state == nil then
