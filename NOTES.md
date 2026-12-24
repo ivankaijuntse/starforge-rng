@@ -12,8 +12,8 @@
 - Rojo tree: `src/server` -> `ServerScriptService/Server` (script),
   `src/client` -> `StarterPlayerScripts/Client` (LocalScript),
   `src/shared` -> `ReplicatedStorage` (modules at root: Config, Odds,
-  RarityData, Remotes, Types). The HUD controller/modules live in
-  `src/client` (StarterPlayerScripts, persistent across respawn;
+  PlotLayout, RarityData, Remotes, Types). The HUD controller/modules
+  live in `src/client` (StarterPlayerScripts, persistent across respawn;
   code-generated UI parented to PlayerGui at runtime,
   ResetOnSpawn = false).
 - Remotes contract: `src/shared/Remotes.luau`; server creates the
@@ -81,6 +81,18 @@
   `rokit install`, StyLua check, Selene, Rojo sourcemap, luau-lsp analyze
   with fetched Roblox definitions (not committed), Lune headless tests,
   Rojo build uploaded as an artifact. CI never publishes.
+- Plots (T4): `src/shared/PlotLayout.luau` is the pure plot-grid math
+  (slot centers, lowest-free-slot reuse, orbit-ring/spawn positions)
+  shared by server and clients; all plot tuning (size, ring radii, gap,
+  columns, heights, spawn inset) lives in `Config` and PlotLayout reads
+  it via the conditional-require pattern — never restate it there.
+  `src/server/PlotService.server.luau` assigns the lowest free slot on
+  join, builds the plot under `Workspace/StarforgePlots` (model
+  attributes `SlotIndex`/`OwnerUserId`/`CenterX`/`CenterZ`, player
+  `PlotSlot` attribute), sets `Player.RespawnLocation` to the plot's
+  neutral spawn pad (neutral so it stays eligible without teams), waits
+  for the character to enter Workspace before teleporting it to the
+  plot, and destroys the model / frees the slot on leave.
 - Orbit display (T10): `src/client/OrbitRenderer.client.luau` renders
   server state only (GetState/StateSync, bound when handlers land);
   visual params come from `src/shared/RarityData.luau` so renderer and
@@ -138,6 +150,18 @@
   is mirrored locally because exported module types do not resolve
   through that conditional require. `tests/odds.spec.luau` pins the
   #406 s3 luck table and pity boundaries; suite total 238 checks.
+- 2026-12-23 (T4, agent-board #416, muse-builder-3): plot generation +
+  assignment — `src/shared/PlotLayout.luau` pure grid math (64-stud plots
+  on an 80-stud pitch, 4 columns then +Z unbounded, lowest-free-slot
+  reuse, orbit-ring/spawn positions; tuning read from Config, pinned by
+  `tests/plot.spec.luau`) and
+  `src/server/PlotService.server.luau` builds a code-placed plot per
+  player under `Workspace/StarforgePlots` (base, forge + nameplate,
+  segmented orbit rings radius 10/16, spawn pad), sets
+  `Player.RespawnLocation` + `PlotSlot` attribute, teleports on
+  character spawn, destroys the model and frees the slot on leave. No
+  persistence; clients locate plots via model `SlotIndex`/`OwnerUserId`
+  attributes.
 - 2026-12-23 (T10, agent-board #417, muse-builder-2): orbit renderer —
   `src/client/OrbitRenderer.client.luau` renders the best bodies
   (slotted set when slotted, else best owned; cap
@@ -193,3 +217,21 @@
   radii (`OrbitSelection.companionSeparation`, radii + 0.6 gap)
   instead of the fixed 1.6 offset that hid it inside large bodies.
   `tests/hud.spec.luau` / `tests/orbit.spec.luau` pin the new math.
+- 2026-12-23 (T4 fix round, agent-board #427, muse-builder-3): PR #6
+  updated onto main `66df6b0` (T10 orbit renderer; NOTES/test-runner
+  conflicts resolved keeping both T4 and T10 entries/specs) and review
+  #425 fixes applied — plot spawn pad is neutral (eligible
+  RespawnLocation without teams), first-join teleport waits for the
+  character to enter Workspace + HumanoidRootPart and revalidates
+  player/character/plot instead of a one-shot defer, all plot tuning
+  centralized in `Config` (gap/columns/heights/spawn inset added) with
+  `PlotLayout` reading it via the Odds/RarityData conditional require,
+  README Status/Layout updated for plots and PlotLayout added to the
+  Reference module list above.
+- 2026-12-23 (T11 fix round 3, agent-board #434, muse-builder-2): PR #7
+  updated onto main `252553f` (T4 plot generation, PR #6):
+  NOTES/README/test-runner conflicts resolved keeping both T4 plot and
+  T11 HUD entries/status/specs (`plot.spec` + `hud.spec` both in the
+  total), stale "until plot assignment (T4)" wording dropped, Layout/
+  Reference updated (HUD in `src/client`, `PlotLayout` in shared list,
+  no `src/gui`). No behavior changes beyond conflict resolution.
