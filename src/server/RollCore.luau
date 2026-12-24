@@ -35,12 +35,21 @@ local RarityData = (
 -- do not resolve through the conditional requires above; keep in sync).
 export type Mutation = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouched"
 
+export type DmTreeNode =
+	"StartSlots8"
+	| "LuckPlus2"
+	| "AutoRollStart"
+	| "EpicPity40"
+	| "ForgeStart3"
+	| "OfflineCap16h"
+	| "SlotAndTelescopeStart"
+
 export type PlayerState = {
 	version: number,
 	stardust: number,
 	shards: number,
 	darkMatter: number,
-	dmTree: { [string]: number },
+	dmTree: { [DmTreeNode]: number },
 	ownedBodies: { [string]: { bestMutation: Mutation, timesRolled: number } },
 	slottedBodyIds: { string },
 	upgrades: { rollSpeed: number, telescope: number, forge: number, orbitSlots: number },
@@ -49,7 +58,7 @@ export type PlayerState = {
 	mutationDiscoveries: { [Mutation]: boolean },
 	lifetime: { rolls: number, stardustThisRun: number, stardustAllTime: number, prestiges: number },
 	lastSeenAt: number,
-	settings: { autoRoll: boolean, quality: string },
+	settings: { autoRoll: boolean, quality: "High" | "Low" },
 }
 
 export type RollOutcome = {

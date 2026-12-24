@@ -206,12 +206,12 @@ local function run(): number
 	-- Speed upgrade shortens the gate cooldown to the 0.25s floor.
 	state = freshState()
 	state.upgrades.rollSpeed = 10
-	gate = {}
-	result = RollCore.attemptRoll(state, gate, true, LOWEST, 200)
+	local gate2: RollCore.Gate = {}
+	result = RollCore.attemptRoll(state, gate2, true, LOWEST, 200)
 	check(result.ok and result.cooldownSeconds == 0.25, "max speed cooldown 0.25s")
-	result = RollCore.attemptRoll(state, gate, true, LOWEST, 200.24)
+	result = RollCore.attemptRoll(state, gate2, true, LOWEST, 200.24)
 	check(not result.ok and result.error == "Cooldown", "0.24s at max speed still cooling down")
-	result = RollCore.attemptRoll(state, gate, true, LOWEST, 200.25)
+	result = RollCore.attemptRoll(state, gate2, true, LOWEST, 200.25)
 	check(result.ok, "0.25s at max speed rolls")
 
 	return checks

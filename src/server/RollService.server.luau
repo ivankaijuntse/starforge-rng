@@ -26,8 +26,7 @@ local lastGetStateAt: { [Player]: number } = {}
 local function ensureState(player: Player): PlayerState
 	local state = states[player]
 	if state == nil then
-		-- any: RollCore PlayerState mirror vs Types.PlayerState key types.
-		state = (Types.defaultPlayerState() :: any) :: PlayerState
+		state = Types.defaultPlayerState()
 		states[player] = state
 		gates[player] = {}
 		revisions[player] = 0
