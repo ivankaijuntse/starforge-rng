@@ -1,17 +1,73 @@
 --!strict
--- Single client/server remotes contract. Changes here are Tier B review
--- (agent-board #407/#408). The full contract (roll/upgrade/prestige/state
--- sync) is defined in T2; the scaffold ships one no-op ping round-trip.
--- The server creates the RemoteFunction instances; clients only wait for them.
+-- Single client/server remotes contract (T2, agent-board #413). Changes
+-- here are Tier B review. Payload shapes are the types in Types.luau:
+--   StarforgeRoll            RemoteFunction  RollRequest -> RollResponse
+--   StarforgeUpgrade         RemoteFunction  UpgradeRequest -> UpgradeResponse
+--   StarforgePrestigePreview RemoteFunction  PrestigePreviewRequest -> PrestigePreview
+--   StarforgePrestige        RemoteFunction  PrestigeRequest -> PrestigeResponse
+--   StarforgeGetState        RemoteFunction  GetStateRequest -> StateSync
+--   StarforgeStateSync       RemoteEvent     server -> client StateSync push
+--   StarforgePing            RemoteFunction  PingRequest -> PingResponse
+-- The server creates the instances in ReplicatedStorage (FunctionNames /
+-- EventNames below) and validates + rate-limits every handler; clients only
+-- wait for them and send intent. Never trust client-supplied amounts,
+-- rarities, or timestamps.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = {
 	PingName = "StarforgePing",
+	RollName = "StarforgeRoll",
+	UpgradeName = "StarforgeUpgrade",
+	PrestigePreviewName = "StarforgePrestigePreview",
+	PrestigeName = "StarforgePrestige",
+	GetStateName = "StarforgeGetState",
+	StateSyncName = "StarforgeStateSync",
+
+	-- Instances the server creates on startup.
+	FunctionNames = {
+		"StarforgePing",
+		"StarforgeRoll",
+		"StarforgeUpgrade",
+		"StarforgePrestigePreview",
+		"StarforgePrestige",
+		"StarforgeGetState",
+	},
+	EventNames = {
+		"StarforgeStateSync",
+	},
 }
 
+local function getFunction(name: string): RemoteFunction
+	return ReplicatedStorage:WaitForChild(name) :: RemoteFunction
+end
+
 function Remotes.getPing(): RemoteFunction
-	return ReplicatedStorage:WaitForChild(Remotes.PingName) :: RemoteFunction
+	return getFunction(Remotes.PingName)
+end
+
+function Remotes.getRoll(): RemoteFunction
+	return getFunction(Remotes.RollName)
+end
+
+function Remotes.getUpgrade(): RemoteFunction
+	return getFunction(Remotes.UpgradeName)
+end
+
+function Remotes.getPrestigePreview(): RemoteFunction
+	return getFunction(Remotes.PrestigePreviewName)
+end
+
+function Remotes.getPrestige(): RemoteFunction
+	return getFunction(Remotes.PrestigeName)
+end
+
+function Remotes.getGetState(): RemoteFunction
+	return getFunction(Remotes.GetStateName)
+end
+
+function Remotes.getStateSync(): RemoteEvent
+	return ReplicatedStorage:WaitForChild(Remotes.StateSyncName) :: RemoteEvent
 end
 
 return Remotes

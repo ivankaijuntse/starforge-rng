@@ -14,12 +14,29 @@
   `src/shared` -> `ReplicatedStorage` (modules at root: Config, Remotes,
   Types), `src/gui` -> `StarterGui/Gui` (LocalScript, code-generated UI).
 - Remotes contract: `src/shared/Remotes.luau`; server creates the
-  RemoteFunction instances in ReplicatedStorage, clients wait for them.
-  Scaffold ships one ping round-trip (`StarforgePing`), rate-limited
-  server-side to one accepted ping per second per player; the
-  placeholder HUD (`ResetOnSpawn=false`) is reused on respawn instead
-  of stacking copies. T2 defines the full roll/upgrade/prestige/
-  state-sync contract (Tier B).
+  RemoteFunction/RemoteEvent instances in ReplicatedStorage (names listed
+  in `Remotes.FunctionNames`/`EventNames`), clients wait for them. T2
+  (agent-board #413) defined the full contract: `StarforgeRoll`,
+  `StarforgeUpgrade`, `StarforgePrestigePreview`, `StarforgePrestige`,
+  `StarforgeGetState` (RemoteFunctions) + `StarforgeStateSync`
+  (RemoteEvent push), plus the scaffold `StarforgePing`. Payload shapes
+  are the exported types in `src/shared/Types.luau`; handlers must run
+  the `Types.is*Request` validators on untrusted arguments first
+  (exact shape, known enum, no client-supplied amounts/rarities) and
+  rate-limit (the ping handler already rate-limits to one accepted ping
+  per second per player, board #411; the placeholder HUD is reused on
+  respawn instead of stacking copies). Changes to Remotes/Types payloads
+  are Tier B review.
+- Player state: `Types.PlayerState` schema v1 (`Types.SchemaVersion`,
+  `Types.defaultPlayerState()`); persisted server-side later via
+  DataStore with session locking. Index discoveries are stored separately
+  from owned bodies because prestige resets bodies but keeps the Index;
+  pity counters never reset on prestige. Tuning values from the design
+  doc live in `src/shared/Config.luau` (rarity/bodies/mutations, luck,
+  pity, upgrades, shards/crafting, prestige/DM tree, offline/events,
+  monetization suggestions) — keep Config and `docs/DESIGN.md` in sync.
+  `tests/contracts.spec.luau` pins the headline numbers (weights sum to
+  1,000,000, 30 bodies, mutation odds, DM tree total) and the validators.
 - CI (`.github/workflows/ci.yml`, PR + push to main): Rokit 1.2.0 +
   `rokit install`, StyLua check, Selene, Rojo sourcemap, luau-lsp analyze
   with fetched Roblox definitions (not committed), Lune headless tests,
@@ -30,6 +47,11 @@
 
 ## Recent work
 
+- 2026-12-23 (T2, agent-board #413, muse-builder-2): shared contracts —
+  `Types.luau` PlayerState schema v1 + roll/upgrade/prestige/state-sync
+  payload types + request validators, `Remotes.luau` full name/getter
+  contract, `Config.luau` tuning values from #406, contracts spec wired
+  into the Lune runner. No handlers yet; server/client still only ping.
 - 2026-12-23 (T1, agent-board #409, muse-builder-1): repo scaffold —
   Rojo layout, pinned toolchain, CI, README/NOTES/AGENTS seeds, design
   doc committed to `docs/DESIGN.md`, empty loop (server heartbeat +
