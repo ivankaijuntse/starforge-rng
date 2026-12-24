@@ -100,6 +100,27 @@ local function renderState(state: PlayerState)
 	-- below; only its display is gone. Luck stays visible.
 	local epicHardPity = HudMath.epicHardPityRolls(state, Config)
 	hud.luckLabel.Text = string.format("Luck: %d pts", HudMath.luckPoints(state, Config))
+	-- NEXT-goal bar (#522): nearest goal from PanelMath.nextGoal; exact
+	-- current/target so the next step is always legible (genre NEXT bar).
+	local goal = PanelMath.nextGoal(state, Config)
+	if goal == nil then
+		hud.nextGoalLabel.Text = "NEXT: all goals complete"
+		hud.nextGoalFill.Size = UDim2.fromScale(1, 1)
+		hud.nextGoalFill.BackgroundColor3 = Color3.fromRGB(80, 220, 140)
+	else
+		hud.nextGoalLabel.Text = string.format(
+			"NEXT: %s - %s / %s %s%s",
+			goal.label,
+			HudMath.formatNumber(goal.current),
+			HudMath.formatNumber(goal.target),
+			goal.unit,
+			if goal.ready then "  READY" else ""
+		)
+		hud.nextGoalFill.Size = UDim2.fromScale(goal.progress, 1)
+		hud.nextGoalFill.BackgroundColor3 = if goal.ready
+			then Color3.fromRGB(80, 220, 140)
+			else Color3.fromRGB(90, 200, 255)
+	end
 	-- Disclosed odds come from the shared Odds module (the same math the
 	-- server rolls with); displayPercent sums to exactly 100.0000.
 	local baseOdds = Odds.effectiveOdds(0, { sinceEpic = 0, sinceLegendary = 0 })

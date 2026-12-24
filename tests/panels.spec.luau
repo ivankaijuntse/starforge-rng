@@ -150,6 +150,49 @@ local function run(): number
 		check(row.level == row.maxLevel, row.track .. " level at max")
 	end
 
+	-- NEXT-goal bar (#522): nearest goal by progress fraction.
+	local fresh = Types.defaultPlayerState()
+	local goal = PanelMath.nextGoal(fresh, Config)
+	check(goal ~= nil and goal.label == "Forge Lv 1", "fresh next goal is cheapest upgrade (Forge)")
+	check(goal ~= nil and goal.target == 300 and goal.progress == 0 and not goal.ready, "fresh goal 0/300 not ready")
+	fresh.stardust = 300
+	goal = PanelMath.nextGoal(fresh, Config)
+	check(goal ~= nil and goal.ready and goal.progress == 1, "affordable upgrade goal is ready, progress clamped")
+	check(goal ~= nil and goal.current == 300, "ready goal current capped at target")
+	-- Index milestone nearer than the upgrade wins: 7/8 bodies (0.875)
+	-- vs Forge at 150/300 (0.5).
+	local collector = Types.defaultPlayerState()
+	collector.stardust = 150
+	for i = 1, 7 do
+		collector.indexDiscoveries[Config.Bodies[i].id] = true
+	end
+	goal = PanelMath.nextGoal(collector, Config)
+	check(goal ~= nil and goal.unit == "bodies" and goal.target == 8, "index milestone goal 7/8 bodies")
+	check(goal ~= nil and approx(goal.progress, 7 / 8), "index goal progress fraction")
+	-- Big Bang ready beats everything not ready; Auto-Roll near-unlock
+	-- beats a fresh upgrade/Index.
+	local banger = Types.defaultPlayerState()
+	banger.lifetime.stardustThisRun = Config.PrestigeUnlockRunStardust
+	goal = PanelMath.nextGoal(banger, Config)
+	check(goal ~= nil and goal.label == "Big Bang unlock" and goal.ready, "big bang goal ready at unlock")
+	local roller = Types.defaultPlayerState()
+	roller.lifetime.rolls = Config.AutoRollUnlockLifetimeRolls - 1
+	goal = PanelMath.nextGoal(roller, Config)
+	check(goal ~= nil and goal.label == "Auto-Roll unlock" and not goal.ready, "auto-roll goal near unlock")
+	roller.dmTree.AutoRollStart = 1
+	goal = PanelMath.nextGoal(roller, Config)
+	check(goal ~= nil and goal.label ~= "Auto-Roll unlock", "AutoRollStart node removes auto-roll goal")
+	-- Maxed upgrades + complete Index + auto unlocked: only Big Bang.
+	local done = Types.defaultPlayerState()
+	done.upgrades = { rollSpeed = 10, telescope = 20, forge = 15, orbitSlots = 6 }
+	for _, body in ipairs(Config.Bodies) do
+		done.indexDiscoveries[body.id] = true
+	end
+	done.lifetime.rolls = Config.AutoRollUnlockLifetimeRolls
+	done.lifetime.stardustThisRun = Config.PrestigeUnlockRunStardust / 2
+	goal = PanelMath.nextGoal(done, Config)
+	check(goal ~= nil and goal.label == "Big Bang unlock" and approx(goal.progress, 0.5), "only big bang goal remains")
+
 	return checks
 end
 
