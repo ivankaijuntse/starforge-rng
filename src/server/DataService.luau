@@ -289,6 +289,11 @@ local function loadPlayer(player: Player)
 					)
 				)
 			end
+			if registry ~= nil and quote ~= nil and quote.amount > 0 then
+				-- Welcome Back modal data (#525): already credited
+				-- above; the client CLAIM only dismisses.
+				registry.setOfflineEarnings(player, quote.amount, quote.creditedSeconds)
+			end
 			if registry ~= nil then
 				registry.bumpRevision(player)
 			end

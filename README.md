@@ -63,7 +63,15 @@ rarity, rising particles, an expanding rarity-colored reveal ring from Epic
 up, and forge aura discs/sparks with neon-capped corner pillars on each plot.
 A NEXT-goal bar under the luck line always shows the nearest goal
 (next upgrade level, Index milestone, Big Bang or Auto-Roll unlock)
-with exact progress. The game version (`Config.Version`, bumped with every
+with exact progress. The UI/world wear the chunky genre
+language (agent-board #525): big outlined text, left-rail green
+Shop / blue Index buttons opening centered purple/green-header
+modals (Index is a silhouette grid with 1-in-N detail), bottom-left
+currency/stat counters, bottom-right friend-boost slot, a Welcome
+Back modal reporting offline earnings the server already credited,
+checker-grass plots with studs, cliff walls, fenced Sell/Fuse
+station pens (coming soon), BEST PULL / TOP MONEY owner boards, and
+floating +$/s labels over orbiting bodies. The game version (`Config.Version`, bumped with every
 merged change) shows in the bottom-right corner. Remaining gameplay
 tasks build on this.
 

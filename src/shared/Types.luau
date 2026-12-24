@@ -169,6 +169,10 @@ export type StateSync = {
 	state: PlayerState,
 	serverTime: number,
 	revision: number,
+	-- Offline Stardust the server already credited on load (#525
+	-- Welcome Back modal); present only when amount > 0. Display
+	-- only: CLAIM dismisses, it never grants currency.
+	offlineEarnings: { amount: number, creditedSeconds: number }?,
 }
 
 -- Scaffold ping round-trip, kept for connection checks.

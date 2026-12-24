@@ -14,11 +14,13 @@ export type StateSyncPayload = {
 	state: any,
 	serverTime: number,
 	revision: number,
+	offlineEarnings: { amount: number, creditedSeconds: number }?,
 }
 
 type Entry = {
 	state: any,
 	revision: number,
+	offlineEarnings: { amount: number, creditedSeconds: number }?,
 }
 
 local entries: { [any]: Entry } = {}
@@ -72,6 +74,16 @@ function PlayerStates.bumpRevision(key: any): number
 	return entry.revision
 end
 
+-- Record the offline earnings credited on load (#525) so the first
+-- sync payloads can drive the Welcome Back modal. Server-set only;
+-- the amount was already credited, the client CLAIM just dismisses.
+function PlayerStates.setOfflineEarnings(key: any, amount: number, creditedSeconds: number)
+	local entry = entries[key]
+	if entry ~= nil and amount > 0 then
+		entry.offlineEarnings = { amount = amount, creditedSeconds = creditedSeconds }
+	end
+end
+
 -- Types.StateSync payload for GetState responses and StateSync pushes.
 -- serverTime is supplied by the caller (server clock only).
 function PlayerStates.syncPayload(key: any, serverTime: number): StateSyncPayload?
@@ -83,6 +95,7 @@ function PlayerStates.syncPayload(key: any, serverTime: number): StateSyncPayloa
 		state = entry.state,
 		serverTime = serverTime,
 		revision = entry.revision,
+		offlineEarnings = entry.offlineEarnings,
 	}
 end
 

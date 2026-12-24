@@ -21,6 +21,7 @@ local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local HudMath = require(script.Parent:WaitForChild("HudMath"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
 local PanelMath = require(script.Parent:WaitForChild("PanelMath"))
 local Odds = require(ReplicatedStorage:WaitForChild("Odds"))
 local RarityData = require(ReplicatedStorage:WaitForChild("RarityData"))
@@ -88,18 +89,24 @@ local buyUpgrade: (PanelMath.TrackName) -> ()
 
 local function renderState(state: PlayerState)
 	currentState = state
-	hud.stardustLabel.Text = string.format(
-		"Stardust: %s  (+%s/sec)  Shards: %s  Dark Matter: %s",
-		HudMath.formatNumber(state.stardust),
+	-- Bottom-left counters (#525): currency, income/shards/DM, luck.
+	hud.stardustLabel.Text = string.format("Stardust: %s", HudMath.formatNumber(state.stardust))
+	hud.statsLabel.Text = string.format(
+		"+%s/sec  Shards %s  DM %s",
 		HudMath.formatNumber(HudMath.incomePerSecond(state, Config)),
 		HudMath.formatNumber(state.shards),
 		HudMath.formatNumber(state.darkMatter)
 	)
+	hud.friendBoostLabel.Text = Theme.friendBoostText(#Players:GetPlayers())
 	-- Pity is invisible (#497): no counters anywhere in the HUD. The
 	-- mechanic still runs server-side and still feeds effective odds
 	-- below; only its display is gone. Luck stays visible.
 	local epicHardPity = HudMath.epicHardPityRolls(state, Config)
-	hud.luckLabel.Text = string.format("Luck: %d pts", HudMath.luckPoints(state, Config))
+	hud.luckLabel.Text = string.format(
+		"Luck: %d pts  Rolls: %s",
+		HudMath.luckPoints(state, Config),
+		HudMath.formatNumber(state.lifetime.rolls)
+	)
 	-- NEXT-goal bar (#522): nearest goal from PanelMath.nextGoal; exact
 	-- current/target so the next step is always legible (genre NEXT bar).
 	local goal = PanelMath.nextGoal(state, Config)
@@ -209,6 +216,8 @@ buyUpgrade = function(track: PanelMath.TrackName)
 	end
 end
 
+local welcomeShown = false
+
 local function applySync(sync: any)
 	if typeof(sync) ~= "table" or typeof(sync.state) ~= "table" or typeof(sync.revision) ~= "number" then
 		return
@@ -218,6 +227,24 @@ local function applySync(sync: any)
 	end
 	latestRevision = sync.revision
 	renderState(sync.state :: PlayerState)
+	-- Welcome Back (#525): server reports the offline Stardust it
+	-- already credited on load; CLAIM only dismisses the modal.
+	local offline = sync.offlineEarnings
+	if
+		not welcomeShown
+		and typeof(offline) == "table"
+		and typeof(offline.amount) == "number"
+		and offline.amount > 0
+	then
+		welcomeShown = true
+		local credited = if typeof(offline.creditedSeconds) == "number" then offline.creditedSeconds else 0
+		hud.welcomeLabel.Text = string.format(
+			"Your stars earned +%s Stardust while you were away (%s). Already added to your balance!",
+			HudMath.formatNumber(offline.amount),
+			Theme.awayText(credited)
+		)
+		hud.welcomePanel.Visible = true
+	end
 end
 
 local function showReveal(outcome: any)

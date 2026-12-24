@@ -814,3 +814,28 @@
   `tests/panels.spec.luau`. Config.Version 0.2.1 -> 0.3.0 (minor,
   feature). Studio playtest for bar placement still owed, no Studio
   in this environment.
+- 2026-12-24 (agent-board #525, muse-builder-3): UI/world restyle from
+  owner screenshots (design language only, original primitives, no
+  anime IP, no paid random). New pure `src/client/Theme.luau` (chunky
+  palette, checker parity, 1-in-N, away-text, friend-boost text;
+  `tests/theme.spec.luau`). HUD: LuckiestGuy outlined text, bottom-left
+  Stardust/income-shards-DM/luck-rolls counters, bottom-right friend
+  boost slot (x1.0, no friend mechanic yet -- never invents a bonus),
+  odds top-right, chunky green ROLL. Panels: left-rail green SHOP /
+  blue INDEX, centered modals with purple (Index) / green (Shop)
+  headers + red X, Index as a 4-column grid of rarity-outlined
+  silhouette cells (??? + tier + 1-in-N) with tap detail pane and
+  completion progress. World (PlotService): checker-grass tiles with
+  fat studs, stepped cliff walls (north + sides, spawn side open),
+  fenced Sell/Fuse station pens with neon ring markers and signs
+  ("coming soon" -- no sell/fuse mechanic yet), BEST PULL / TOP MONEY
+  owner boards refreshed from real server state (rarest discovered
+  body / lifetime Stardust; not a global ranking). Orbit bodies show
+  floating base +$/s labels (body income x mutation, before
+  Forge/DM). Welcome Back modal: `Types.StateSync.offlineEarnings`
+  (optional, Tier B contract touch) carries the offline Stardust
+  DataService already credited on load via
+  `PlayerStates.setOfflineEarnings`; CLAIM only dismisses, never
+  grants. Config.Version 0.3.0 -> 0.4.0 (minor, feature). Tier B
+  (>300 lines, StateSync payload). Studio playtest for layout/feel
+  still owed, no Studio in this environment.

@@ -19,13 +19,22 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local PlotLayout = require(ReplicatedStorage:WaitForChild("PlotLayout"))
+local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
 
 local BASE_COLOR = Color3.fromRGB(16, 16, 30)
 local TRIM_COLOR = Color3.fromRGB(90, 200, 255)
 local FORGE_COLOR = Color3.fromRGB(255, 170, 60)
 local RING_COLORS = { Color3.fromRGB(90, 200, 255), Color3.fromRGB(180, 120, 255) }
 local RING_SEGMENTS = 36
+-- Chunky world palette (#525, mirrors client Theme): checker grass,
+-- cliff walls, wooden fences. Original primitives only.
+local GRASS_LIGHT = Color3.fromRGB(92, 214, 82)
+local GRASS_DARK = Color3.fromRGB(62, 178, 66)
+local CLIFF_BROWN = Color3.fromRGB(146, 96, 58)
+local CLIFF_GREY = Color3.fromRGB(128, 126, 138)
+local FENCE_WOOD = Color3.fromRGB(168, 116, 62)
 
 type PlotRecord = {
 	slotIndex: number,
@@ -75,6 +84,219 @@ local function buildOrbitRing(model: Model, center: { x: number, z: number }, ri
 	end
 end
 
+-- Chunky sign label (#525): big outlined text on a billboard.
+local function signLabel(parent: Instance, text: string, size: UDim2, offsetY: number, color: Color3): TextLabel
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Sign"
+	billboard.Size = size
+	billboard.StudsOffset = Vector3.new(0, offsetY, 0)
+	billboard.MaxDistance = 160
+	billboard.AlwaysOnTop = false
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0
+	label.Font = Enum.Font.LuckiestGuy
+	label.TextScaled = true
+	label.Parent = billboard
+	billboard.Parent = parent
+	return label
+end
+
+-- Checker-grass floor with chunky studs (#525): 8x8 alternating
+-- tiles over the base, one fat stud cylinder per tile.
+local function buildCheckerGrass(model: Model, center: { x: number, z: number }, size: number, baseTopY: number)
+	local tiles = 8
+	local tileSize = size / tiles
+	for tileX = 0, tiles - 1 do
+		for tileZ = 0, tiles - 1 do
+			local x = center.x - size / 2 + tileSize * (tileX + 0.5)
+			local z = center.z - size / 2 + tileSize * (tileZ + 0.5)
+			local light = (tileX + tileZ) % 2 == 0
+			local tile = makePart(
+				"GrassTile",
+				Vector3.new(tileSize, 0.4, tileSize),
+				CFrame.new(x, baseTopY + 0.2, z),
+				if light then GRASS_LIGHT else GRASS_DARK,
+				Enum.Material.SmoothPlastic
+			)
+			tile.CanCollide = true
+			tile.CanQuery = true
+			tile.Parent = model
+			local stud = makePart(
+				"GrassStud",
+				Vector3.new(0.35, 2.6, 2.6),
+				CFrame.new(x, baseTopY + 0.55, z) * CFrame.Angles(0, 0, math.pi / 2),
+				if light then GRASS_DARK else GRASS_LIGHT,
+				Enum.Material.SmoothPlastic
+			)
+			stud.Shape = Enum.PartType.Cylinder
+			stud.Parent = model
+		end
+	end
+end
+
+-- Stepped cliff walls (#525) along the north edge and partway down
+-- both sides; the south (spawn) side stays open.
+local function buildCliffs(model: Model, center: { x: number, z: number }, half: number, baseTopY: number)
+	local heights = { 7, 10, 8, 12, 9, 11, 8, 10 }
+	for index, height in ipairs(heights) do
+		local x = center.x - half + 4 + (index - 1) * 8
+		local block = makePart(
+			"CliffNorth" .. index,
+			Vector3.new(8, height, 4),
+			CFrame.new(x, baseTopY + height / 2, center.z - half + 2),
+			if index % 2 == 0 then CLIFF_GREY else CLIFF_BROWN,
+			Enum.Material.Slate
+		)
+		block.CanCollide = true
+		block.Parent = model
+	end
+	for side = -1, 1, 2 do
+		for index = 1, 5 do
+			local height = heights[((index + if side > 0 then 3 else 0) % #heights) + 1] - 2
+			local block = makePart(
+				"CliffSide",
+				Vector3.new(4, height, 8),
+				CFrame.new(center.x + side * (half - 2), baseTopY + height / 2, center.z - half + 8 + (index - 1) * 8),
+				if index % 2 == 0 then CLIFF_BROWN else CLIFF_GREY,
+				Enum.Material.Slate
+			)
+			block.CanCollide = true
+			block.Parent = model
+		end
+	end
+end
+
+-- Fenced pen (#525) around a station: posts + two rails on three
+-- sides, open on the north side so players walk straight in.
+local function buildFencePen(model: Model, cx: number, cz: number, baseTopY: number)
+	local penHalf = 7
+	local function rail(x: number, z: number, sx: number, sz: number, y: number)
+		local part =
+			makePart("FenceRail", Vector3.new(sx, 0.35, sz), CFrame.new(x, y, z), FENCE_WOOD, Enum.Material.Wood)
+		part.Parent = model
+	end
+	local function post(x: number, z: number)
+		local part = makePart(
+			"FencePost",
+			Vector3.new(0.6, 2.6, 0.6),
+			CFrame.new(x, baseTopY + 1.3, z),
+			FENCE_WOOD,
+			Enum.Material.Wood
+		)
+		part.Parent = model
+	end
+	for _, y in ipairs({ baseTopY + 1, baseTopY + 2 }) do
+		rail(cx, cz + penHalf, penHalf * 2, 0.35, y) -- south
+		rail(cx - penHalf, cz, 0.35, penHalf * 2, y) -- west
+		rail(cx + penHalf, cz, 0.35, penHalf * 2, y) -- east
+	end
+	for offset = -penHalf, penHalf, 3.5 do
+		post(cx + offset, cz + penHalf)
+		post(cx - penHalf, cz + offset)
+		post(cx + penHalf, cz + offset)
+	end
+end
+
+-- Sell/Fuse station (#525): chunky counter, glowing ring marker on
+-- the grass, big sign. No sell/fuse mechanic exists yet, so the sign
+-- says "coming soon" instead of implying a working action.
+local function buildStation(model: Model, name: string, cx: number, cz: number, baseTopY: number, accent: Color3)
+	local ring = makePart(
+		name .. "Ring",
+		Vector3.new(0.15, 11, 11),
+		CFrame.new(cx, baseTopY + 0.5, cz) * CFrame.Angles(0, 0, math.pi / 2),
+		accent,
+		Enum.Material.Neon
+	)
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Transparency = 0.55
+	ring.Parent = model
+	local counter = makePart(
+		name .. "Counter",
+		Vector3.new(7, 3, 2.5),
+		CFrame.new(cx, baseTopY + 1.5, cz + 3),
+		Color3.fromRGB(52, 44, 84),
+		Enum.Material.SmoothPlastic
+	)
+	counter.CanCollide = true
+	counter.Parent = model
+	local top = makePart(
+		name .. "CounterTop",
+		Vector3.new(7.6, 0.6, 3.1),
+		CFrame.new(cx, baseTopY + 3.3, cz + 3),
+		accent,
+		Enum.Material.Neon
+	)
+	top.Parent = model
+	signLabel(counter, name .. "\ncoming soon", UDim2.fromOffset(240, 90), 5.5, accent)
+	buildFencePen(model, cx, cz, baseTopY)
+end
+
+-- Owner leaderboard boards (#525): BEST PULL (rarest discovered body)
+-- and TOP MONEY (lifetime Stardust), from the owner's real server
+-- state, refreshed while the plot exists. Not a global ranking.
+local function buildLeaderboards(model: Model, player: Player, center: { x: number, z: number }, baseTopY: number)
+	local labels: { [string]: TextLabel } = {}
+	for _, board in ipairs({
+		{ key = "best", title = "BEST PULL", x = center.x - 15, accent = Color3.fromRGB(255, 196, 40) },
+		{ key = "money", title = "TOP MONEY", x = center.x + 15, accent = Color3.fromRGB(46, 204, 84) },
+	}) do
+		local z = center.z - 23
+		for _, postX in ipairs({ board.x - 4.5, board.x + 4.5 }) do
+			local post = makePart(
+				"LeaderboardPost",
+				Vector3.new(0.8, 7, 0.8),
+				CFrame.new(postX, baseTopY + 3.5, z),
+				FENCE_WOOD,
+				Enum.Material.Wood
+			)
+			post.Parent = model
+		end
+		local panel = makePart(
+			"Leaderboard" .. board.title,
+			Vector3.new(12, 6.5, 0.6),
+			CFrame.new(board.x, baseTopY + 8, z),
+			Color3.fromRGB(24, 22, 44),
+			Enum.Material.SmoothPlastic
+		)
+		panel.Parent = model
+		labels[board.key] = signLabel(panel, board.title .. "\n-", UDim2.fromOffset(300, 150), 0, board.accent)
+	end
+	task.spawn(function()
+		while model.Parent ~= nil do
+			local state = PlayerStates.get(player)
+			if typeof(state) == "table" then
+				local bestName: string? = nil
+				local bestTier = -1
+				local bestTierName = ""
+				for index, tier in ipairs(Config.RarityTiers) do
+					for _, body in ipairs(Config.Bodies) do
+						if body.tier == tier.name and index > bestTier then
+							local discovered = state.indexDiscoveries[body.id] == true
+								or state.ownedBodies[body.id] ~= nil
+							if discovered then
+								bestTier = index
+								bestName = body.name
+								bestTierName = tier.displayName
+							end
+						end
+					end
+				end
+				labels.best.Text = if bestName ~= nil
+					then string.format("BEST PULL\n%s\n%s", bestName, bestTierName)
+					else "BEST PULL\nno pulls yet"
+				labels.money.Text =
+					string.format("TOP MONEY\n%s Stardust", string.format("%.0f", state.lifetime.stardustAllTime))
+			end
+			task.wait(5)
+		end
+	end)
+end
+
 local function buildPlot(player: Player, slotIndex: number): Model
 	local center = PlotLayout.slotCenter(slotIndex)
 	local size = PlotLayout.PlotSizeStuds
@@ -87,8 +309,9 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	model:SetAttribute("CenterX", center.x)
 	model:SetAttribute("CenterZ", center.z)
 
-	-- Flat base; top surface sits at BaseTopYStuds. This is the one
-	-- collidable part so players can stand/walk on their plot.
+	-- Flat base; top surface sits at BaseTopYStuds, under the checker
+	-- tiles players stand on.
+	local half = size / 2
 	local base = makePart(
 		"Base",
 		Vector3.new(size, 1, size),
@@ -100,8 +323,15 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	base.CanQuery = true
 	base.Parent = model
 
+	-- Chunky world dressing (#525): checker grass + studs, cliff
+	-- walls, Sell/Fuse station pens, owner leaderboard boards.
+	buildCheckerGrass(model, center, size, baseTopY)
+	buildCliffs(model, center, half, baseTopY)
+	buildStation(model, "SELL", center.x - 20, center.z + 15, baseTopY, Color3.fromRGB(46, 204, 84))
+	buildStation(model, "FUSE", center.x + 20, center.z + 15, baseTopY, Color3.fromRGB(180, 90, 255))
+	buildLeaderboards(model, player, center, baseTopY)
+
 	-- Neon edge trim so plot boundaries read at a glance.
-	local half = size / 2
 	for _, edge in ipairs({
 		{ x = center.x, z = center.z - half, sx = size, sz = 0.4 },
 		{ x = center.x, z = center.z + half, sx = size, sz = 0.4 },
@@ -225,7 +455,7 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	label.Text = string.format("%s's Starforge", player.DisplayName)
 	label.TextColor3 = Color3.fromRGB(170, 235, 255)
 	label.TextStrokeTransparency = 0.2
-	label.Font = Enum.Font.GothamBold
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.Parent = billboard
 	billboard.Parent = core
