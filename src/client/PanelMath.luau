@@ -60,6 +60,7 @@ export type ConfigLike = {
 	RollCooldownReductionPerLevel: number,
 	MinRollCooldownSeconds: number,
 	StartingOrbitSlots: number,
+	MaxFreeOrbitSlots: number,
 	ForgeIncomeMultiplierPerLevel: number,
 	IndexMilestonePercents: { number },
 }
@@ -68,8 +69,20 @@ export type ConfigLike = {
 -- under the CI luau-lsp pass (same pattern as HudMath/Economy).
 export type MutationName = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouched"
 
+-- Mirrors Types.DmTreeNode exactly (keep in sync), same pattern as
+-- Upgrades.StateLike: a string indexer would reject a real PlayerState.
+export type DmTreeNodeName =
+	"StartSlots8"
+	| "LuckPlus2"
+	| "AutoRollStart"
+	| "EpicPity40"
+	| "ForgeStart3"
+	| "OfflineCap16h"
+	| "SlotAndTelescopeStart"
+
 export type StateLike = {
 	stardust: number,
+	dmTree: { [DmTreeNodeName]: number },
 	ownedBodies: { [string]: { bestMutation: MutationName, timesRolled: number } },
 	upgrades: { rollSpeed: number, telescope: number, forge: number, orbitSlots: number },
 	indexDiscoveries: { [string]: boolean },
@@ -90,6 +103,11 @@ export type IndexEntry = {
 	-- Current effective chance of this body on the next roll, percent:
 	-- tier percent split evenly across the bodies in the tier.
 	oddsPercent: number,
+	-- oddsPercent rounded to 4 decimals for display, with rounding
+	-- residuals allocated across body entries (largest remainder, like
+	-- Odds.effectiveOdds displayPercent) so the displayed per-body
+	-- values sum to exactly 100.0000% (AGENTS.md odds disclosure).
+	displayOddsPercent: number,
 }
 
 export type MutationEntry = {
@@ -137,6 +155,11 @@ end
 -- One entry per Config body, in Config order. `tierPercents` is the
 -- effective per-tier percent (Odds.effectiveOdds percent, keyed by tier
 -- name) so each body shows its current effective odds (DESIGN s7).
+-- displayOddsPercent allocates 4-decimal rounding residuals across the
+-- body entries by largest remainder (ties keep Config order), so the
+-- displayed values sum to the tier total at exactly 4 decimals --
+-- 100.0000% for real effective odds -- instead of drifting when each
+-- body is formatted independently (99.9998% at fresh state, #468).
 -- Discovered = Index flag set (kept through prestige) or currently owned.
 function PanelMath.indexEntries(
 	state: StateLike,
@@ -167,7 +190,28 @@ function PanelMath.indexEntries(
 			bestMutation = if owned ~= nil then owned.bestMutation else nil,
 			timesRolled = if owned ~= nil then owned.timesRolled else 0,
 			oddsPercent = tierPercent / math.max(bodiesInTier[body.tier] or 1, 1),
+			displayOddsPercent = 0,
 		})
+	end
+	local remainders: { { index: number, remainder: number } } = {}
+	local assignedUnits = 0
+	local totalPercent = 0
+	for index, entry in ipairs(entries) do
+		local units = math.floor(entry.oddsPercent * 10_000)
+		assignedUnits += units
+		totalPercent += entry.oddsPercent
+		remainders[index] = { index = index, remainder = entry.oddsPercent * 10_000 - units }
+		entry.displayOddsPercent = units / 10_000
+	end
+	table.sort(remainders, function(a: { index: number, remainder: number }, b: { index: number, remainder: number })
+		if a.remainder == b.remainder then
+			return a.index < b.index
+		end
+		return a.remainder > b.remainder
+	end)
+	local leftover = math.floor(totalPercent * 10_000 + 0.5) - assignedUnits
+	for i = 1, math.clamp(leftover, 0, #entries) do
+		entries[remainders[i].index].displayOddsPercent += 0.0001
 	end
 	return entries
 end
@@ -221,7 +265,7 @@ function PanelMath.mutationEntries(state: StateLike, config: ConfigLike): { Muta
 	return entries
 end
 
-local function effectText(config: ConfigLike, track: TrackName, level: number): string
+local function effectText(state: StateLike, config: ConfigLike, track: TrackName, level: number): string
 	if track == "RollSpeed" then
 		local cooldown = math.max(
 			config.BaseRollCooldownSeconds - level * config.RollCooldownReductionPerLevel,
@@ -233,7 +277,19 @@ local function effectText(config: ConfigLike, track: TrackName, level: number): 
 	elseif track == "Forge" then
 		return string.format("income x%.2f", config.ForgeIncomeMultiplierPerLevel ^ level)
 	end
-	return string.format("%d orbit slots", config.StartingOrbitSlots + level)
+	-- Mirror server Upgrades.orbitSlotCount without the +2 pass (pass
+	-- ownership is not in client state): Dark Matter starting-slot
+	-- bonuses (StartSlots8 raises the start to 8, SlotAndTelescopeStart
+	-- adds 1) plus purchased levels, capped at the free cap (#468).
+	local slots = config.StartingOrbitSlots
+	if (state.dmTree.StartSlots8 or 0) > 0 then
+		slots = math.max(slots, 8)
+	end
+	if (state.dmTree.SlotAndTelescopeStart or 0) > 0 then
+		slots += 1
+	end
+	slots = math.min(slots + level, config.MaxFreeOrbitSlots)
+	return string.format("%d orbit slots", slots)
 end
 
 -- Upgrade shop rows in display order. Next cost mirrors the server
@@ -261,7 +317,7 @@ function PanelMath.upgradeRows(state: StateLike, config: ConfigLike): { UpgradeR
 			table.insert(rows, {
 				track = track,
 				displayName = TRACK_DISPLAY[track],
-				effect = effectText(config, track, level),
+				effect = effectText(state, config, track, level),
 				level = level,
 				maxLevel = trackConfig.maxLevel,
 				nextCost = nextCost,
