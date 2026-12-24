@@ -53,6 +53,7 @@ export type ConfigLike = {
 	OfflineTreeCapHours: number,
 	OfflinePassCapHours: number,
 	OfflineMinAbsenceSeconds: number,
+	FriendBoostPercentPerFriend: number,
 }
 
 -- Mirrors Types.Mutation / Types.DmTreeNode exactly (keep in sync):
@@ -87,6 +88,8 @@ export type OfflineQuote = {
 	ratePerSecond: number,
 	elapsedSeconds: number,
 	creditedSeconds: number,
+	capHours: number,
+	rateFraction: number,
 }
 
 local Economy = {}
@@ -146,14 +149,34 @@ local function credit(state: StateLike, amount: number)
 	state.lifetime.stardustAllTime += amount
 end
 
+-- Friend boost (agent-board #526): +FriendBoostPercentPerFriend percent
+-- Stardust income per friend in the same server. The count is computed
+-- by the server from the roster (EconomyService); a corrupt count
+-- (NaN/inf/negative/fractional) degrades to a whole non-negative count
+-- so it can never mint or poison income. Free for everyone, never
+-- sold, and it never touches odds/luck/pity or offline gains.
+function Economy.friendBoostPercent(friendCount: number, config: ConfigLike): number
+	if friendCount ~= friendCount or friendCount == math.huge then
+		return 0
+	end
+	return math.max(math.floor(friendCount), 0) * config.FriendBoostPercentPerFriend
+end
+
+function Economy.friendBoostMultiplier(friendCount: number, config: ConfigLike): number
+	return 1 + Economy.friendBoostPercent(friendCount, config) / 100
+end
+
 -- One income tick over elapsedSeconds of server time. Returns the
 -- Stardust credited (fractional balances are kept; display rounds).
--- Non-positive elapsed credits nothing.
-function Economy.tick(state: StateLike, config: ConfigLike, elapsedSeconds: number): number
+-- Non-positive elapsed credits nothing. friendCount is the server's
+-- count of the player's friends in this server (friend boost, #526).
+function Economy.tick(state: StateLike, config: ConfigLike, elapsedSeconds: number, friendCount: number?): number
 	if elapsedSeconds ~= elapsedSeconds or elapsedSeconds == math.huge or elapsedSeconds <= 0 then
 		return 0
 	end
-	local gained = Economy.incomePerSecond(state, config) * elapsedSeconds
+	local gained = Economy.incomePerSecond(state, config)
+		* Economy.friendBoostMultiplier(friendCount or 0, config)
+		* elapsedSeconds
 	if gained ~= gained or gained == math.huge then
 		return 0
 	end
@@ -161,8 +184,9 @@ function Economy.tick(state: StateLike, config: ConfigLike, elapsedSeconds: numb
 	return gained
 end
 
--- Offline cap in hours (#406 sections 8-10): 8h base, 16h with the
--- OfflineCap16h Dark Matter node, 24h with the Offline Vault pass.
+-- Offline cap in hours (#406 sections 8-10; base 4h per agent-board
+-- #526): 4h base, 16h with the OfflineCap16h Dark Matter node, 24h
+-- with the Offline Vault pass.
 -- Pass ownership is checked by the caller (monetization lands later);
 -- the best applicable cap wins.
 function Economy.offlineCapHours(state: StateLike, config: ConfigLike, hasOfflineVaultPass: boolean?): number
@@ -189,15 +213,18 @@ function Economy.offlineQuote(
 ): OfflineQuote
 	local rate = Economy.incomePerSecond(state, config)
 	local elapsed = if state.lastSeenAt > 0 then now - state.lastSeenAt else 0
+	local capHours = Economy.offlineCapHours(state, config, hasOfflineVaultPass)
 	local credited = 0
 	if elapsed >= config.OfflineMinAbsenceSeconds then
-		credited = math.min(elapsed, Economy.offlineCapHours(state, config, hasOfflineVaultPass) * 3600)
+		credited = math.min(elapsed, capHours * 3600)
 	end
 	return {
 		amount = rate * credited * config.OfflineRateFraction,
 		ratePerSecond = rate,
 		elapsedSeconds = math.max(elapsed, 0),
 		creditedSeconds = credited,
+		capHours = capHours,
+		rateFraction = config.OfflineRateFraction,
 	}
 end
 

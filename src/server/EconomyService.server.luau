@@ -1,6 +1,9 @@
 --!strict
--- Stardust tick + offline gains wiring (T6, agent-board #437). The math
--- is pure in Economy.luau; this script owns the 1s tick loop, the
+-- Stardust tick + offline gains wiring (T6, agent-board #437) and the
+-- friend boost (agent-board #526: +15% income per friend in this
+-- server, counted here from the roster via IsFriendsWithAsync -- the
+-- client only displays the count/percent pushed in session info).
+-- The math is pure in Economy.luau; this script owns the 1s tick loop, the
 -- GetState/StateSync remotes, and every timestamp (server clock only --
 -- clients never supply amounts or times, AGENTS.md).
 --
@@ -59,6 +62,64 @@ local function pushState(player: Player)
 	end
 end
 
+-- Friend boost (#526): pair results cached by sorted UserId pair for
+-- this server's lifetime; pairs involving a joining player are always
+-- re-checked fresh, leaves just recount from the cache. Counts feed
+-- the tick multiplier and the session info the HUD label renders.
+local friendPairs: { [string]: boolean } = {}
+local friendCounts: { [Player]: number } = {}
+
+local function pairKey(a: Player, b: Player): string
+	local low = math.min(a.UserId, b.UserId)
+	local high = math.max(a.UserId, b.UserId)
+	return string.format("%d:%d", low, high)
+end
+
+local function publishFriendBoost(player: Player)
+	local count = friendCounts[player] or 0
+	local percent = Economy.friendBoostPercent(count, Config)
+	local session = PlayerStates.session(player)
+	if session ~= nil and session.friendCount == count and session.friendBoostPercent == percent then
+		return
+	end
+	PlayerStates.setSession(player, { friendCount = count, friendBoostPercent = percent })
+	-- Push immediately when loaded so the label/income update on join
+	-- and leave, not only on the next income tick.
+	if DataService.isLoaded(player) then
+		PlayerStates.bumpRevision(player)
+		pushState(player)
+	end
+end
+
+local function recountFriends(excluding: Player?)
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= excluding then
+			local count = 0
+			for _, other in ipairs(Players:GetPlayers()) do
+				if other ~= player and other ~= excluding and friendPairs[pairKey(player, other)] then
+					count += 1
+				end
+			end
+			friendCounts[player] = count
+			publishFriendBoost(player)
+		end
+	end
+end
+
+-- Yields (IsFriendsWithAsync); call inside task.spawn. A failed check
+-- (Studio simulated players, API error) counts as not-friends, never
+-- as a boost. Negative UserIds are Studio simulations: skip the call.
+local function checkFriendPair(a: Player, b: Player)
+	if a.UserId <= 0 or b.UserId <= 0 then
+		friendPairs[pairKey(a, b)] = false
+		return
+	end
+	local ok, areFriends = pcall(function(): boolean
+		return a:IsFriendsWithAsync(b.UserId)
+	end)
+	friendPairs[pairKey(a, b)] = ok and areFriends == true
+end
+
 -- Reject/throttle logic is pure in HandlerCore (board #449) so Lune
 -- specs pin it; this script supplies the server clocks only.
 local getStateHandler = HandlerCore.newGetStateHandler({
@@ -84,6 +145,17 @@ local function onPlayerAdded(player: Player)
 	if DataService.isLoaded(player) then
 		pushState(player)
 	end
+	-- Publish the current count at once (label shows +0% solo), then
+	-- re-check this player's pairs fresh and recount everyone.
+	publishFriendBoost(player)
+	task.spawn(function()
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player then
+				checkFriendPair(player, other)
+			end
+		end
+		recountFriends(nil)
+	end)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -98,6 +170,11 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	end
 	PlayerStates.remove(player)
 	getStateHandler.forget(player)
+	-- Friend boost drops for everyone who counted the leaver. The
+	-- leaver may still be in GetPlayers() during this event, so
+	-- recount explicitly excluding them.
+	friendCounts[player] = nil
+	recountFriends(player)
 end)
 
 -- 1s income tick over server elapsed time (drift-corrected: dt is
@@ -114,7 +191,7 @@ task.spawn(function()
 			-- Only loaded saves tick: a registered-but-unloaded (or
 			-- lock-lost) player must not accrue progress DataService
 			-- will replace or refuse to save.
-			if DataService.isLoaded(player) and Economy.tick(state, Config, elapsed) > 0 then
+			if DataService.isLoaded(player) and Economy.tick(state, Config, elapsed, friendCounts[player] or 0) > 0 then
 				PlayerStates.bumpRevision(player)
 				pushState(player)
 			end

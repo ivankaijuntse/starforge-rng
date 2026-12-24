@@ -102,7 +102,7 @@ local function run(): number
 		)
 	end
 
-	-- Offline gains: 60% of rate, 5-minute minimum, 8h base cap.
+	-- Offline gains: 60% of rate, 5-minute minimum, 4h base cap (#526).
 	local offline = stateWith({ "golden-dwarf" }) -- 52.5/sec
 	local now = 1_700_000_000
 	offline.lastSeenAt = 0
@@ -115,7 +115,8 @@ local function run(): number
 	check(hour.creditedSeconds == 3600, "1h absence fully credited")
 	offline.lastSeenAt = now - 24 * 3600
 	local capped = Economy.offlineQuote(offline, Config, now)
-	check(capped.creditedSeconds == Config.OfflineCapHours * 3600, "offline credited time capped at 8h")
+	check(capped.creditedSeconds == Config.OfflineCapHours * 3600, "offline credited time capped at 4h")
+	check(capped.capHours == 4 and approx(capped.rateFraction, 0.6), "quote carries cap/rate for the modal")
 	check(
 		approx(capped.amount, 52.5 * Config.OfflineCapHours * 3600 * Config.OfflineRateFraction),
 		"capped offline amount"
@@ -125,7 +126,7 @@ local function run(): number
 
 	-- Cap upgrades: DM tree node 16h, Offline Vault pass 24h, best wins.
 	local tree = stateWith({ "dust-comet" })
-	check(Economy.offlineCapHours(tree, Config) == 8, "base offline cap 8h")
+	check(Economy.offlineCapHours(tree, Config) == 4, "base offline cap 4h (#526)")
 	tree.dmTree.OfflineCap16h = 1
 	check(Economy.offlineCapHours(tree, Config) == 16, "OfflineCap16h node raises cap to 16h")
 	check(Economy.offlineCapHours(tree, Config, true) == 24, "Offline Vault pass raises cap to 24h")
@@ -143,6 +144,33 @@ local function run(): number
 	Economy.applyOffline(applied, Config, now - 3600)
 	check(applied.lastSeenAt == now, "lastSeenAt never moves backwards")
 
+	-- Friend boost (#526): +15% income per friend in server, tick-only
+	-- (offline quote above is unboosted), corrupt counts degrade to 0.
+	check(Economy.friendBoostPercent(0, Config) == 0, "solo friend boost 0%")
+	check(Economy.friendBoostPercent(1, Config) == 15, "one friend +15%")
+	check(Economy.friendBoostPercent(3, Config) == 45, "three friends +45%")
+	check(approx(Economy.friendBoostMultiplier(2, Config), 1.3), "two friends x1.30 income")
+	check(Economy.friendBoostPercent(-2, Config) == 0, "negative friend count boosts 0")
+	check(Economy.friendBoostPercent(0 / 0, Config) == 0, "NaN friend count boosts 0")
+	check(Economy.friendBoostPercent(math.huge, Config) == 0, "inf friend count boosts 0")
+	check(Economy.friendBoostPercent(1.9, Config) == 15, "fractional friend count floors")
+	local boosted = stateWith({ "dust-comet" }) -- 1/sec base
+	check(approx(Economy.tick(boosted, Config, 10, 2), 13), "tick with 2 friends credits +30%")
+	check(approx(boosted.stardust, 13), "boosted tick credits balance")
+	local solo = stateWith({ "dust-comet" })
+	check(approx(Economy.tick(solo, Config, 10), 10), "tick without friend count is unboosted")
+	-- Casts to any: HudMath takes its own structural StateLike/ConfigLike
+	-- duplicates (client-side, union-typed tier/mutation/dmTree names),
+	-- which the strict checker will not accept Types.PlayerState and the
+	-- Config module as, even though every field read matches at runtime.
+	check(
+		approx(
+			Economy.incomePerSecond(boosted, Config) * Economy.friendBoostMultiplier(2, Config),
+			HudMath.incomePerSecond(boosted :: any, Config :: any, 30)
+		),
+		"HUD income estimate includes friend boost"
+	)
+
 	-- PlayerStates registry seam: first registration wins for defaults,
 	-- explicit register replaces (DataStore load), revisions monotonic.
 	local key = {}
@@ -158,22 +186,10 @@ local function run(): number
 	local payload = PlayerStates.syncPayload(key, now)
 	check(payload ~= nil and payload.state == second and payload.serverTime == now, "sync payload shape")
 	check(payload ~= nil and payload.revision == 1, "sync payload revision")
-	-- Welcome Back offline earnings (#525): absent until set, zero
-	-- amounts never recorded, payload carries amount + credited time.
-	check(payload ~= nil and payload.offlineEarnings == nil, "no offline earnings by default")
-	PlayerStates.setOfflineEarnings(key, 0, 3600)
-	local zeroPayload = PlayerStates.syncPayload(key, now)
-	check(zeroPayload ~= nil and zeroPayload.offlineEarnings == nil, "zero offline amount not recorded")
-	PlayerStates.setOfflineEarnings(key, 1234, 7200)
-	local welcomePayload = PlayerStates.syncPayload(key, now)
-	check(
-		welcomePayload ~= nil
-			and welcomePayload.offlineEarnings ~= nil
-			and welcomePayload.offlineEarnings.amount == 1234
-			and welcomePayload.offlineEarnings.creditedSeconds == 7200,
-		"offline earnings ride the sync payload"
-	)
-	PlayerStates.setOfflineEarnings({}, 99, 60) -- unknown key: no-op, no error
+	-- Unified Welcome Back payload (#535): the sync payload carries
+	-- session info only -- no duplicate offlineEarnings field.
+	check(payload ~= nil and (payload :: any).offlineEarnings == nil, "no duplicate offlineEarnings field")
+	check(payload ~= nil and payload.session == nil, "no session info by default")
 	local visited = 0
 	PlayerStates.forEach(function(k, _state)
 		if k == key then
@@ -181,6 +197,35 @@ local function run(): number
 		end
 	end)
 	check(visited == 1, "forEach visits registered state")
+	-- Session info (#526): partial merges, survives register, rides the
+	-- sync payload, session-only entries never look like loaded state.
+	local sessionKey = {}
+	PlayerStates.setSession(sessionKey, { friendCount = 2, friendBoostPercent = 30 })
+	check(PlayerStates.get(sessionKey) == nil, "session-only entry has no state")
+	check(PlayerStates.syncPayload(sessionKey, now) == nil, "session-only entry syncs nothing")
+	PlayerStates.register(sessionKey, Types.defaultPlayerState())
+	PlayerStates.setSession(sessionKey, { offlineAmount = 123, offlineCapHours = 4 })
+	local sessionPayload = PlayerStates.syncPayload(sessionKey, now)
+	check(
+		sessionPayload ~= nil
+			and sessionPayload.session ~= nil
+			and sessionPayload.session.friendCount == 2
+			and sessionPayload.session.offlineAmount == 123
+			and sessionPayload.session.offlineCapHours == 4,
+		"session fields merge and ride sync payload"
+	)
+	local visitedSessionOnly = 0
+	local sessionOnlyKey = {}
+	PlayerStates.setSession(sessionOnlyKey, { friendCount = 1 })
+	PlayerStates.forEach(function(k, _state)
+		if k == sessionOnlyKey then
+			visitedSessionOnly += 1
+		end
+	end)
+	check(visitedSessionOnly == 0, "forEach skips session-only entries")
+	PlayerStates.remove(sessionKey)
+	PlayerStates.remove(sessionOnlyKey)
+
 	PlayerStates.remove(key)
 	check(PlayerStates.get(key) == nil and PlayerStates.syncPayload(key, now) == nil, "remove unregisters")
 	check(PlayerStates.bumpRevision(key) == 0, "bump on unknown key returns 0")

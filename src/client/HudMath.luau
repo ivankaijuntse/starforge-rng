@@ -114,8 +114,10 @@ function HudMath.epicHardPityRolls(state: StateLike, config: ConfigLike): number
 end
 
 -- Stardust/sec estimate from slotted bodies: tier base x body x mutation
--- x Forge^level x (1 + DM bonus)^unspent DM. Server tick is authoritative.
-function HudMath.incomePerSecond(state: StateLike, config: ConfigLike): number
+-- x Forge^level x (1 + DM bonus)^unspent DM x friend boost (server-
+-- counted percent from session info, agent-board #526; omitted = solo).
+-- Server tick is authoritative.
+function HudMath.incomePerSecond(state: StateLike, config: ConfigLike, friendBoostPercent: number?): number
 	local tierIncome: { [TierName]: number } = {}
 	for _, tier in ipairs(config.RarityTiers) do
 		tierIncome[tier.name] = tier.baseIncomePerSecond
@@ -139,6 +141,11 @@ function HudMath.incomePerSecond(state: StateLike, config: ConfigLike): number
 	end
 	total *= config.ForgeIncomeMultiplierPerLevel ^ state.upgrades.forge
 	total *= (1 + config.UnspentDarkMatterIncomeBonus) ^ state.darkMatter
+	local boost = friendBoostPercent or 0
+	if boost ~= boost or boost == math.huge or boost < 0 then
+		boost = 0
+	end
+	total *= 1 + boost / 100
 	return total
 end
 
@@ -177,6 +184,56 @@ function HudMath.formatNumber(value: number): string
 		return string.format("%d", math.floor(value))
 	end
 	return string.format("%.2f%s", if value < 0 then -scaled else scaled, suffixes[index])
+end
+
+-- Bottom-right friend-boost label (#526): exact server-counted percent
+-- and friend count, so the displayed boost is the ticked boost.
+function HudMath.friendBoostText(friendCount: number, friendBoostPercent: number): string
+	local count = math.max(math.floor(friendCount), 0)
+	local percent = math.max(math.floor(friendBoostPercent + 0.5), 0)
+	if count == 0 then
+		return "Friend boost: +0% (invite friends!)"
+	end
+	return string.format("Friend boost: +%d%% (%d friend%s in server)", percent, count, if count == 1 then "" else "s")
+end
+
+-- Compact duration for the Welcome Back modal: "5m", "2h 05m", "4h".
+function HudMath.formatDuration(seconds: number): string
+	local totalMinutes = math.max(math.floor(seconds / 60), 0)
+	local hours = math.floor(totalMinutes / 60)
+	local minutes = totalMinutes % 60
+	if hours == 0 then
+		return string.format("%dm", minutes)
+	elseif minutes == 0 then
+		return string.format("%dh", hours)
+	end
+	return string.format("%dh %02dm", hours, minutes)
+end
+
+-- Welcome Back modal body (#526): the exact server-computed offline
+-- math -- amount credited, credited time at the offline rate, and the
+-- cap when the absence ran past it. No paid multiplier is offered.
+function HudMath.welcomeBackText(
+	amount: number,
+	creditedSeconds: number,
+	elapsedSeconds: number,
+	capHours: number,
+	rateFraction: number
+): string
+	local lines = {
+		string.format("Your stars earned +%s Stardust while you were away!", HudMath.formatNumber(amount)),
+		string.format(
+			"%s at %d%% offline rate (cap %dh)",
+			HudMath.formatDuration(creditedSeconds),
+			math.floor(rateFraction * 100 + 0.5),
+			math.floor(capHours + 0.5)
+		),
+	}
+	if elapsedSeconds > creditedSeconds then
+		table.insert(lines, string.format("Away %s -- earnings capped.", HudMath.formatDuration(elapsedSeconds)))
+	end
+	table.insert(lines, "Already added to your balance.")
+	return table.concat(lines, "\n")
 end
 
 export type RevealOdds = {

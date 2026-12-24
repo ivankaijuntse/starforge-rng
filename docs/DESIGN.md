@@ -186,7 +186,7 @@ resets/keeps before the player commits; no prestige without preview.
 - **Dark Matter tree** (spend DM, permanent): Start with 8 slots (1 DM);
   +2 Luck Points (2 DM, ×2 ranks); Auto-Roll from roll 1 (2 DM);
   Epic hard pity 50→40 (3 DM); Forge starts at level 3 (3 DM);
-  Offline cap 8h→16h (2 DM); +1 starting slot & Telescope starts level 5
+  Offline cap 4h→16h (2 DM); +1 starting slot & Telescope starts level 5
   (5 DM). Total tree cost 20 DM ≈ 4–6 prestiges.
 
 ## 9. Monetization (no paid random rolls)
@@ -203,7 +203,7 @@ odds, it ships only with PolicyService gating + dynamic odds disclosure
 | Auto-Roll Pass | gamepass | 299 R$ | auto-roll from first join (free path: 250 rolls) |
 | +2 Orbit Slots | gamepass | 399 R$ | 12→14 slots; free cap stays 12 |
 | ×2 Stardust | gamepass | 499 R$ | applies to income/salvage/offline; not odds |
-| Offline Vault | gamepass | 199 R$ | offline cap 8h→24h |
+| Offline Vault | gamepass | 199 R$ | offline cap 4h→24h |
 | Cosmic Trails / Forge skins | gamepass/cosmetic | 149–399 R$ | purely visual |
 | VIP Plot | gamepass | 599 R$ | bigger plot, gold ring, nameplate |
 
@@ -214,8 +214,15 @@ visibility: settings page shows total Robux spent in-game and lifetime rolls.
 ## 10. Offline and events
 
 - **Offline gains:** 60% of slotted income rate at logout × elapsed server
-  time, cap 8h (16h tree / 24h pass), minimum absence 5 min, claimed via
-  welcome-back panel showing the exact math. No rolls/pity/shards offline.
+  time, cap 4h (16h tree / 24h pass; base cap lowered 8h→4h by
+  agent-board #526), minimum absence 5 min, settled server-side at load
+  and shown in a Welcome Back modal with the exact math (amount,
+  credited time, rate, cap; no paid multiplier button). No
+  rolls/pity/shards offline.
+- **Friend boost (#526):** +15% Stardust income per friend in the same
+  server, counted server-side, shown bottom-right above the version
+  label. Free for everyone, never sold; applies to the income tick
+  only -- never odds/luck/pity, salvage, or offline gains.
 - **Supernova:** server-wide, every 45 min, lasts 5 min: +5 Luck Points for
   everyone (cap 40 still applies), announced 1 min ahead, skybox tint +
   banner. Odds UI updates live; pity counters unaffected.

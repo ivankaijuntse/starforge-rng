@@ -45,27 +45,4 @@ function Theme.oneIn(percent: number): number?
 	return math.max(1, 100 / percent)
 end
 
--- Compact away-duration for the Welcome Back modal ("2h 5m", "45m").
-function Theme.awayText(creditedSeconds: number): string
-	local seconds = math.max(0, math.floor(creditedSeconds))
-	local hours = math.floor(seconds / 3600)
-	local minutes = math.floor((seconds % 3600) / 60)
-	if hours > 0 then
-		return string.format("%dh %dm", hours, minutes)
-	elseif minutes > 0 then
-		return string.format("%dm", minutes)
-	end
-	return string.format("%ds", seconds)
-end
-
--- Friend-boost slot text. There is no friend multiplier mechanic yet,
--- so this never invents a bonus: solo / in-server counts show x1.0.
-function Theme.friendBoostText(playersInServer: number): string
-	local others = math.max(0, playersInServer - 1)
-	if others == 0 then
-		return "FRIEND BOOST x1.0\nsolo - invite friends!"
-	end
-	return string.format("FRIEND BOOST x1.0\n%d other player(s) here", others)
-end
-
 return Theme

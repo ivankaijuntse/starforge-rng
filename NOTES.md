@@ -66,7 +66,7 @@
   (`HudMath.revealProfile.flashTransparency`, pinned in hud.spec);
   PlotService adds forge aura discs/sparks and neon-capped corner
   pillars. Original primitives only, no flashing. `Config.Version`
-  0.3.0. `validate()` returns
+  0.4.0. `validate()` returns
   `(boolean, string?)`, checking rarity weights sum to 1,000,000, 30
   unique bodies, every tier has bodies and a visual, and incomes are
   positive.
@@ -179,6 +179,32 @@
   DataStore keys stay positive-only).
   `src/server/Persistence.server.luau` starts it. Studio playtest
   still owed: join/leave/rejoin intact, locked second session.
+- Session info, offline modal + friend boost (agent-board #526):
+  `Types.StateSync.session` (`Types.SessionInfo`, mirrored in
+  `PlayerStates`) carries transient server-computed facts that are
+  never persisted -- the offline quote settled at load and the friend
+  boost. `PlayerStates.setSession` merges typed partial fields
+  (`PartialSessionInfo`, no type escape; agent-board #529) (DataService
+  owns the offline half, EconomyService the friend half), session-only
+  entries never look like loaded state (`get`/`syncPayload` nil,
+  `forEach` skips), and registration preserves session fields set
+  pre-load. Offline base cap is 4h (`Config.OfflineCapHours`; 16h DM
+  node / 24h pass unchanged), 60% rate, 5-min minimum; the HUD shows
+  a Welcome Back modal once per join when the settled amount is
+  positive (exact math via `HudMath.welcomeBackText`; credit already
+  landed at load, button only dismisses, no paid multiplier).
+  Friend boost is +15% Stardust income per friend in the same server
+  (`Config.FriendBoostPercentPerFriend`, `Economy.friendBoostPercent`
+  / tick multiplier; tick only -- never odds/luck/pity, salvage, or
+  offline): EconomyService counts from the roster via
+  `IsFriendsWithAsync` (pairs re-checked fresh for a joining player,
+  cached by UserId pair for leave recounts; API failure / Studio
+  simulated players count as not-friends), publishes count/percent in
+  session info on change, and the HUD renders it bottom-right above
+  the version label (`HudMath.friendBoostText`) with the income
+  estimate including the boost. No paid 10x/offline doubler, ever.
+  Studio playtest owed: modal placement/dismiss, two-account friend
+  boost join/leave, offline rejoin after 5+ min.
 - Index + upgrade shop (agent-board #439): code-generated panels in
   `src/client/Panels.luau` (INDEX/UPGRADES toggles, one panel open at a
   time, rows created once and reused across StateSync pushes), pure
@@ -814,6 +840,27 @@
   `tests/panels.spec.luau`. Config.Version 0.2.1 -> 0.3.0 (minor,
   feature). Studio playtest for bar placement still owed, no Studio
   in this environment.
+- 2026-12-24 (agent-board #526, muse-builder-1): offline Welcome Back
+  modal + friend boost -- base offline cap 8h -> 4h (owner packet;
+  16h DM node / 24h Offline Vault pass unchanged, DM description and
+  DESIGN/README synced), settled quote published as transient
+  `StateSync.session` info (never persisted) and shown once per join
+  in a code-generated modal with exact server math (amount, credited
+  time at 60%, cap, capped-absence line; dismiss-only, no paid
+  multiplier); friend boost +15% Stardust income per friend in the
+  same server, counted server-side via `IsFriendsWithAsync` in
+  EconomyService (fresh pair checks on join, cached pairs for leave
+  recounts, failures count as not-friends), applied to the income
+  tick only and shown bottom-right above the version label with the
+  HUD income estimate including it. `PlayerStates.setSession` merges
+  the DataService/EconomyService halves via a typed `PartialSessionInfo`
+  (no type escape; review fix agent-board #529); session-only entries never
+  masquerade as loaded state. Pinned in economy/hud/contracts specs.
+  Config.Version 0.3.0 -> 0.4.0 on the branch, superseded by 0.5.0
+  at the #535 unification (main already shipped 0.4.0 via #525).
+  Tier B (Types payload + economy outcome logic, >400 lines). Studio playtest owed
+  (modal, two-account friend join/leave, offline rejoin), no Studio
+  in this environment.
 - 2026-12-24 (agent-board #525, muse-builder-3): UI/world restyle from
   owner screenshots (design language only, original primitives, no
   anime IP, no paid random). New pure `src/client/Theme.luau` (chunky
@@ -846,3 +893,16 @@
   so the old check exited before the first update and BEST PULL /
   TOP MONEY stayed at "-". Loop still exits when the plot is
   destroyed. No version bump beyond PR #31's 0.4.0.
+- 2026-12-24 (agent-board #535, muse-builder-1): PR #30 merged
+  current main (c923a5f, #525 restyle + #531 leaderboard fix) and
+  unified the duplicate Welcome Back paths into one: the #526
+  transient `StateSync.session` payload is the only sync path
+  (exact offline math + server-counted friend boost), main's
+  `offlineEarnings`/`setOfflineEarnings` duplicate and the
+  player-count friend-boost label are removed, the single modal
+  keeps the #525 purple-header visuals driven by session data,
+  and the friend-boost slot shows the real +15%/friend boost.
+  Dead `Theme.awayText`/`Theme.friendBoostText` helpers removed
+  (HudMath owns the text). Config.Version 0.4.0 -> 0.5.0 (minor,
+  feature; main already shipped 0.4.0). Tier B re-review owed.
+  Studio playtest still owed, no Studio in this environment.

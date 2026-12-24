@@ -21,7 +21,6 @@ local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local HudMath = require(script.Parent:WaitForChild("HudMath"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 local PanelMath = require(script.Parent:WaitForChild("PanelMath"))
 local Odds = require(ReplicatedStorage:WaitForChild("Odds"))
 local RarityData = require(ReplicatedStorage:WaitForChild("RarityData"))
@@ -56,6 +55,11 @@ local revealFadeTween: Tween? = nil
 local revealFlashTween: Tween? = nil
 local revealStrokeTween: Tween? = nil
 local revealGeneration = 0
+-- Session info (#526): server-computed friend boost + offline quote,
+-- display only. The Welcome Back modal shows once per join even
+-- though every StateSync push repeats the session fields.
+local currentFriendBoostPercent = 0
+local welcomeShown = false
 
 -- Rarity identity colors come from RarityData accentColor (#498), the
 -- same source the orbit renderer/Index use, so a tier is one color
@@ -90,14 +94,14 @@ local buyUpgrade: (PanelMath.TrackName) -> ()
 local function renderState(state: PlayerState)
 	currentState = state
 	-- Bottom-left counters (#525): currency, income/shards/DM, luck.
+	-- Income estimate includes the server-counted friend boost (#526).
 	hud.stardustLabel.Text = string.format("Stardust: %s", HudMath.formatNumber(state.stardust))
 	hud.statsLabel.Text = string.format(
 		"+%s/sec  Shards %s  DM %s",
-		HudMath.formatNumber(HudMath.incomePerSecond(state, Config)),
+		HudMath.formatNumber(HudMath.incomePerSecond(state, Config, currentFriendBoostPercent)),
 		HudMath.formatNumber(state.shards),
 		HudMath.formatNumber(state.darkMatter)
 	)
-	hud.friendBoostLabel.Text = Theme.friendBoostText(#Players:GetPlayers())
 	-- Pity is invisible (#497): no counters anywhere in the HUD. The
 	-- mechanic still runs server-side and still feeds effective odds
 	-- below; only its display is gone. Luck stays visible.
@@ -216,7 +220,31 @@ buyUpgrade = function(track: PanelMath.TrackName)
 	end
 end
 
-local welcomeShown = false
+-- Session info from a StateSync/GetState payload (#526): validate the
+-- numbers before display (the server computed them; a malformed
+-- payload degrades to solo/no-modal, never to a client-chosen boost).
+local function applySession(session: any)
+	if typeof(session) ~= "table" then
+		return
+	end
+	local function num(value: any): number
+		return if typeof(value) == "number" and value == value and value ~= math.huge then value else 0
+	end
+	currentFriendBoostPercent = math.max(num(session.friendBoostPercent), 0)
+	hud.friendBoostLabel.Text = HudMath.friendBoostText(num(session.friendCount), currentFriendBoostPercent)
+	local offlineAmount = num(session.offlineAmount)
+	if offlineAmount > 0 and not welcomeShown then
+		welcomeShown = true
+		hud.welcomeLabel.Text = HudMath.welcomeBackText(
+			offlineAmount,
+			num(session.offlineCreditedSeconds),
+			num(session.offlineElapsedSeconds),
+			num(session.offlineCapHours),
+			num(session.offlineRateFraction)
+		)
+		hud.welcomePanel.Visible = true
+	end
+end
 
 local function applySync(sync: any)
 	if typeof(sync) ~= "table" or typeof(sync.state) ~= "table" or typeof(sync.revision) ~= "number" then
@@ -226,25 +254,8 @@ local function applySync(sync: any)
 		return
 	end
 	latestRevision = sync.revision
+	applySession(sync.session)
 	renderState(sync.state :: PlayerState)
-	-- Welcome Back (#525): server reports the offline Stardust it
-	-- already credited on load; CLAIM only dismisses the modal.
-	local offline = sync.offlineEarnings
-	if
-		not welcomeShown
-		and typeof(offline) == "table"
-		and typeof(offline.amount) == "number"
-		and offline.amount > 0
-	then
-		welcomeShown = true
-		local credited = if typeof(offline.creditedSeconds) == "number" then offline.creditedSeconds else 0
-		hud.welcomeLabel.Text = string.format(
-			"Your stars earned +%s Stardust while you were away (%s). Already added to your balance!",
-			HudMath.formatNumber(offline.amount),
-			Theme.awayText(credited)
-		)
-		hud.welcomePanel.Visible = true
-	end
 end
 
 local function showReveal(outcome: any)

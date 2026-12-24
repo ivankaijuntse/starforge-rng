@@ -1,9 +1,11 @@
 --!strict
 -- Code-generated HUD (T11, agent-board #417; chunky genre restyle
 -- #525): big outlined title, bottom-left currency/stat counters,
--- bottom-right friend-boost slot, odds panel, reveal line, roll
--- button, Welcome Back offline-earnings modal. Luck line stays
--- visible; pity counters are hidden (agent-board #497).
+-- bottom-right friend-boost slot (real server-counted boost, #526),
+-- odds panel, reveal line, roll button, and the single Welcome Back
+-- offline-earnings modal (#525 visuals, #526 session payload;
+-- unified agent-board #535). Luck line stays visible; pity counters
+-- are hidden (agent-board #497).
 -- No GUI instances are authored in Studio. Wiring (remotes, state) lives
 -- in HudController.client.luau; this module only builds and returns refs.
 
@@ -143,7 +145,7 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	luckLabel.Text = "Luck: -"
 	local friendBoostLabel =
 		label(screenGui, "FriendBoost", UDim2.fromScale(0.9, 0.845), UDim2.fromScale(0.17, 0.09), 17)
-	friendBoostLabel.Text = Theme.friendBoostText(1)
+	friendBoostLabel.Text = "Friend boost: +0% (invite friends!)"
 
 	-- NEXT-goal bar (#522): nearest goal label + progress fill, always
 	-- visible under the luck line; controller sets text/fill/color.
@@ -226,8 +228,10 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	autoCorner.Parent = autoRollButton
 	outline(autoRollButton, 3)
 
-	-- Welcome Back modal (#525): purple header, offline earnings the
-	-- server already credited, CLAIM dismisses (never re-grants).
+	-- Welcome Back modal (#525 visuals + #526 session payload,
+	-- unified #535): purple header, exact server offline math for
+	-- earnings already credited, CLAIM dismisses (never re-grants,
+	-- no paid multiplier). Controller shows it once per join.
 	local welcomePanel = Instance.new("Frame")
 	welcomePanel.Name = "WelcomeBack"
 	welcomePanel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -252,7 +256,7 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	local welcomeTitle = label(welcomePanel, "Title", UDim2.fromScale(0.5, 0.02), UDim2.fromScale(0.9, 0.18), 30)
 	welcomeTitle.Text = "WELCOME BACK!"
 	welcomeTitle.ZIndex = 12
-	local welcomeLabel = label(welcomePanel, "Earnings", UDim2.fromScale(0.5, 0.3), UDim2.fromScale(0.9, 0.4), 22)
+	local welcomeLabel = label(welcomePanel, "Earnings", UDim2.fromScale(0.5, 0.26), UDim2.fromScale(0.9, 0.46), 17)
 	welcomeLabel.Text = ""
 	welcomeLabel.TextWrapped = true
 	welcomeLabel.ZIndex = 12

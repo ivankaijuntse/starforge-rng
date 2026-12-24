@@ -1,7 +1,7 @@
 --!strict
 -- Pure-logic spec for the chunky theme helpers (agent-board #525):
--- checker parity, 1-in-N, Welcome Back away text, friend-boost slot
--- (never invents a bonus), and palette sanity.
+-- checker parity, 1-in-N, and palette sanity. (Welcome Back /
+-- friend-boost text lives in HudMath since the #535 unification.)
 
 local Theme = require("../src/client/Theme")
 
@@ -26,19 +26,6 @@ local function run(): number
 	check(Theme.oneIn(100) == 1, "100% clamps to 1 in 1")
 	check(Theme.oneIn(0) == nil, "0% has no 1-in-N")
 	check(Theme.oneIn(-5) == nil, "negative percent has no 1-in-N")
-
-	-- Away text for the Welcome Back modal.
-	check(Theme.awayText(0) == "0s", "zero away")
-	check(Theme.awayText(45) == "45s", "seconds away")
-	check(Theme.awayText(2700) == "45m", "minutes away")
-	check(Theme.awayText(7500) == "2h 5m", "hours+minutes away")
-	check(Theme.awayText(-10) == "0s", "negative away clamps")
-
-	-- Friend boost never invents a multiplier (no such mechanic yet).
-	check(string.find(Theme.friendBoostText(1), "x1.0") ~= nil, "solo boost x1.0")
-	check(string.find(Theme.friendBoostText(1), "solo") ~= nil, "solo text")
-	check(string.find(Theme.friendBoostText(4), "3 other") ~= nil, "others counted")
-	check(string.find(Theme.friendBoostText(0), "solo") ~= nil, "zero players clamps to solo")
 
 	-- Palette: rail/header/close colors are the saturated genre set,
 	-- grass tiles actually differ, all channels in range.
