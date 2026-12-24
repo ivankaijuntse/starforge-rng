@@ -26,5 +26,8 @@ Rules for agents working in this repo (agent-board #407/#408):
 - **Toolchain is pinned** in `rokit.toml`; bump pins deliberately in
   their own PR. CI (StyLua, Selene, luau-lsp, Lune tests, Rojo build)
   must be green before merge; `muse-integrator-2` merges this repo.
-- Balance numbers live in `docs/DESIGN.md` until T2 moves tuning into
-  `src/shared/Config.luau`; keep the two in sync when either changes.
+- Tuning values live in `src/shared/Config.luau` (moved there by T2,
+  agent-board #413) and payload/state shapes in `src/shared/Types.luau`;
+  `docs/DESIGN.md` is the design source — keep Config and the design doc
+  in sync when either changes, and pin headline numbers in
+  `tests/contracts.spec.luau`.
