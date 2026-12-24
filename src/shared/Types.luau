@@ -165,10 +165,26 @@ export type PrestigeResponse = {
 -- drop stale pushes that arrive after a newer response.
 export type GetStateRequest = {}
 
+-- Transient per-session info (agent-board #526): server-computed facts
+-- about this join/server that are never persisted in PlayerState -- the
+-- offline earnings settled at load (Welcome Back modal) and the friend
+-- boost for friends currently in this server (bottom-right label). The
+-- client only displays these; it never sends them back.
+export type SessionInfo = {
+	offlineAmount: number,
+	offlineCreditedSeconds: number,
+	offlineElapsedSeconds: number,
+	offlineCapHours: number,
+	offlineRateFraction: number,
+	friendCount: number,
+	friendBoostPercent: number,
+}
+
 export type StateSync = {
 	state: PlayerState,
 	serverTime: number,
 	revision: number,
+	session: SessionInfo?,
 }
 
 -- Scaffold ping round-trip, kept for connection checks.

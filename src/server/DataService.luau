@@ -189,7 +189,12 @@ local function pushInitialStateSync(player: Player, state: DataSchema.PlayerStat
 	end
 	local payload = if registry ~= nil then registry.syncPayload(player, os.time()) else nil
 	if payload == nil then
-		payload = { state = state, serverTime = os.time(), revision = 0 }
+		payload = {
+			state = state,
+			serverTime = os.time(),
+			revision = 0,
+			session = if registry ~= nil then registry.session(player) else nil,
+		}
 	end
 	stateSync:FireClient(player, payload)
 end
@@ -275,6 +280,21 @@ local function loadPlayer(player: Player)
 			local registry = playerStates()
 			if registry ~= nil then
 				registry.register(player, state)
+				-- Publish the settled offline quote as transient session
+				-- info (agent-board #526) so the initial StateSync / a
+				-- later GetState pull can show the Welcome Back modal
+				-- with the exact server-computed math. Never persisted:
+				-- the credit itself already landed in the checkpoint
+				-- envelope inside tryLoad (board #473).
+				if quote ~= nil then
+					registry.setSession(player, {
+						offlineAmount = quote.amount,
+						offlineCreditedSeconds = quote.creditedSeconds,
+						offlineElapsedSeconds = quote.elapsedSeconds,
+						offlineCapHours = quote.capHours,
+						offlineRateFraction = quote.rateFraction,
+					})
+				end
 			end
 			-- Offline gains were already settled inside tryLoad,
 			-- before the checkpoint envelope was built (board #473);

@@ -10,15 +10,31 @@
 -- StateSync pushes (Types.StateSync). No DataModel dependencies: keys
 -- are Player instances on the server, plain values in Lune tests.
 
+-- Mirrors Types.SessionInfo (agent-board #526): transient, server-
+-- computed, never persisted. Partial updates merge field by field so
+-- DataService (offline quote) and EconomyService (friend boost) can
+-- each own their half without clobbering the other.
+export type SessionInfo = {
+	offlineAmount: number,
+	offlineCreditedSeconds: number,
+	offlineElapsedSeconds: number,
+	offlineCapHours: number,
+	offlineRateFraction: number,
+	friendCount: number,
+	friendBoostPercent: number,
+}
+
 export type StateSyncPayload = {
 	state: any,
 	serverTime: number,
 	revision: number,
+	session: SessionInfo?,
 }
 
 type Entry = {
 	state: any,
 	revision: number,
+	session: SessionInfo?,
 }
 
 local entries: { [any]: Entry } = {}
@@ -33,17 +49,56 @@ function PlayerStates.register(key: any, state: any)
 	entries[key] = {
 		state = state,
 		revision = if existing then existing.revision else 0,
+		-- Session info set before the save loaded (friend boost) or by
+		-- the load itself (offline quote) survives registration.
+		session = if existing then existing.session else nil,
 	}
+end
+
+-- Merge transient session fields (see SessionInfo above). Creates a
+-- session-only entry when the save has not loaded yet; get() still
+-- returns nil and syncPayload still returns nil until register()
+-- lands a state, so no service can progress a pre-load default.
+function PlayerStates.setSession(key: any, fields: { [string]: number })
+	local existing = entries[key]
+	local entry: Entry = if existing then existing else { state = nil, revision = 0, session = nil }
+	entries[key] = entry
+	local existingSession = entry.session
+	local session: SessionInfo = if existingSession
+		then existingSession
+		else {
+			offlineAmount = 0,
+			offlineCreditedSeconds = 0,
+			offlineElapsedSeconds = 0,
+			offlineCapHours = 0,
+			offlineRateFraction = 0,
+			friendCount = 0,
+			friendBoostPercent = 0,
+		}
+	entry.session = session
+	for field, value in pairs(fields) do
+		(session :: any)[field] = value
+	end
+end
+
+function PlayerStates.session(key: any): SessionInfo?
+	local entry = entries[key]
+	return if entry then entry.session else nil
 end
 
 -- Register only when nothing is registered yet. Returns true when this
 -- call registered. Join handlers use this so whichever service runs
 -- first wins and later defaults never overwrite live progress.
 function PlayerStates.registerIfAbsent(key: any, state: any): boolean
-	if entries[key] ~= nil then
+	local existing = entries[key]
+	if existing ~= nil and existing.state ~= nil then
 		return false
 	end
-	entries[key] = { state = state, revision = 0 }
+	entries[key] = {
+		state = state,
+		revision = if existing then existing.revision else 0,
+		session = if existing then existing.session else nil,
+	}
 	return true
 end
 
@@ -76,18 +131,20 @@ end
 -- serverTime is supplied by the caller (server clock only).
 function PlayerStates.syncPayload(key: any, serverTime: number): StateSyncPayload?
 	local entry = entries[key]
-	if entry == nil then
+	if entry == nil or entry.state == nil then
 		return nil
 	end
 	return {
 		state = entry.state,
 		serverTime = serverTime,
 		revision = entry.revision,
+		session = entry.session,
 	}
 end
 
--- Visit every registered (key, state). Keys are snapshotted first so a
--- callback may register/remove without disturbing the iteration.
+-- Visit every registered (key, state) with a loaded state (session-only
+-- entries are skipped). Keys are snapshotted first so a callback may
+-- register/remove without disturbing the iteration.
 function PlayerStates.forEach(callback: (key: any, state: any) -> ())
 	local keys = {}
 	for key in pairs(entries) do
@@ -95,7 +152,7 @@ function PlayerStates.forEach(callback: (key: any, state: any) -> ())
 	end
 	for _, key in ipairs(keys) do
 		local entry = entries[key]
-		if entry ~= nil then
+		if entry ~= nil and entry.state ~= nil then
 			callback(key, entry.state)
 		end
 	end

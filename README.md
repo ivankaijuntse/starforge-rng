@@ -31,7 +31,11 @@ rarity/mutation with the disclosed luck/pity odds, grants bodies or
 duplicate salvage/shards, auto-slots, and returns the reveal plus
 fresh state. The server economy (T6) ticks Stardust/sec from slotted
 bodies (mutation/Forge/Dark Matter multipliers), credits capped
-offline gains against the loaded save from server timestamps, and
+offline gains (60% rate, 4h base cap) against the loaded save from
+server timestamps and shows them in a Welcome Back modal with the
+exact math on join, adds a friend boost of +15% Stardust income per
+friend in the same server (server-counted, shown bottom-right above
+the version label), and
 pushes balance updates over StateSync; rolls, income, and upgrades
 all operate on the one PlayerStates registry state. Player state
 persists server-side (T8): session-locked DataStore saves with

@@ -193,6 +193,23 @@ local function run(): number
 	)
 	check(approx(base[3].displayPercent, 12), "true rare odds unchanged by reveal exaggeration")
 
+	-- Friend boost label + Welcome Back text (#526): exact server
+	-- percent/count, duration formatting, capped-absence line only
+	-- when the absence ran past the credited cap.
+	check(HudMath.friendBoostText(0, 0) == "Friend boost: +0% (invite friends!)", "solo friend boost label")
+	check(HudMath.friendBoostText(1, 15) == "Friend boost: +15% (1 friend in server)", "one-friend boost label")
+	check(HudMath.friendBoostText(3, 45) == "Friend boost: +45% (3 friends in server)", "three-friend boost label")
+	check(HudMath.formatDuration(5 * 60) == "5m", "duration minutes")
+	check(HudMath.formatDuration(2 * 3600 + 5 * 60) == "2h 05m", "duration hours+minutes")
+	check(HudMath.formatDuration(4 * 3600) == "4h", "duration whole hours")
+	local welcome = HudMath.welcomeBackText(12_345, 4 * 3600, 9 * 3600, 4, 0.6)
+	check(string.find(welcome, "+12.35K Stardust", 1, true) ~= nil, "welcome shows credited amount")
+	check(string.find(welcome, "4h at 60% offline rate (cap 4h)", 1, true) ~= nil, "welcome shows exact math")
+	check(string.find(welcome, "Away 9h -- earnings capped.", 1, true) ~= nil, "welcome notes the cap")
+	local welcomeShort = HudMath.welcomeBackText(600, 3600, 3600, 4, 0.6)
+	check(string.find(welcomeShort, "capped", 1, true) == nil, "uncapped welcome omits cap line")
+	check(string.find(welcomeShort, "Already added to your balance.", 1, true) ~= nil, "welcome says credited")
+
 	return checks
 end
 

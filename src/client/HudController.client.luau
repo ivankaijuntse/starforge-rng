@@ -55,6 +55,11 @@ local revealFadeTween: Tween? = nil
 local revealFlashTween: Tween? = nil
 local revealStrokeTween: Tween? = nil
 local revealGeneration = 0
+-- Session info (#526): server-computed friend boost + offline quote,
+-- display only. The Welcome Back modal shows once per join even
+-- though every StateSync push repeats the session fields.
+local currentFriendBoostPercent = 0
+local welcomeShown = false
 
 -- Rarity identity colors come from RarityData accentColor (#498), the
 -- same source the orbit renderer/Index use, so a tier is one color
@@ -91,7 +96,7 @@ local function renderState(state: PlayerState)
 	hud.stardustLabel.Text = string.format(
 		"Stardust: %s  (+%s/sec)  Shards: %s  Dark Matter: %s",
 		HudMath.formatNumber(state.stardust),
-		HudMath.formatNumber(HudMath.incomePerSecond(state, Config)),
+		HudMath.formatNumber(HudMath.incomePerSecond(state, Config, currentFriendBoostPercent)),
 		HudMath.formatNumber(state.shards),
 		HudMath.formatNumber(state.darkMatter)
 	)
@@ -209,6 +214,36 @@ buyUpgrade = function(track: PanelMath.TrackName)
 	end
 end
 
+-- Session info from a StateSync/GetState payload (#526): validate the
+-- numbers before display (the server computed them; a malformed
+-- payload degrades to solo/no-modal, never to a client-chosen boost).
+local function applySession(session: any)
+	if typeof(session) ~= "table" then
+		return
+	end
+	local function num(value: any): number
+		return if typeof(value) == "number" and value == value and value ~= math.huge then value else 0
+	end
+	currentFriendBoostPercent = math.max(num(session.friendBoostPercent), 0)
+	hud.friendBoostLabel.Text = HudMath.friendBoostText(num(session.friendCount), currentFriendBoostPercent)
+	local offlineAmount = num(session.offlineAmount)
+	if offlineAmount > 0 and not welcomeShown then
+		welcomeShown = true
+		hud.welcomeBodyLabel.Text = HudMath.welcomeBackText(
+			offlineAmount,
+			num(session.offlineCreditedSeconds),
+			num(session.offlineElapsedSeconds),
+			num(session.offlineCapHours),
+			num(session.offlineRateFraction)
+		)
+		hud.welcomeDim.Visible = true
+	end
+end
+
+hud.welcomeButton.Activated:Connect(function()
+	hud.welcomeDim.Visible = false
+end)
+
 local function applySync(sync: any)
 	if typeof(sync) ~= "table" or typeof(sync.state) ~= "table" or typeof(sync.revision) ~= "number" then
 		return
@@ -217,6 +252,7 @@ local function applySync(sync: any)
 		return
 	end
 	latestRevision = sync.revision
+	applySession(sync.session)
 	renderState(sync.state :: PlayerState)
 end
 

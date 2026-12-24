@@ -1,7 +1,9 @@
 --!strict
 -- Code-generated HUD (T11, agent-board #417): title, Stardust + income,
 -- luck line (pity counters are hidden, agent-board #497), odds panel,
--- reveal line, roll button.
+-- reveal line, roll button, friend-boost label (bottom-right, above
+-- the version label) and the Welcome Back offline-earnings modal
+-- (agent-board #526; controller shows it once per join).
 -- No GUI instances are authored in Studio. Wiring (remotes, state) lives
 -- in HudController.client.luau; this module only builds and returns refs.
 
@@ -19,6 +21,10 @@ export type HudRefs = {
 	statusLabel: TextLabel,
 	rollButton: TextButton,
 	autoRollButton: TextButton,
+	friendBoostLabel: TextLabel,
+	welcomeDim: Frame,
+	welcomeBodyLabel: TextLabel,
+	welcomeButton: TextButton,
 }
 
 local Hud = {}
@@ -205,6 +211,83 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	autoCorner.CornerRadius = UDim.new(0, 12)
 	autoCorner.Parent = autoRollButton
 
+	-- Friend boost (#526): bottom-right, stacked above the version
+	-- label (VersionLabel.client.luau owns the corner line itself).
+	local friendBoostLabel = Instance.new("TextLabel")
+	friendBoostLabel.Name = "FriendBoost"
+	friendBoostLabel.AnchorPoint = Vector2.new(1, 1)
+	friendBoostLabel.Position = UDim2.new(1, -8, 1, -28)
+	friendBoostLabel.Size = UDim2.fromOffset(300, 18)
+	friendBoostLabel.BackgroundTransparency = 1
+	friendBoostLabel.Font = Enum.Font.GothamBold
+	friendBoostLabel.Text = "Friend boost: +0% (invite friends!)"
+	friendBoostLabel.TextColor3 = Color3.fromRGB(140, 255, 190)
+	friendBoostLabel.TextSize = 13
+	friendBoostLabel.TextStrokeTransparency = 0.4
+	friendBoostLabel.TextXAlignment = Enum.TextXAlignment.Right
+	friendBoostLabel.TextYAlignment = Enum.TextYAlignment.Bottom
+	friendBoostLabel.ZIndex = 2
+	friendBoostLabel.Parent = screenGui
+
+	-- Welcome Back modal (#526): dim + centered panel, hidden until
+	-- the controller sees a positive server-computed offline amount
+	-- in session info. The credit already landed server-side at load;
+	-- the button only dismisses (no claim remote, no paid multiplier).
+	local welcomeDim = Instance.new("Frame")
+	welcomeDim.Name = "WelcomeBackDim"
+	welcomeDim.Size = UDim2.fromScale(1, 1)
+	welcomeDim.BackgroundColor3 = Color3.fromRGB(4, 6, 16)
+	welcomeDim.BackgroundTransparency = 0.45
+	welcomeDim.BorderSizePixel = 0
+	welcomeDim.Active = true
+	welcomeDim.Visible = false
+	welcomeDim.ZIndex = 10
+	welcomeDim.Parent = screenGui
+	local welcomePanel = Instance.new("Frame")
+	welcomePanel.Name = "WelcomeBackPanel"
+	welcomePanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	welcomePanel.Position = UDim2.fromScale(0.5, 0.5)
+	welcomePanel.Size = UDim2.fromOffset(420, 250)
+	welcomePanel.BackgroundColor3 = Color3.fromRGB(14, 18, 40)
+	welcomePanel.BorderSizePixel = 0
+	welcomePanel.ZIndex = 11
+	welcomePanel.Parent = welcomeDim
+	local panelCorner = Instance.new("UICorner")
+	panelCorner.CornerRadius = UDim.new(0, 14)
+	panelCorner.Parent = welcomePanel
+	local panelStroke = Instance.new("UIStroke")
+	panelStroke.Color = Color3.fromRGB(90, 200, 255)
+	panelStroke.Transparency = 0.3
+	panelStroke.Thickness = 2
+	panelStroke.Parent = welcomePanel
+	local welcomeTitle =
+		label(welcomePanel, "WelcomeBackTitle", UDim2.fromScale(0.5, 0.06), UDim2.fromScale(0.9, 0.16), 30)
+	welcomeTitle.Text = "Welcome Back!"
+	welcomeTitle.ZIndex = 12
+	local welcomeBodyLabel =
+		label(welcomePanel, "WelcomeBackBody", UDim2.fromScale(0.5, 0.26), UDim2.fromScale(0.88, 0.42), 17)
+	welcomeBodyLabel.Font = Enum.Font.Gotham
+	welcomeBodyLabel.Text = ""
+	welcomeBodyLabel.TextWrapped = true
+	welcomeBodyLabel.TextYAlignment = Enum.TextYAlignment.Top
+	welcomeBodyLabel.ZIndex = 12
+	local welcomeButton = Instance.new("TextButton")
+	welcomeButton.Name = "WelcomeBackButton"
+	welcomeButton.AnchorPoint = Vector2.new(0.5, 1)
+	welcomeButton.Position = UDim2.fromScale(0.5, 0.94)
+	welcomeButton.Size = UDim2.fromOffset(180, 46)
+	welcomeButton.BackgroundColor3 = Color3.fromRGB(40, 140, 80)
+	welcomeButton.Font = Enum.Font.GothamBold
+	welcomeButton.Text = "Got it"
+	welcomeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+	welcomeButton.TextSize = 20
+	welcomeButton.AutoButtonColor = true
+	welcomeButton.ZIndex = 12
+	welcomeButton.Parent = welcomePanel
+	local welcomeCorner = Instance.new("UICorner")
+	welcomeCorner.CornerRadius = UDim.new(0, 10)
+	welcomeCorner.Parent = welcomeButton
+
 	screenGui.Parent = playerGui
 	return {
 		screenGui = screenGui,
@@ -220,6 +303,10 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 		statusLabel = statusLabel,
 		rollButton = rollButton,
 		autoRollButton = autoRollButton,
+		friendBoostLabel = friendBoostLabel,
+		welcomeDim = welcomeDim,
+		welcomeBodyLabel = welcomeBodyLabel,
+		welcomeButton = welcomeButton,
 	}
 end
 

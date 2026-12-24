@@ -137,7 +137,7 @@ local dmTree: { DmTreeNodeConfig } = {
 	{ id = "AutoRollStart", cost = 2, maxRank = 1, description = "Auto-Roll from roll 1" },
 	{ id = "EpicPity40", cost = 3, maxRank = 1, description = "Epic hard pity 50 to 40" },
 	{ id = "ForgeStart3", cost = 3, maxRank = 1, description = "Forge starts at level 3" },
-	{ id = "OfflineCap16h", cost = 2, maxRank = 1, description = "Offline cap 8h to 16h" },
+	{ id = "OfflineCap16h", cost = 2, maxRank = 1, description = "Offline cap 4h to 16h" },
 	{ id = "SlotAndTelescopeStart", cost = 5, maxRank = 1, description = "+1 starting slot, Telescope starts level 5" },
 }
 
@@ -167,7 +167,7 @@ local Config = {
 	-- Single version constant (agent-board #495), shown bottom-right by
 	-- src/client/VersionLabel.client.luau. Bump this on every merged
 	-- change (see AGENTS.md): patch for fixes, minor for features.
-	Version = "0.3.0",
+	Version = "0.4.0",
 
 	RarityTiers = rarityTiers,
 	Bodies = bodies,
@@ -235,12 +235,16 @@ local Config = {
 	PrestigeDarkMatterDivisor = 25_000_000,
 	UnspentDarkMatterIncomeBonus = 0.2,
 
-	-- Offline and events (#406 section 10)
+	-- Offline and events (#406 section 10; base cap 4h per agent-board
+	-- #526, tree/pass caps unchanged). Friend boost (#526): +15% Stardust
+	-- income per friend in the same server, server-counted, free for
+	-- everyone -- never sold, and it never touches odds/luck/pity.
 	OfflineRateFraction = 0.6,
-	OfflineCapHours = 8,
+	OfflineCapHours = 4,
 	OfflineTreeCapHours = 16,
 	OfflinePassCapHours = 24,
 	OfflineMinAbsenceSeconds = 300,
+	FriendBoostPercentPerFriend = 15,
 	SupernovaIntervalSeconds = 2_700,
 	SupernovaDurationSeconds = 300,
 	SupernovaAnnounceAheadSeconds = 60,
