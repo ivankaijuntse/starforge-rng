@@ -47,7 +47,10 @@ local function run(): number
 	-- stay under the 40/s cap. validate() pins the same invariants.
 	local previousRings, previousOrbs = 0, 0
 	for _, visual in ipairs(RarityData.TierVisuals) do
-		check(visual.auraRings >= previousRings and visual.auraRings <= 3, "aura rings monotonic/capped: " .. visual.tier)
+		check(
+			visual.auraRings >= previousRings and visual.auraRings <= 3,
+			"aura rings monotonic/capped: " .. visual.tier
+		)
 		check(visual.orbCount >= previousOrbs and visual.orbCount <= 3, "orbs monotonic/capped: " .. visual.tier)
 		check(visual.showFloatingTitle == (visual.index >= 2), "floating title from Rare: " .. visual.tier)
 		check(

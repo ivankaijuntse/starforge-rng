@@ -172,8 +172,7 @@ local function run(): number
 	check(common.flashTransparency == 1 and rare.flashTransparency == 1, "no reveal flash below Epic")
 	check(epic.flashTransparency < 1, "epic reveal flashes")
 	check(
-		legendary.flashTransparency < epic.flashTransparency
-			and horizon.flashTransparency < legendary.flashTransparency,
+		legendary.flashTransparency < epic.flashTransparency and horizon.flashTransparency < legendary.flashTransparency,
 		"reveal flash brightens with rarity"
 	)
 
