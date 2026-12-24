@@ -267,7 +267,15 @@
   with Economy). `src/server/PrestigeService.server.luau` wires
   StarforgePrestigePreview (empty-request validated, 1/s/player, nil on
   reject) and StarforgePrestige (confirm validated, 1/s/player on a
-  separate clock, StateSync push on success). DM tree purchases
+  separate clock, StateSync push on success). The preview/confirm
+  reject+throttle logic itself is pure in `src/server/HandlerCore.luau`
+  (board #461, same seam as #449: injected validators, state lookup,
+  Prestige preview/apply, and clocks; separate preview/confirm
+  throttles so a preview never rate-limits the confirm after it), so
+  `tests/handlers.spec.luau` pins malformed rejection, throttling,
+  NotLoaded/locked pass-through with state unchanged, and
+  forget-on-leave headless; the service owns only the remote
+  instances, server clocks, and the StateSync push. DM tree purchases
   themselves are not wired yet; nodes are read, never granted, here.
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
@@ -524,6 +532,20 @@
   throttling with inclusive boundary, other-player isolation,
   no purchase/push on reject or throttle, NotLoaded/Insufficient
   pass-through, and forget-on-leave, wired into `tests/run.luau`.
+- 2026-12-23 (agent-board #461, muse-builder-3): prestige handler-level
+  reject/throttle specs -- StarforgePrestigePreview and
+  StarforgePrestige handler logic extracted unchanged into pure
+  `src/server/HandlerCore.luau` (injected Types validators,
+  PlayerStates lookup, Prestige.preview/applyPrestige, os.clock/os.time
+  supplied by PrestigeService; same 1s/1s per-player intervals on
+  separate preview/confirm clocks, validation order, and response
+  shapes), and `tests/handlers.spec.luau` pins malformed preview/confirm
+  rejection (incl. client-supplied fields), repeat-inside-interval
+  throttling with inclusive boundary, preview clock not throttling the
+  confirm after it, other-player isolation, NotLoaded/PrestigeLocked
+  pass-through with state unchanged, no apply/push on reject or
+  throttle, and forget-on-leave; suite total 2670 checks.
+
 - 2026-12-23 (T8 fix round 2, agent-board #466, muse-builder-1):
   PR #15 merged up to current main (PR #17 HandlerCore landed since
   the #459 round; EconomyService/UpgradeService/NOTES conflicts
@@ -575,6 +597,10 @@
   the handler (1s throttle, handlers.spec-pinned). Get-or-create
   StateSync + registry pushSync unchanged.
 
+- 2026-12-23 (agent-board #475, muse-builder-3): PR #19 fix round --
+  merged main `afbc9f3` (PR #11 roll service) and then `953fde8`
+  (PR #18 Index/upgrade UI) after Tier B review #470; NOTES.md
+  conflicts kept all entries, no prestige handler behavior change.
 - 2026-12-23 (T8 fix round 3, agent-board #473, muse-builder-1):
   PR #15 merged main `afbc9f3` (PR #11 roll), then main `953fde8`
   (PR #18 Index/shop panels; NOTES/README conflicts kept both
@@ -592,3 +618,10 @@
   committed-envelope sequence). Tier B (save-parsing, attempt 3);
   Studio playtest (join/leave/rejoin intact, locked second session)
   still owed, no Studio in this environment.
+- 2026-12-24 (agent-board #479, muse-builder-3): PR #19 fix round --
+  merged main `597941f` (PR #15 T8 persistence) after Tier B re-review
+  #477; HandlerCore/handlers.spec/NOTES conflicts resolved keeping both
+  sides (isLoaded gate deps + pre-load specs and prestige preview/
+  confirm handlers + specs, all NOTES entries). No prestige behavior
+  change and no new isLoaded gate on prestige (DataService sole
+  registrar; PlayerStates.get nil pre-load -> nil/NotLoaded).
