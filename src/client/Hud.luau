@@ -1,13 +1,14 @@
 --!strict
 -- Code-generated HUD (T11, agent-board #417): title, Stardust + income,
--- pity counters, base/effective odds panel, reveal line, roll button.
+-- luck line (pity counters are hidden, agent-board #497), odds panel,
+-- reveal line, roll button.
 -- No GUI instances are authored in Studio. Wiring (remotes, state) lives
 -- in HudController.client.luau; this module only builds and returns refs.
 
 export type HudRefs = {
 	screenGui: ScreenGui,
 	stardustLabel: TextLabel,
-	pityLabel: TextLabel,
+	luckLabel: TextLabel,
 	oddsLabel: TextLabel,
 	revealLabel: TextLabel,
 	revealBackdrop: Frame,
@@ -85,8 +86,8 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	local stardustLabel = label(screenGui, "Stardust", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.6, 0.05), 20)
 	stardustLabel.Text = "Stardust: -"
 
-	local pityLabel = label(screenGui, "Pity", UDim2.fromScale(0.5, 0.14), UDim2.fromScale(0.6, 0.04), 15)
-	pityLabel.Text = "Pity: -"
+	local luckLabel = label(screenGui, "Luck", UDim2.fromScale(0.5, 0.14), UDim2.fromScale(0.6, 0.04), 15)
+	luckLabel.Text = "Luck: -"
 
 	local oddsLabel = label(screenGui, "Odds", UDim2.fromScale(0.16, 0.2), UDim2.fromScale(0.3, 0.42), 14)
 	oddsLabel.AnchorPoint = Vector2.new(0.5, 0)
@@ -141,7 +142,7 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	return {
 		screenGui = screenGui,
 		stardustLabel = stardustLabel,
-		pityLabel = pityLabel,
+		luckLabel = luckLabel,
 		oddsLabel = oddsLabel,
 		revealLabel = revealLabel,
 		revealBackdrop = revealBackdrop,
