@@ -98,8 +98,7 @@ local function render(state: PlayerState)
 		-- Index UI cannot diverge; only mutation tints stay local.
 		local bodyData = RarityData.bodyById(item.body.id)
 		local visual = RarityData.visualForTier(item.body.tier)
-		local color = MUTATION_TINTS[item.mutation]
-			or Color3.fromRGB(visual.color.r, visual.color.g, visual.color.b)
+		local color = MUTATION_TINTS[item.mutation] or Color3.fromRGB(visual.color.r, visual.color.g, visual.color.b)
 		local diameter = if bodyData then bodyData.diameterStuds else visual.diameterStuds
 		local material = materialFor(if bodyData then bodyData.material else visual.material)
 		local part = makePart(item.body.id, Vector3.new(diameter, diameter, diameter), color, material)
