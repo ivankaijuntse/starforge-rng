@@ -65,3 +65,16 @@
   cleared on leave) and the placeholder HUD reuses the existing
   `StarforgeHud` on respawn (duplicates destroyed) instead of
   accumulating copies.
+- 2026-12-23 (T10, agent-board #417, muse-builder-2): orbit renderer —
+  `src/client/OrbitRenderer.client.luau` renders the best bodies
+  (slotted set when slotted, else best owned; cap
+  `Config.MaxRenderedBodiesPerPlot`) as primitive spheres on the
+  `Config.OrbitRingRadiiStuds` rings, Ringed cylinder rings, Binary
+  companions, Unstable/Void-touched tints, PointLights on the best
+  `Config.PointLightBestBodies`, capped particles at Epic+. Pure
+  selection in `src/client/OrbitSelection.luau`, pinned by
+  `tests/orbit.spec.luau` against mock states. Reference: orbit centre
+  is a mock fixture (first-spawn position) until T4 plot assignment;
+  GetState/StateSync are bound when the server creates them (handlers
+  land in later tasks), stale revisions dropped; display only, the
+  client never decides rarity/currency/ownership.
