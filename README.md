@@ -23,7 +23,7 @@ glowing harder), and the HUD (T11) shows Stardust, luck points (pity counters ar
 the pity mechanic still runs server-side), base -> effective odds (from
 the shared odds math, summing to exactly 100.0000%), and a roll button with a
 tier-scaled reveal (rare rolls pop bigger, hold longer, and fade; Rare+
-reveals also show "1 in X" odds).
+reveals also show "1 in X" odds). Auto-Roll (agent-board #496) is a toggle beside the roll button: it unlocks free at 250 lifetime rolls (or from roll 1 with the AutoRollStart Dark Matter node), shows lifetime progress while locked, and while on repeats the same empty roll intent at the server-returned cooldown, stopping on any failed roll; the server still validates cooldown/rate and decides every outcome.
 The server roll handler (T5) creates the roll remote and
 get-or-creates the shared state remotes: the roll button sends empty
 intent, the server validates cooldown and invoke rate, draws
