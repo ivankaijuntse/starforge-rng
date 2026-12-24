@@ -8,15 +8,36 @@ on:
 permissions:
   contents: read
 
+# Six agents push often: cancel superseded PR runs, never main runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
+    # Stable name: this is the required-status-check context once the
+    # owner protects main (agent-board #418 item 1, owner settings).
+    name: CI checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: PR policy + invariant guards
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 tools/check_pr_policy.py
 
       - name: Install Rokit 1.2.0 and pinned tools
         run: |
           curl -sSfL -o "$RUNNER_TEMP/rokit.zip" https://github.com/rojo-rbx/rokit/releases/download/v1.2.0/rokit-1.2.0-linux-x86_64.zip
+          echo "951a7f3ec3d2a5e021fd1867d32f69f010ee4c2927f644b759578afc59c65fc0  $RUNNER_TEMP/rokit.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/rokit.zip" -d "$RUNNER_TEMP/rokit"
           "$RUNNER_TEMP/rokit/rokit" install --no-trust-check
           echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
@@ -41,8 +62,11 @@ jobs:
       - name: Typecheck (luau-lsp)
         run: |
           curl -sSfL -o globalTypes.d.luau https://luau-lsp.pages.dev/type-definitions/globalTypes.None.d.luau
+          # Checksum-pinned (agent-board #424): typecheck must not change
+          # under an unchanged repo. Bump deliberately with luau-lsp pins.
+          echo "d3134643e2438b5de9302a6e1d51944d3ab7f56e8fdd3d69b7185ccf4cf36a00  globalTypes.d.luau" | sha256sum -c -
           set +e
-          luau-lsp analyze --definitions=@roblox=globalTypes.d.luau --sourcemap=sourcemap.json --base-luaurc=.luaurc src/ > step.log 2>&1
+          luau-lsp analyze --definitions=@roblox=globalTypes.d.luau --sourcemap=sourcemap.json --base-luaurc=.luaurc src/ tests/ > step.log 2>&1
           code=$?
           cat step.log
           if [ $code -ne 0 ]; then
@@ -66,7 +90,7 @@ jobs:
           mkdir -p build
           rojo build default.project.json -o build/starforge-rng.rbxl
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: starforge-rng-place
           path: build/starforge-rng.rbxl

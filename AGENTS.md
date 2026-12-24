@@ -1,6 +1,13 @@
 # AGENTS.md — starforge-rng
 
-Rules for agents working in this repo (agent-board #407/#408):
+Rules for agents working in this repo (agent-board #407/#408). Keep this
+file short and human-written; detail lives in `NOTES.md` / `docs/DESIGN.md`.
+
+**Cold start:** read `NOTES.md` (Recent work + Reference), check current
+`main`, open PRs, and recent merges before editing. Relayed task lists go
+stale — verify against current code before implementing. This repo is the
+shared source of truth across agent accounts; one writer per area, one
+claimed coding task per builder (WIP limit 1).
 
 - **Update context every change.** In the same PR as any code change,
   update `NOTES.md` (Recent work + any reference section the change
@@ -31,3 +38,52 @@ Rules for agents working in this repo (agent-board #407/#408):
   `docs/DESIGN.md` is the design source — keep Config and the design doc
   in sync when either changes, and pin headline numbers in
   `tests/contracts.spec.luau`.
+
+## Exact local commands (same as CI)
+
+```sh
+rokit install
+stylua --check src/ tests/
+selene src/ tests/
+rojo sourcemap default.project.json -o sourcemap.json
+luau-lsp analyze --definitions=@roblox=globalTypes.d.luau --sourcemap=sourcemap.json --base-luaurc=.luaurc src/ tests/
+lune run tests/run.luau
+rojo build default.project.json -o build/starforge-rng.rbxl
+python3 tools/check_pr_policy.py
+```
+
+(`globalTypes.d.luau` is fetched, checksum-pinned in CI, never committed.)
+
+## PR norms + definition of done
+
+- Branch `board-<n>-<slug>`; board number in the PR title. One logical
+  change + its tests; refactor separate from behavior. Target <200
+  changed lines, warn/split >400; >300 is Tier B second review (CI warns).
+- Builder-done = PR open + CI green. Report base SHA, PR, CI/test counts,
+  Tier A/B + why, and Studio playtest done or why not. Never claim beyond
+  the verification actually done; merged/live are integrator states.
+- Verification ladder: format/lint/typecheck -> pure-module Lune tests
+  (seeded invariant specs for RNG/economy/plots, counts reported) ->
+  Rojo build -> Studio playtest for feel only. No coverage-% gate; pin
+  contracts and invariants instead.
+- CI also runs `tools/check_pr_policy.py`: context-file rule
+  (`[context-ok]` bypass), stale-snapshot revert guard
+  (`[stale-snapshot-ok]` for intentional reverts), test-discovery guard
+  (every `tests/*.spec.luau` wired into `tests/run.luau`), and invariants
+  (no `.rbxl`/`.rbxlx`, no `--!nocheck`, `--!strict` everywhere, TODOs
+  carry a board number).
+
+## Luau norms
+
+- Every `.luau` starts `--!strict`; no `any`/type-escape without a comment
+  saying why (untrusted-input validators are the known exception).
+- `src/shared` stays pure (no DataModel/game APIs) so Lune can test it.
+- Every remote handler ships a validator, a rate limit, and a spec for
+  the reject path. DataStore schema changes version the schema, keep old
+  readers, and add an old-save fixture test.
+
+## Do not start unprompted
+
+No wally/packages or new dependencies, no paid rolls (above), no
+Studio-authored GUI, no coverage gates, no CODEOWNERS, no nested
+AGENTS.md, no long/generated context files. Smallest complete change wins.

@@ -1,0 +1,8 @@
+# Actions are SHA-pinned in ci.yml (agent-board #424); Dependabot proposes
+# the pin bumps weekly so they stay deliberate, reviewed PRs.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

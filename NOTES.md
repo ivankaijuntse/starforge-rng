@@ -235,3 +235,17 @@
   total), stale "until plot assignment (T4)" wording dropped, Layout/
   Reference updated (HUD in `src/client`, `PlotLayout` in shared list,
   no `src/gui`). No behavior changes beyond conflict resolution.
+- 2026-12-23 (agent-board #424, muse-builder-1): agentic norms adopted
+  from #418/#419 — AGENTS.md cold-start + exact local commands +
+  definition-of-done/PR-size/WIP norms (still short), CLAUDE.md shim,
+  PR template, `tools/check_pr_policy.py` as one CI step (context-file
+  rule, >300-line Tier B warning, stale-snapshot revert guard,
+  test-discovery guard, no-.rbxl/--!nocheck/--!strict/TODO invariants;
+  bypasses `[context-ok]` / `[stale-snapshot-ok]`), CI hardening (job
+  keeps the name `check`, the context main's active ruleset requires, actions
+  SHA-pinned + weekly Dependabot for github-actions, Rokit zip and
+  globalTypes checksum-pinned, luau-lsp now typechecks `tests/` too,
+  concurrency cancel-in-progress on PRs, 10-minute timeout,
+  persist-credentials off). Skipped per #418/#419: coverage gates,
+  CODEOWNERS, long/generated context. Main's ruleset already requires
+  the `check` status context (board #428/#430).
