@@ -319,10 +319,7 @@ function DataSchema.parseSave(raw: any): (PlayerStateLike?, LoadStatus)
 	-- fields with no state) is corrupt, never a bare v0 state to
 	-- sanitize into defaults that would overwrite the stored record.
 	-- A genuine v0 state has none of these fields.
-	local envelopeShaped = raw.schemaVersion ~= nil
-		or raw.state ~= nil
-		or raw.sessionId ~= nil
-		or raw.savedAt ~= nil
+	local envelopeShaped = raw.schemaVersion ~= nil or raw.state ~= nil or raw.sessionId ~= nil or raw.savedAt ~= nil
 	local rawState: any = raw
 	if envelopeShaped then
 		if raw.schemaVersion ~= nil and not isFiniteNumber(raw.schemaVersion) then

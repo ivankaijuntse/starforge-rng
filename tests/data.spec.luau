@@ -242,10 +242,7 @@ local function run(): number
 		) == "lock-lost",
 		"stale foreign lock still blocks save (no stealing on save)"
 	)
-	check(
-		DataSchema.saveDecision({ state = {} }, "session-a") == "lock-lost",
-		"unlocked stored value blocks save"
-	)
+	check(DataSchema.saveDecision({ state = {} }, "session-a") == "lock-lost", "unlocked stored value blocks save")
 	check(DataSchema.saveDecision(nil, "session-a") == "lock-lost", "missing stored value blocks save")
 	check(DataSchema.saveDecision({ stardust = 5 }, "session-a") == "lock-lost", "bare stored value blocks save")
 	check(
