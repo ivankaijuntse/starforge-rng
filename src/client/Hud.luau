@@ -13,6 +13,7 @@ export type HudRefs = {
 	revealBackdrop: Frame,
 	statusLabel: TextLabel,
 	rollButton: TextButton,
+	autoRollButton: TextButton,
 }
 
 local Hud = {}
@@ -117,6 +118,25 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = rollButton
 
+	-- Auto-Roll toggle (#496), right of ROLL; the controller owns its
+	-- text/color (locked progress, AUTO: OFF/ON).
+	local autoRollButton = Instance.new("TextButton")
+	autoRollButton.Name = "AutoRollButton"
+	autoRollButton.AnchorPoint = Vector2.new(0.5, 0)
+	autoRollButton.Position = UDim2.fromScale(0.705, 0.78)
+	autoRollButton.Size = UDim2.fromScale(0.17, 0.09)
+	autoRollButton.BackgroundColor3 = Color3.fromRGB(45, 50, 80)
+	autoRollButton.Font = Enum.Font.GothamBold
+	autoRollButton.Text = "AUTO"
+	autoRollButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+	autoRollButton.TextSize = 18
+	autoRollButton.AutoButtonColor = true
+	autoRollButton.ZIndex = 2
+	autoRollButton.Parent = screenGui
+	local autoCorner = Instance.new("UICorner")
+	autoCorner.CornerRadius = UDim.new(0, 12)
+	autoCorner.Parent = autoRollButton
+
 	screenGui.Parent = playerGui
 	return {
 		screenGui = screenGui,
@@ -127,6 +147,7 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 		revealBackdrop = revealBackdrop,
 		statusLabel = statusLabel,
 		rollButton = rollButton,
+		autoRollButton = autoRollButton,
 	}
 end
 
