@@ -11,8 +11,9 @@
   No wally/packages until a dependency is actually needed.
 - Rojo tree: `src/server` -> `ServerScriptService/Server` (script),
   `src/client` -> `StarterPlayerScripts/Client` (LocalScript),
-  `src/shared` -> `ReplicatedStorage` (modules at root: Config, Remotes,
-  Types), `src/gui` -> `StarterGui/Gui` (LocalScript, code-generated UI).
+  `src/shared` -> `ReplicatedStorage` (modules at root: Config, Odds,
+  RarityData, Remotes, Types), `src/gui` -> `StarterGui/Gui`
+  (LocalScript, code-generated UI).
 - Remotes contract: `src/shared/Remotes.luau`; server creates the
   RemoteFunction/RemoteEvent instances in ReplicatedStorage (names listed
   in `Remotes.FunctionNames`/`EventNames`), clients wait for them. T2
@@ -37,6 +38,43 @@
   monetization suggestions) — keep Config and `docs/DESIGN.md` in sync.
   `tests/contracts.spec.luau` pins the headline numbers (weights sum to
   1,000,000, 30 bodies, mutation odds, DM tree total) and the validators.
+- Rarity data: `src/shared/RarityData.luau` is a read view over Config
+  (Config stays the single balance source; tuning a number never means
+  editing two tables). `TierVisuals`/`Bodies` index Config's 9 tiers /
+  30 bodies — bodies are equally likely within their tier — adding
+  code-first visuals only: diameter 1.2–6 studs, tier color, material
+  (Neon for Epic+, Glass overrides for Ice/Aurora/Void, a ring for
+  Ringed Giant), transparency, and particle rate capped at 40/s/body.
+  Lookups: `tierIndex(tier)` (0-based, Common = 0 … EventHorizon = 8),
+  `visualForTier(tier)`, `bodyById(id)` (nil if unknown), and
+  `bodiesInTier(tier)` (Config order; shared table, do not mutate).
+  Each `BodyData` also carries its `tierIndex` and `incomePerSecond`
+  (tier base income × body multiplier). `validate()` returns
+  `(boolean, string?)`, checking rarity weights sum to 1,000,000, 30
+  unique bodies, every tier has bodies and a visual, and incomes are
+  positive.
+- Odds: `src/shared/Odds.luau` is the pure luck/pity math shared by the
+  server roll (authoritative) and the client odds panel (display only),
+  so disclosed odds are the odds actually rolled. `luckMultiplier`
+  is 2^(points/10) with points clamped to [0, 40]; luck scales Epic+
+  weights only (Common–Rare never scale, higher tiers scale more:
+  multiplier^((tierIndex − 2) / 4)). `effectiveWeights(luckPoints,
+  pity, options?)` then applies Epic soft pity from the next roll 30
+  (1.25× at roll 30, +0.25/roll, Epic+ only) and hard pity, zeroing
+  tiers below the guarantee (Epic at roll 50, or 40 via
+  `options.epicHardPityRolls` / the EpicPity40 node; Legendary at roll
+  300 wins over Epic; guaranteed tiers keep their proportions).
+  `effectiveOdds(...)` returns per-tier `{tier, index, weight, percent,
+  displayPercent}`; `displayPercent` uses largest-remainder rounding
+  so the panel sums to exactly 100.0000. Also `chanceAtLeast(tier,
+  ...)`, `rollTier(random01, ...)` / `pickBody(tier, random01)` with
+  injected `random01` in [0, 1), `nextPity(pity, rolledTier)`, and
+  `rollsUntilEpicGuarantee` / `rollsUntilLegendaryGuarantee` (1 means
+  the next roll is guaranteed). Pity counters (`sinceEpic` /
+  `sinceLegendary`) count completed rolls since the last Epic+ /
+  Legendary+ roll, so the next roll is counter + 1; they reset only by
+  hitting their tier — never by prestige, events, or logout.
+  `tests/odds.spec.luau` pins the luck table and pity boundaries.
 - CI (`.github/workflows/ci.yml`, PR + push to main): Rokit 1.2.0 +
   `rokit install`, StyLua check, Selene, Rojo sourcemap, luau-lsp analyze
   with fetched Roblox definitions (not committed), Lune headless tests,
