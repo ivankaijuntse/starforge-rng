@@ -15,8 +15,11 @@
   Types), `src/gui` -> `StarterGui/Gui` (LocalScript, code-generated UI).
 - Remotes contract: `src/shared/Remotes.luau`; server creates the
   RemoteFunction instances in ReplicatedStorage, clients wait for them.
-  Scaffold ships one ping round-trip (`StarforgePing`); T2 defines the
-  full roll/upgrade/prestige/state-sync contract (Tier B).
+  Scaffold ships one ping round-trip (`StarforgePing`), rate-limited
+  server-side to one accepted ping per second per player; the
+  placeholder HUD (`ResetOnSpawn=false`) is reused on respawn instead
+  of stacking copies. T2 defines the full roll/upgrade/prestige/
+  state-sync contract (Tier B).
 - CI (`.github/workflows/ci.yml`, PR + push to main): Rokit 1.2.0 +
   `rokit install`, StyLua check, Selene, Rojo sourcemap, luau-lsp analyze
   with fetched Roblox definitions (not committed), Lune headless tests,
@@ -33,3 +36,10 @@
   ping remote, client ping, placeholder HUD, Lune config spec). Repo
   was empty, so a placeholder README commit bootstrapped `main` before
   the scaffold PR.
+- 2026-12-23 (agent-board #411, muse-builder-1): post-merge Codex
+  triage fixes for PR #1 — `StarforgePing` handler rate-limits per
+  player (1 accepted ping/second, excess returns nil before
+  processing/logging, arg-type validation kept, per-player state
+  cleared on leave) and the placeholder HUD reuses the existing
+  `StarforgeHud` on respawn (duplicates destroyed) instead of
+  accumulating copies.
