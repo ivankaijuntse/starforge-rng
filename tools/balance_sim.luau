@@ -23,7 +23,7 @@ local process = require("@lune/process")
 -- Optional seed count: lune run tools/balance_sim.luau 100
 local SEEDS = tonumber(process.args[1]) or 20
 local HOURS = 2
-local TRACKS: { string } = { "RollSpeed", "Telescope", "Forge", "OrbitSlots" }
+local TRACKS: { Upgrades.TrackName } = { "RollSpeed", "Telescope", "Forge", "OrbitSlots" }
 local MARKS_MINUTES = { 10, 20, 30, 45, 60, 90, 120 }
 
 type Result = {
@@ -92,7 +92,9 @@ local function simulate(seed: number, pityEnabled: boolean): Result
 			body = random01(),
 			mutation = random01(),
 		})
-		local tierIndex = RarityData.tierIndex(outcome.tier :: any)
+		-- outcome.tier is plain string in RollCore.RollOutcome; the
+		-- roll only ever produces a RarityData.RarityTier name.
+		local tierIndex = RarityData.tierIndex(outcome.tier :: RarityData.RarityTier)
 		for _, tier in ipairs(Config.RarityTiers) do
 			if tierIndex >= RarityData.tierIndex(tier.name) and result.firstMinutes[tier.name] == nil then
 				result.firstMinutes[tier.name] = elapsed / 60
@@ -100,10 +102,10 @@ local function simulate(seed: number, pityEnabled: boolean): Result
 		end
 		-- Cheapest affordable upgrade, repeatedly (appendix greedy bot).
 		while true do
-			local cheapestTrack: string? = nil
+			local cheapestTrack: Upgrades.TrackName? = nil
 			local cheapestCost = math.huge
 			for _, track in ipairs(TRACKS) do
-				local cost = Upgrades.costForNextLevel(state, Config, track :: any)
+				local cost = Upgrades.costForNextLevel(state, Config, track)
 				if cost ~= nil and cost <= state.stardust and cost < cheapestCost then
 					cheapestTrack = track
 					cheapestCost = cost
@@ -112,7 +114,7 @@ local function simulate(seed: number, pityEnabled: boolean): Result
 			if cheapestTrack == nil then
 				break
 			end
-			local bought = Upgrades.purchase(state, Config, cheapestTrack :: any)
+			local bought = Upgrades.purchase(state, Config, cheapestTrack)
 			assert(bought.ok, "greedy purchase failed")
 		end
 		if result.firstMinutes.Prestige == nil and Prestige.preview(state, Config).canPrestige then
