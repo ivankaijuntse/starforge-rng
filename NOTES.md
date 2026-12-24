@@ -65,6 +65,23 @@
   cleared on leave) and the placeholder HUD reuses the existing
   `StarforgeHud` on respawn (duplicates destroyed) instead of
   accumulating copies.
+- 2026-12-23 (T3, agent-board #415, muse-builder-1): rarity/odds pure
+  logic — `src/shared/RarityData.luau` indexes Config's 30 bodies/tiers
+  (Config stays the single balance source) and adds visual params
+  (diameter 1.2-6 studs, tier colors, Neon Epic+, Glass Ice/Aurora/Void,
+  Ringed Giant ring, particle caps) with `validate()`; `src/shared/
+  Odds.luau` is luck (2^(points/10), cap 40, Epic+ scaling only), Epic
+  soft pity from roll 30 (1.25x, +0.25/roll), hard pity Epic 50 /
+  Legendary 300 (Legendary wins; EpicPity40 override), effective odds
+  with 4-decimal display percents summing to exactly 100.0000, tier/body
+  draws from injected random01, and pity transitions/countdowns. Pity
+  counters count completed rolls since the tier; the next roll is
+  counter+1. Shared modules require siblings via `script.Parent` in
+  Roblox and relative path under Lune (`script` is nil there), cast to
+  the instance-require type so luau-lsp resolves fields; the tier union
+  is mirrored locally because exported module types do not resolve
+  through that conditional require. `tests/odds.spec.luau` pins the
+  #406 s3 luck table and pity boundaries; suite total 238 checks.
 - 2026-12-23 (T4, agent-board #416, muse-builder-3): plot generation +
   assignment — `src/shared/PlotLayout.luau` pure grid math (64-stud plots
   on an 80-stud pitch, 4 columns then +Z unbounded, lowest-free-slot
