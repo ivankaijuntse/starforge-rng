@@ -109,6 +109,24 @@
   roll cooldown countdown is deadline-based
   (`HudMath.cooldownRemaining`), and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
+- Index + upgrade shop (agent-board #439): code-generated panels in
+  `src/client/Panels.luau` (INDEX/UPGRADES toggles, one panel open at a
+  time, rows created once and reused across StateSync pushes), pure
+  display math in `src/client/PanelMath.luau` (Config/state injected
+  like HudMath; `tests/panels.spec.luau` pins it). Index shows
+  completion % + progress bar + milestones, undiscovered bodies as
+  "???" with tier + current effective per-body odds (tier percent from
+  `Odds.effectiveOdds` split evenly across the tier's bodies),
+  discovered rows add income/best mutation/times rolled, plus the
+  5-entry Mutation Index. Discovered = Index/mutation flag set or
+  currently owned (flags survive prestige). Shop rows show level/max,
+  current effect, and next cost via the same Config formula the server
+  charges (baseCost x costGrowth^level; explicit OrbitSlots list);
+  buying sends the track name only over `StarforgeUpgrade`, bound when
+  the remote appears (buttons inert until then / while a purchase is
+  in flight / when unaffordable or maxed), and the response state or
+  error code is surfaced on the HUD status line. Client never decides
+  currency, cost, or level.
 - Economy (T6): `src/server/Economy.luau` is the pure Stardust math
   (slotted-body income x mutation x Forge^level x (1.2)^unspent DM,
   tick crediting, offline 60% of rate with 5-minute minimum and
@@ -327,3 +345,13 @@
   section 9, 12 to 14) instead of only raising the cap, with the
   pinned test updated; Upgrades.StateLike mirrors Types.DmTreeNode
   for the post-#424 CI luau-lsp pass over tests/.
+- 2026-12-23 (agent-board #439, muse-builder-2): client Index +
+  upgrade shop UI against the T2 contract — pure
+  `src/client/PanelMath.luau` (index entries/completion/milestones,
+  mutation index, upgrade rows with server-formula next costs and
+  affordability), code-generated `src/client/Panels.luau` (toggles,
+  completion progress bar, reused rows), wired in
+  `HudController.client.luau` (renders from the same state/effective
+  odds as the HUD; Upgrade remote bound when it appears, track-name-only
+  intent, response state/error surfaced). `tests/panels.spec.luau`
+  wired into the Lune runner. Reference section updated above.
