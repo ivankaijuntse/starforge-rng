@@ -140,6 +140,18 @@
   StarforgeUpgrade: Types.isUpgradeRequest validation, 5/s/player rate
   limit, NotLoaded when no state is registered, StateSync push on
   success, response always carries server state/time.
+- Prestige (T9): `src/server/Prestige.luau` is the pure Big Bang logic
+  (unlock at 100M run Stardust, DM gain floor(sqrt(run/25M)), preview,
+  reset of Stardust/bodies/slotted/all four upgrade tracks with DM-tree
+  starting levels Forge 3 / Telescope 5, keeps Index + mutation
+  discoveries, pity, shards, DM + tree, lifetime rolls/all-time;
+  prestiges +1, run Stardust restarts at 0 so an immediate repeat is
+  PrestigeLocked; unspent-DM x1.2^DM multiplier pinned in agreement
+  with Economy). `src/server/PrestigeService.server.luau` wires
+  StarforgePrestigePreview (empty-request validated, 1/s/player, nil on
+  reject) and StarforgePrestige (confirm validated, 1/s/player on a
+  separate clock, StateSync push on success). DM tree purchases
+  themselves are not wired yet; nodes are read, never granted, here.
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -327,3 +339,13 @@
   section 9, 12 to 14) instead of only raising the cap, with the
   pinned test updated; Upgrades.StateLike mirrors Types.DmTreeNode
   for the post-#424 CI luau-lsp pass over tests/.
+- 2026-12-23 (T9, agent-board #440, muse-builder-3): prestige Big Bang
+  -- pure `src/server/Prestige.luau` (eligibility at 100M run Stardust,
+  DM gain floor(sqrt(run/25M)) with locked/corrupt totals gaining 0,
+  exact preview, Tier B reset preserving Index/prestige count/pity/
+  shards/DM tree, DM starting levels on reset, x1.2^DM multiplier
+  pinned against Economy income) and `PrestigeService.server.luau`
+  (validated + rate-limited preview/confirm remotes, StateSync push).
+  `tests/prestige.spec.luau` pins the gain curve, locked no-mutation,
+  reset/keep split, and multiplier agreement. No DM tree purchase
+  remote yet.
