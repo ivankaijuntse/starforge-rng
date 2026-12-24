@@ -182,7 +182,9 @@ function RollCore.mutationFor(random01: number): Mutation
 	local cumulative = 0
 	for _, config in ipairs(Config.Mutations) do
 		cumulative += config.oddsPercent / 100
-		if random01 < cumulative then
+		-- Epsilon: 0.90 + 0.05 accumulates above 0.95 in binary float,
+		-- which would move the exact boundary into the previous tier.
+		if random01 < cumulative - 1e-9 then
 			return config.id :: Mutation
 		end
 	end
