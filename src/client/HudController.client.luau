@@ -4,11 +4,12 @@
 -- LocalScripts run once and are not replaced on respawn, unlike
 -- StarterGui scripts, so this wiring stays connected to the HUD for
 -- the whole session.
--- All UI is code-generated (Hud.luau). The client sends roll intent only;
--- the server decides rarity, currency, and ownership (T2 contract).
--- Server handlers for Roll/GetState/StateSync land in later tasks, so
--- remotes are bound when they appear and the button stays disabled with
--- a status line until then — odds/pity display works from state alone.
+-- All UI is code-generated (Hud.luau, Panels.luau for the Index +
+-- upgrade shop, agent-board #439). The client sends intent only (roll,
+-- or an upgrade track name); the server decides rarity, currency, cost,
+-- and ownership (T2 contract). Remotes are bound when they appear and
+-- buttons stay disabled with a status line until then — odds/pity/Index
+-- display works from state alone.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +20,8 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local HudMath = require(script.Parent:WaitForChild("HudMath"))
+local Panels = require(script.Parent:WaitForChild("Panels"))
+local PanelMath = require(script.Parent:WaitForChild("PanelMath"))
 local Odds = require(ReplicatedStorage:WaitForChild("Odds"))
 
 type PlayerState = Types.PlayerState
@@ -31,16 +34,19 @@ local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 -- wired HUD survives every respawn. Destroy any stale copy first so
 -- exactly one HUD exists.
 for _, child in playerGui:GetChildren() do
-	if child.Name == "StarforgeHud" and child:IsA("ScreenGui") then
+	if (child.Name == "StarforgeHud" or child.Name == "StarforgePanels") and child:IsA("ScreenGui") then
 		child:Destroy()
 	end
 end
 
 local hud = Hud.build(playerGui)
+local panels = Panels.build(playerGui)
 local latestRevision = -1
 local currentState: PlayerState? = nil
 local rollRemote: RemoteFunction? = nil
+local upgradeRemote: RemoteFunction? = nil
 local rolling = false
+local buying = false
 local revealTween: Tween? = nil
 
 local TIER_COLORS: { [string]: Color3 } = {
@@ -54,6 +60,9 @@ local TIER_COLORS: { [string]: Color3 } = {
 	Singularity = Color3.fromRGB(160, 140, 255),
 	EventHorizon = Color3.fromRGB(255, 255, 255),
 }
+
+-- Assigned below; renderState passes it to the upgrade panel buttons.
+local buyUpgrade: (PanelMath.TrackName) -> ()
 
 local function renderState(state: PlayerState)
 	currentState = state
@@ -98,6 +107,66 @@ local function renderState(state: PlayerState)
 	table.insert(lines, "Mutations: " .. table.concat(mutations, ", "))
 	table.insert(lines, "(excl. temporary Supernova luck)")
 	hud.oddsLabel.Text = table.concat(lines, "\n")
+	-- Index + upgrade shop (#439): display from the same state/odds.
+	-- Per-body odds split the tier's exact effective percent evenly.
+	local tierPercents: { [string]: number } = {}
+	for _, odds in ipairs(effectiveOdds) do
+		tierPercents[odds.tier] = odds.percent
+	end
+	Panels.renderIndex(
+		panels,
+		PanelMath.indexEntries(state, Config, tierPercents),
+		PanelMath.indexCompletion(state, Config),
+		PanelMath.mutationEntries(state, Config),
+		TIER_COLORS,
+		HudMath.formatNumber
+	)
+	Panels.renderUpgrades(
+		panels,
+		PanelMath.upgradeRows(state, Config),
+		upgradeRemote ~= nil and not buying,
+		HudMath.formatNumber,
+		buyUpgrade
+	)
+end
+
+-- Buy one upgrade level: send the track name only; the server computes
+-- cost/level and returns fresh state (or an error code to surface).
+buyUpgrade = function(track: PanelMath.TrackName)
+	if buying or upgradeRemote == nil then
+		return
+	end
+	buying = true
+	if currentState ~= nil then
+		renderState(currentState)
+	end
+	local remote = upgradeRemote :: RemoteFunction
+	local ok, response = pcall(function(): any
+		return remote:InvokeServer({ track = track })
+	end)
+	buying = false
+	if ok and typeof(response) == "table" then
+		if typeof(response.state) == "table" then
+			renderState(response.state :: PlayerState)
+		elseif currentState ~= nil then
+			renderState(currentState)
+		end
+		if response.ok then
+			hud.statusLabel.Text = string.format(
+				"Upgraded %s to Lv %s (-%s Stardust)",
+				tostring(response.track or track),
+				tostring(response.newLevel or "?"),
+				HudMath.formatNumber(if typeof(response.costPaid) == "number" then response.costPaid else 0)
+			)
+		else
+			hud.statusLabel.Text = "Upgrade failed: " .. tostring(response.error or "unknown")
+		end
+	else
+		if currentState ~= nil then
+			renderState(currentState)
+		end
+		hud.statusLabel.Text = "Upgrade failed: no response from server"
+	end
 end
 
 local function applySync(sync: any)
@@ -223,6 +292,22 @@ task.spawn(function()
 			end
 			hud.statusLabel.Text = ""
 			setRollEnabled(not rolling, "ROLL")
+			return
+		end
+		task.wait(1)
+	end
+end)
+
+-- Bind Upgrade separately: its server handler lands independently of
+-- Roll/GetState/StateSync, and shop buttons stay inert until it exists.
+task.spawn(function()
+	while true do
+		local upgrade = ReplicatedStorage:FindFirstChild(Remotes.UpgradeName)
+		if upgrade ~= nil and upgrade:IsA("RemoteFunction") then
+			upgradeRemote = upgrade :: RemoteFunction
+			if currentState ~= nil then
+				renderState(currentState)
+			end
 			return
 		end
 		task.wait(1)
