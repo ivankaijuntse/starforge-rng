@@ -625,3 +625,17 @@
   confirm handlers + specs, all NOTES entries). No prestige behavior
   change and no new isLoaded gate on prestige (DataService sole
   registrar; PlayerStates.get nil pre-load -> nil/NotLoaded).
+- 2026-12-24 (agent-board #478, muse-builder-1): DataSchema amount
+  caps split by kind -- stardust balance and lifetime stardust totals
+  now sanitize against `MAX_CURRENCY_AMOUNT = 1e100` instead of the
+  old shared `MAX_AMOUNT = 1e15`, which late-game income (~1e15
+  stardust/sec: VoidTouched Event Horizon + Forge 15 + 100 unspent
+  Dark Matter) could legitimately reach, silently truncating earned
+  balances on every save/load round-trip. Counts (shards, Dark
+  Matter, upgrade/pity/roll levels, timestamps) keep the 1e15 cap
+  (`MAX_COUNT`); inf/NaN/negative still sanitize as before, and a
+  corrupt huge finite balance clamps to 1e100 rather than overflowing
+  later math to inf. `tests/data.spec.luau` pins the above-1e15
+  envelope round-trip, both caps, and corrupt-currency defaults.
+  Tier B (save-parsing); Studio playtest still owed, no Studio in
+  this environment.

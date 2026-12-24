@@ -122,9 +122,19 @@ local VALID_DM_NODES: { [string]: boolean } = {
 	SlotAndTelescopeStart = true,
 }
 
--- Amounts are capped far above any reachable balance so a corrupt or
--- tampered huge value cannot poison later math with inf/nan.
-local MAX_AMOUNT = 1e15
+-- Counts (shards, Dark Matter, upgrade/pity/roll levels, timestamps)
+-- are capped far above any reachable value so a corrupt or tampered
+-- huge count cannot poison later math with inf/nan.
+local MAX_COUNT = 1e15
+-- Stardust amounts get a far higher cap (agent-board #478): late-game
+-- income reaches ~1e15 stardust/sec (VoidTouched Event Horizon +
+-- Forge 15 + 100 unspent Dark Matter), so a 1e15 cap silently
+-- truncated legitimately earned balances and lifetime totals on
+-- every save/load round-trip. 1e100 is unreachable at any income the
+-- current Config can produce, yet still finite-bounded: additions and
+-- the prestige sqrt stay far from overflow, so a corrupt huge value
+-- clamps instead of turning into inf (which the sanitizer defaults).
+local MAX_CURRENCY_AMOUNT = 1e100
 
 local DataSchema = {
 	-- Mirrors Types.SchemaVersion.
@@ -204,11 +214,16 @@ local function isFiniteNumber(value: any): boolean
 	return typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
-local function nonNegative(value: any, fallback: number): number
+local function nonNegative(value: any, fallback: number, cap: number?): number
 	if not isFiniteNumber(value) then
 		return fallback
 	end
-	return math.clamp(value, 0, MAX_AMOUNT)
+	return math.clamp(value, 0, cap or MAX_COUNT)
+end
+
+-- Stardust balance / lifetime totals: see MAX_CURRENCY_AMOUNT.
+local function currencyAmount(value: any, fallback: number): number
+	return nonNegative(value, fallback, MAX_CURRENCY_AMOUNT)
 end
 
 local function nonNegativeInt(value: any, fallback: number): number
@@ -231,7 +246,7 @@ function DataSchema.sanitizeState(raw: any): PlayerStateLike?
 		return nil
 	end
 	local state = DataSchema.defaultState()
-	state.stardust = nonNegative(raw.stardust, 0)
+	state.stardust = currencyAmount(raw.stardust, 0)
 	state.shards = nonNegativeInt(raw.shards, 0)
 	state.darkMatter = nonNegativeInt(raw.darkMatter, 0)
 	state.lastSeenAt = nonNegativeInt(raw.lastSeenAt, 0)
@@ -285,8 +300,8 @@ function DataSchema.sanitizeState(raw: any): PlayerStateLike?
 
 	local lifetime = tableOrEmpty(raw.lifetime)
 	state.lifetime.rolls = nonNegativeInt(lifetime.rolls, 0)
-	state.lifetime.stardustThisRun = nonNegative(lifetime.stardustThisRun, 0)
-	state.lifetime.stardustAllTime = nonNegative(lifetime.stardustAllTime, 0)
+	state.lifetime.stardustThisRun = currencyAmount(lifetime.stardustThisRun, 0)
+	state.lifetime.stardustAllTime = currencyAmount(lifetime.stardustAllTime, 0)
 	state.lifetime.prestiges = nonNegativeInt(lifetime.prestiges, 0)
 
 	local settings = tableOrEmpty(raw.settings)
