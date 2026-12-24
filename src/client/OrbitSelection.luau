@@ -4,21 +4,34 @@
 -- passes Config data in. Display only: the server decides ownership,
 -- slotting, rarity, and currency — this module never mutates state.
 
+export type TierName =
+	"Common"
+	| "Uncommon"
+	| "Rare"
+	| "Epic"
+	| "Legendary"
+	| "Mythic"
+	| "Cosmic"
+	| "Singularity"
+	| "EventHorizon"
+
+export type MutationName = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouched"
+
 export type BodyLike = {
 	id: string,
 	name: string,
-	tier: string,
+	tier: TierName,
 	incomeMultiplier: number,
 }
 
 export type TierLike = {
-	name: string,
+	name: TierName,
 	weight: number,
 	baseIncomePerSecond: number,
 }
 
 export type OwnedLike = {
-	bestMutation: string,
+	bestMutation: MutationName,
 	timesRolled: number,
 }
 
@@ -30,7 +43,7 @@ export type StateLike = {
 export type SelectedBody = {
 	body: BodyLike,
 	tierRank: number, -- 1 = Common .. 9 = Event Horizon (Config order)
-	mutation: string,
+	mutation: MutationName,
 	incomePerSecond: number, -- tier base x body multiplier, before mutation
 }
 
@@ -48,8 +61,8 @@ function OrbitSelection.select(
 	tiers: { TierLike },
 	cap: number
 ): { SelectedBody }
-	local tierRank: { [string]: number } = {}
-	local tierIncome: { [string]: number } = {}
+	local tierRank: { [TierName]: number } = {}
+	local tierIncome: { [TierName]: number } = {}
 	for index, tier in ipairs(tiers) do
 		tierRank[tier.name] = index
 		tierIncome[tier.name] = tier.baseIncomePerSecond
