@@ -116,11 +116,17 @@
   like HudMath; `tests/panels.spec.luau` pins it). Index shows
   completion % + progress bar + milestones, undiscovered bodies as
   "???" with tier + current effective per-body odds (tier percent from
-  `Odds.effectiveOdds` split evenly across the tier's bodies),
+  `Odds.effectiveOdds` split evenly across the tier's bodies;
+  `displayOddsPercent` allocates 4-decimal rounding residuals across
+  body entries by largest remainder, like `Odds` displayPercent, so
+  displayed per-body odds sum to exactly 100.0000% -- #471),
   discovered rows add income/best mutation/times rolled, plus the
   5-entry Mutation Index. Discovered = Index/mutation flag set or
   currently owned (flags survive prestige). Shop rows show level/max,
-  current effect, and next cost via the same Config formula the server
+  current effect (OrbitSlots mirrors server `Upgrades.orbitSlotCount`
+  without the +2 pass: DM StartSlots8/SlotAndTelescopeStart starting
+  bonuses + purchased levels, capped at the 12 free cap -- #471), and
+  next cost via the same Config formula the server
   charges (baseCost x costGrowth^level; explicit OrbitSlots list);
   buying sends the track name only over `StarforgeUpgrade`, bound when
   the remote appears (buttons inert until then / while a purchase is
@@ -396,3 +402,10 @@
   throttling with inclusive boundary, other-player isolation,
   no purchase/push on reject or throttle, NotLoaded/Insufficient
   pass-through, and forget-on-leave, wired into `tests/run.luau`.
+- 2026-12-23 (agent-board #471, muse-builder-2): PR #18 fix round for
+  review #468 -- PanelMath per-body Index odds now carry
+  `displayOddsPercent` (largest-remainder allocation across bodies,
+  displayed sum pinned at exactly 100.0000% fresh and at luck 10/40;
+  Panels renders it) and the shop OrbitSlots effect mirrors server
+  `Upgrades.orbitSlotCount` free-cap/DM starting-slot logic
+  (`StateLike.dmTree` / `ConfigLike.MaxFreeOrbitSlots` added).
