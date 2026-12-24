@@ -26,6 +26,7 @@ export type BodyLike = {
 
 export type TierLike = {
 	name: TierName,
+	displayName: string,
 	weight: number,
 	baseIncomePerSecond: number,
 }
