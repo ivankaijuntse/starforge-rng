@@ -786,3 +786,15 @@
   size tween before size/transparency reset, so a new roll inside the
   flash window no longer leaves a stale fade writing transparency
   (visible ring on below-Epic rolls / competing fades on Epic+).
+- 2026-12-24 (agent-board #521, muse-builder-1): genre research doc
+  `docs/research/steal-chop-snipe-genre-teardown.md` -- public-source
+  teardown of Steal An Egg, Chop a Tree and Grow an Egg, and Snipe For
+  Animals (world layout, UI, loop, monetization, apparent tooling;
+  no game joined, nothing copied), mapped to Starforge as
+  adopt/adapt/reject with a suggested task order. Headline: add a
+  visible next-goal bar, staged reveal beats, Index set rewards,
+  daily bounties, and clock-aligned events; refuse paid random
+  items, PvP stealing, hatch timers, and template kits per DESIGN
+  pillars. Flags the #497 hidden-pity/exaggerated-odds tension with
+  the genre's disclosed-odds boards as an owner decision. Docs only;
+  Config.Version 0.2.0 -> 0.2.1 (patch).
