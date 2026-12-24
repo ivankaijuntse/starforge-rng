@@ -1,0 +1,8 @@
+sourcemap.json
+globalTypes.d.luau
+build/
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+Packages/
+ServerPackages/
