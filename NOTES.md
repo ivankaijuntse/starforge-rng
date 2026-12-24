@@ -129,8 +129,13 @@
   aborts the write and kicks instead of overwriting the takeover
   session. Transform outcomes reset on every `UpdateAsync` re-run, so
   only the committed invocation marks a player loaded. Loaded state
-  registers into `PlayerStates` (T6 seam), offline gains credit the
-  loaded state there (`Economy.applyOffline`, idempotent), an
+  registers into `PlayerStates` (T6 seam; DataService is the sole
+  registrar), offline gains settle inside the load transform before
+  the lock envelope stamps `lastSeenAt` (`Economy.applyOffline`,
+  board #473: the committed checkpoint already contains the credit,
+  so leaving during load or an ambiguous-error retry neither
+  discards nor double-credits the absence; pinned in
+  `tests/data.spec.luau`), an
   initial StateSync pushes the loaded state when loading finishes
   (#466: a GetState pull racing the load returns nil with no client
   retry, and the tick only pushes on positive income), and saves
@@ -140,13 +145,77 @@
   default: EconomyService's tick and the HandlerCore GetState/
   Upgrade handlers gate on `DataService.isLoaded` (injected dep,
   after validation, before payload/state lookup/purchase;
-  `NotLoaded`, no mutation); roll-handler gating rides the PR #11
-  fix round. Studio
+  `NotLoaded`, no mutation), and RollService gates rolls on the
+  dynamically-found `DataService.isLoaded` and registers no pre-load
+  default (board #473), so prestige's ungated `PlayerStates.get`
+  reads nil pre-load, never a default. Studio
   uses an in-memory mock store (announced in output, session-only;
   simulated negative UserIds key it via `mockKeyForUserId`, real
   DataStore keys stay positive-only).
   `src/server/Persistence.server.luau` starts it. Studio playtest
   still owed: join/leave/rejoin intact, locked second session.
+- Index + upgrade shop (agent-board #439): code-generated panels in
+  `src/client/Panels.luau` (INDEX/UPGRADES toggles, one panel open at a
+  time, rows created once and reused across StateSync pushes), pure
+  display math in `src/client/PanelMath.luau` (Config/state injected
+  like HudMath; `tests/panels.spec.luau` pins it). Index shows
+  completion % + progress bar + milestones, undiscovered bodies as
+  "???" with tier + current effective per-body odds (tier percent from
+  `Odds.effectiveOdds` split evenly across the tier's bodies;
+  `displayOddsPercent` allocates 4-decimal rounding residuals across
+  body entries by largest remainder, like `Odds` displayPercent, so
+  displayed per-body odds sum to exactly 100.0000% -- #471),
+  discovered rows add income/best mutation/times rolled, plus the
+  5-entry Mutation Index. Discovered = Index/mutation flag set or
+  currently owned (flags survive prestige). Shop rows show level/max,
+  current effect (OrbitSlots mirrors server `Upgrades.orbitSlotCount`
+  without the +2 pass: DM StartSlots8/SlotAndTelescopeStart starting
+  bonuses + purchased levels, capped at the 12 free cap -- #471), and
+  next cost via the same Config formula the server
+  charges (baseCost x costGrowth^level; explicit OrbitSlots list);
+  buying sends the track name only over `StarforgeUpgrade`, bound when
+  the remote appears (buttons inert until then / while a purchase is
+  in flight / when unaffordable or maxed), and the response state or
+  error code is surfaced on the HUD status line. Client never decides
+  currency, cost, or level. `PanelMath.StateLike` mirrors
+  `Types.Mutation` so a real PlayerState passes the luau-lsp pass.
+- Roll (T5): `src/server/RollService.server.luau` is the
+  server-authoritative roll handler wiring; the pure core is
+  `src/server/RollCore.luau` (ModuleScript, since a .server Script
+  cannot be required by tests) with injected random01 +
+  clock, pinned by `tests/roll.spec.luau`): cooldown from RollSpeed
+  (1.00s - 0.075s/level, 0.25s floor, levels clamped), luck points
+  mirroring `HudMath.luckPoints` (Telescope + Index milestones on
+  known bodies + DM LuckPlus2 + Big Bangs, cap 40; Supernova luck not
+  applied yet), EpicPity40, slot capacity (6, DM start-slot nodes,
+  OrbitSlots, cap 12 free), mutation draw, auto-slot (free slot, else
+  replace weakest only when strictly beaten), duplicate salvage
+  (15x Common-Rare / 3x Epic+ body income x rolled mutation) + Epic+
+  Star Shards, better-mutation upgrade in place (never downgrade).
+  `attemptRoll` gates in order: loaded check, 20 invokes/sec rate
+  limit, request shape (`Types.isEmptyRequest`; client
+  rarities/amounts rejected), cooldown; rejections never mutate state
+  or consume the cooldown. Every rolled mutation (including None) is
+  recorded in `mutationDiscoveries`, so the Mutation Index can reach
+  5/5. Wiring (Roblox only; `script` is nil under Lune) creates only
+  `StarforgeRoll` and get-or-creates the shared `StarforgeGetState` +
+  `StarforgeStateSync` (EconomyService pattern: one instance each,
+  registry revision counter shared). State is the one `PlayerStates`
+  registry entry the economy tick and UpgradeService mutate:
+  DataService is the sole registrar (no pre-load default on join,
+  board #473; absent state reads nil and rolls return NotLoaded),
+  `get`/`bumpRevision`/`syncPayload` for responses and
+  pushes, no private state/revision tables; on leave only this
+  service's gate/rate-limit entries clear (Economy/DataService own
+  registry removal). GetState handler ownership: EconomyService
+  solely owns it via `HandlerCore.newGetStateHandler` (1s throttle,
+  handlers.spec-pinned); RollService only get-or-creates the remote
+  and never assigns `OnServerInvoke` (board #467). NotLoaded
+  gate: when a `DataService` module is present beside the script
+  (dynamic `FindFirstChild` lookup, so this runs before T8 merges),
+  rolls gate on `DataService.isLoaded(player)` and return
+  ok=false/error=NotLoaded with no mutation and no cooldown or
+  rate-limit consumption.
 - Economy (T6): `src/server/Economy.luau` is the pure Stardust math
   (slotted-body income x mutation x Forge^level x (1.2)^unspent DM,
   tick crediting, offline 60% of rate with 5-minute minimum and
@@ -362,6 +431,17 @@
   second review owed; handler `NotLoaded` gating owed at T5/T6/T7
   integration. No Studio playtest (no Studio in this environment);
   Lune/StyLua/Selene locally, full suite in CI.
+- 2026-12-23 (T5, agent-board #436, muse-builder-2): roll system —
+  `src/server/RollService.server.luau` + `RollCore.luau` server-authoritative roll
+  (cooldown + speed upgrade, luck/pity via shared `Odds`, mutation
+  draw, discovery/ownership, duplicate salvage + shards, auto-slot,
+  reveal payload per T2 `RollOutcome`), gated by a 20/sec invoke rate
+  limit, exact-shape request validation, and the roll cooldown;
+  creates `StarforgeRoll`/`StarforgeGetState`/`StarforgeStateSync`
+  so the T11 HUD binds and rolls in-session. State is in-memory per
+  session until T8 DataStore (rejoin resets). Pure core pinned by
+  `tests/roll.spec.luau` wired into the Lune runner; README status
+  updated.
 - 2026-12-23 (T6, agent-board #437, muse-builder-3): stardust tick +
   offline gains — pure `src/server/Economy.luau` (slotted income with
   mutation/Forge/Dark Matter multipliers, corrupt-slotting guards,
@@ -398,6 +478,16 @@
   section 9, 12 to 14) instead of only raising the cap, with the
   pinned test updated; Upgrades.StateLike mirrors Types.DmTreeNode
   for the post-#424 CI luau-lsp pass over tests/.
+- 2026-12-23 (agent-board #439, muse-builder-2): client Index +
+  upgrade shop UI against the T2 contract — pure
+  `src/client/PanelMath.luau` (index entries/completion/milestones,
+  mutation index, upgrade rows with server-formula next costs and
+  affordability), code-generated `src/client/Panels.luau` (toggles,
+  completion progress bar, reused rows), wired in
+  `HudController.client.luau` (renders from the same state/effective
+  odds as the HUD; Upgrade remote bound when it appears, track-name-only
+  intent, response state/error surfaced). `tests/panels.spec.luau`
+  wired into the Lune runner. Reference section updated above.
 - 2026-12-23 (T9, agent-board #440, muse-builder-3): prestige Big Bang
   -- pure `src/server/Prestige.luau` (eligibility at 100M run Stardust,
   DM gain floor(sqrt(run/25M)) with locked/corrupt totals gaining 0,
@@ -452,5 +542,53 @@
   payload/state lookup/purchase, no pre-load mutation), pinned in
   `tests/handlers.spec.luau`; `tests/data.spec.luau` pins the
   per-connection lock decisions. Tier B (save-parsing, attempt 2);
+  Studio playtest (join/leave/rejoin intact, locked second session)
+  still owed, no Studio in this environment.
+- 2026-12-23 (agent-board #471, muse-builder-2): PR #18 fix round for
+  review #468 -- PanelMath per-body Index odds now carry
+  `displayOddsPercent` (largest-remainder allocation across bodies,
+  displayed sum pinned at exactly 100.0000% fresh and at luck 10/40;
+  Panels renders it) and the shop OrbitSlots effect mirrors server
+  `Upgrades.orbitSlotCount` free-cap/DM starting-slot logic
+  (`StateLike.dmTree` / `ConfigLike.MaxFreeOrbitSlots` added).
+
+- 2026-12-23 (T5 fix round, agent-board #458, muse-builder-1): PR #11
+  merged current main (T6/T7/T9; NOTES/README/run.luau append conflicts
+  kept both sides) and integrated with the PlayerStates registry per
+  Tier B review #448: RollService has no private state/revision tables
+  (registerIfAbsent on join incl. already-connected, registry
+  get/bumpRevision/syncPayload, leave clears only gate/rate-limit),
+  GetState/StateSync are get-or-created shared remotes (StarforgeRoll
+  is the only new one; both GetState handlers return the registry
+  syncPayload so last-writer-wins is harmless), rolls gate on a
+  dynamically-found DataService.isLoaded (NotLoaded, no mutation or
+  cooldown consumption, pinned in RollCore.attemptRoll), and
+  mutationDiscoveries now records None so the Mutation Index can reach
+  5/5 (roll.spec check added).
+
+- 2026-12-23 (T5 fix round 2, agent-board #467, muse-builder-2): PR #11
+  merged main 70f7dfd (PR #17 handler specs; NOTES conflict kept both
+  entries, tests/run.luau wires both roll.spec and handlers.spec) and
+  dropped RollService's duplicate GetState OnServerInvoke handler per
+  Tier B re-review #465: RollService now only get-or-creates the
+  StarforgeGetState remote; EconomyService/HandlerCore solely owns
+  the handler (1s throttle, handlers.spec-pinned). Get-or-create
+  StateSync + registry pushSync unchanged.
+
+- 2026-12-23 (T8 fix round 3, agent-board #473, muse-builder-1):
+  PR #15 merged main `afbc9f3` (PR #11 roll), then main `953fde8`
+  (PR #18 Index/shop panels; NOTES/README conflicts kept both
+  sides, roll.spec + data.spec + handlers.spec + panels.spec all
+  wired), and the board #469 re-review items fixed --
+  RollService no longer registers a pre-load `registerIfAbsent`
+  default on join (DataService is the sole registrar; its dynamic
+  `DataService.isLoaded` roll gate and get-or-create remotes and
+  leave gate-cleanup are unchanged, and prestige's ungated
+  `PlayerStates.get` now reads nil pre-load), and offline credit
+  settles inside the load transform before the lock envelope stamps
+  the `lastSeenAt` checkpoint, so leaving during load or a retry
+  re-reading the committed envelope neither discards nor
+  double-credits the absence (`tests/data.spec.luau` pins the
+  committed-envelope sequence). Tier B (save-parsing, attempt 3);
   Studio playtest (join/leave/rejoin intact, locked second session)
   still owed, no Studio in this environment.

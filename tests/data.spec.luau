@@ -7,7 +7,9 @@
 -- (or a stealer of a stale lock) may write. Runs headless under Lune;
 -- DataService's DataStore calls are not exercised here.
 
+local Config = require("../src/shared/Config")
 local DataSchema = require("../src/server/DataSchema")
+local Economy = require("../src/server/Economy")
 local Types = require("../src/shared/Types")
 
 local function run(): number
@@ -277,6 +279,49 @@ local function run(): number
 		"previous connection's late save cannot overwrite or release the new session"
 	)
 	check(DataSchema.saveDecision(newEnvelope, newConnection) == "save", "new connection saves under its own identity")
+
+	-- Offline-credit checkpoint (board #473): the load transform settles
+	-- offline credit BEFORE buildEnvelope stamps lastSeenAt, so the
+	-- committed lock envelope already contains the credit. Pin that
+	-- sequence: re-reading the committed envelope (leave during load,
+	-- or an ambiguous-error retry) keeps the credited stardust and
+	-- quotes a zero absence instead of discarding/double-crediting it.
+	local absent = DataSchema.defaultState()
+	absent.stardust = 100
+	absent.ownedBodies["dust-comet"] = { bestMutation = "None", timesRolled = 1 }
+	absent.slottedBodyIds = { "dust-comet" } -- 1/sec
+	absent.lastSeenAt = now - 3600
+	local stored = DataSchema.buildEnvelope(absent, "session-old", now - 3600, false)
+	check(stored ~= nil, "stored envelope builds for offline checkpoint pin")
+	if stored ~= nil then
+		local parsed, parsedStatus = DataSchema.parseSave(stored)
+		check(parsed ~= nil and parsedStatus == "loaded", "stored save parses for offline checkpoint pin")
+		if parsed ~= nil then
+			local quote = Economy.applyOffline(parsed, Config, now)
+			check(quote.amount > 0, "absence quotes offline credit at load")
+			local committed = DataSchema.buildEnvelope(parsed, "session-new", now, true)
+			check(committed ~= nil, "lock envelope builds after offline settlement")
+			if committed ~= nil then
+				check(
+					math.abs(committed.state.stardust - (100 + quote.amount)) < 1e-9,
+					"committed checkpoint contains the offline credit"
+				)
+				check(committed.state.lastSeenAt == now, "committed checkpoint stamps lastSeenAt after settlement")
+				local reread, rereadStatus = DataSchema.parseSave(committed)
+				check(reread ~= nil and rereadStatus == "loaded", "committed envelope re-reads as loaded")
+				if reread ~= nil then
+					check(
+						math.abs(reread.stardust - (100 + quote.amount)) < 1e-9,
+						"re-read keeps credited stardust (leave-during-load loses nothing)"
+					)
+					check(
+						Economy.applyOffline(reread, Config, now).amount == 0,
+						"retry re-reading committed envelope credits no second absence"
+					)
+				end
+			end
+		end
+	end
 
 	-- Retry backoff: 1/2/4/8/16 then capped at 30.
 	local expectedBackoff = { 1, 2, 4, 8, 16, 30, 30 }

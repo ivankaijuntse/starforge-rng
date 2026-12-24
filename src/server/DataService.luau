@@ -9,8 +9,12 @@
 -- save is loaded under a session lock via UpdateAsync; the loaded state
 -- is registered into PlayerStates (T6 seam, agent-board #437) -- no
 -- service registers a pre-load default, so nothing progresses on a
--- state the load would replace -- offline gains are credited
--- against the loaded state (Economy.applyOffline, idempotent), and an
+-- state the load would replace -- offline gains are settled inside
+-- the load transform, before the lock envelope stamps lastSeenAt
+-- (Economy.applyOffline; board #473), so the committed checkpoint
+-- already contains the credit and leaving during load, or an
+-- ambiguous-error retry that re-reads the committed envelope, can
+-- neither discard nor double-credit the absence -- and an
 -- initial StateSync is pushed so a client whose GetState pull raced
 -- the load (and a zero-income player the tick never pushes to) still
 -- receives the saved state (agent-board #466). Autosave refreshes
@@ -191,12 +195,16 @@ local function pushInitialStateSync(player: Player, state: DataSchema.PlayerStat
 end
 
 -- One UpdateAsync attempt at taking the lock and loading. Returns
--- (state, status) on success, or (nil, reason) where reason is
--- "locked" / "future-version" / "corrupt" / "error".
-local function tryLoad(player: Player, sessionId: string): (DataSchema.PlayerStateLike?, string)
+-- (state, status, offlineQuote) on success, or (nil, reason, nil)
+-- where reason is "locked" / "future-version" / "corrupt" / "error".
+local function tryLoad(
+	player: Player,
+	sessionId: string
+): (DataSchema.PlayerStateLike?, string, Economy.OfflineQuote?)
 	local key = keyFor(player)
 	local outcomeState: DataSchema.PlayerStateLike? = nil
 	local outcomeReason = "error"
+	local outcomeQuote: Economy.OfflineQuote? = nil
 	local ok, err = pcall(function()
 		store:UpdateAsync(key, function(old: any): any
 			-- UpdateAsync may re-run the transform; only the final
@@ -206,6 +214,7 @@ local function tryLoad(player: Player, sessionId: string): (DataSchema.PlayerSta
 			-- re-run cancels on another session's lock.
 			outcomeState = nil
 			outcomeReason = "error"
+			outcomeQuote = nil
 			local now = os.time()
 			if DataSchema.lockDecision(old, sessionId, now) == "locked" then
 				outcomeReason = "locked"
@@ -216,6 +225,15 @@ local function tryLoad(player: Player, sessionId: string): (DataSchema.PlayerSta
 				outcomeReason = status
 				return nil -- cancel: never overwrite unreadable/newer data
 			end
+			-- Settle offline credit BEFORE buildEnvelope stamps the
+			-- lastSeenAt checkpoint (board #473): the committed lock
+			-- envelope then already contains the credited stardust,
+			-- so leaving during load (or a retry re-reading this
+			-- committed envelope after an ambiguous error, where the
+			-- fresh checkpoint quotes a zero absence) cannot discard
+			-- the absence earnings. Each transform re-run re-parses
+			-- `old`, so crediting here never double-credits.
+			local quote = Economy.applyOffline(state, Config, now)
 			local envelope = DataSchema.buildEnvelope(state, sessionId, now, true)
 			if envelope == nil then
 				outcomeReason = "corrupt"
@@ -223,14 +241,15 @@ local function tryLoad(player: Player, sessionId: string): (DataSchema.PlayerSta
 			end
 			outcomeState = state
 			outcomeReason = status
+			outcomeQuote = quote
 			return envelope
 		end)
 	end)
 	if not ok then
 		warn(string.format("[Starforge] DataStore load failed for %s: %s", player.Name, tostring(err)))
-		return nil, "error"
+		return nil, "error", nil
 	end
-	return outcomeState, outcomeReason
+	return outcomeState, outcomeReason, outcomeQuote
 end
 
 local function loadPlayer(player: Player)
@@ -239,7 +258,7 @@ local function loadPlayer(player: Player)
 		if player.Parent == nil then
 			return -- left while loading; nothing was registered
 		end
-		local state, reason = tryLoad(player, sessionId)
+		local state, reason, quote = tryLoad(player, sessionId)
 		if state ~= nil then
 			local record: Record = {
 				state = state,
@@ -260,13 +279,10 @@ local function loadPlayer(player: Player)
 			if registry ~= nil then
 				registry.register(player, state)
 			end
-			-- Offline gains credit the loaded state only, never a
-			-- pre-load default. applyOffline stamps lastSeenAt, so a
-			-- repeat call for this join credits a zero absence. (The
-			-- lock envelope's snapshot already stamped its own copy;
-			-- the live state's lastSeenAt is the real absence start.)
-			local quote = Economy.applyOffline(state, Config, os.time())
-			if quote.amount > 0 then
+			-- Offline gains were already settled inside tryLoad,
+			-- before the checkpoint envelope was built (board #473);
+			-- here we only log the quote it returned.
+			if quote ~= nil and quote.amount > 0 then
 				print(
 					string.format(
 						"[Starforge] %s offline gains %.0f stardust (%.0fs credited)",
