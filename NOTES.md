@@ -109,6 +109,21 @@
   roll cooldown countdown is deadline-based
   (`HudMath.cooldownRemaining`), and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
+- Economy (T6): `src/server/Economy.luau` is the pure Stardust math
+  (slotted-body income x mutation x Forge^level x (1.2)^unspent DM,
+  tick crediting, offline 60% of rate with 5-minute minimum and
+  8h/16h-tree/24h-pass caps, server timestamps only; Config/state
+  injected like HudMath, and `tests/economy.spec.luau` pins agreement
+  with the HUD estimate). `src/server/PlayerStates.luau` is the
+  in-memory state registry seam (registerIfAbsent for join defaults,
+  register replaces on DataStore load, per-player monotonic revision,
+  StateSync payloads). `src/server/EconomyService.server.luau` owns the
+  1s drift-corrected tick, GetState (empty-request validated,
+  1/s/player) and StateSync pushes, offline credit on join
+  (idempotent), and lastSeenAt stamp on leave. Until T8, join registers
+  a fresh default state if none exists (progress resets per session);
+  T8 removes that default registration, registers the loaded state,
+  and must not depend on EconomyService's PlayerRemoving order to save.
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -260,3 +275,24 @@
   `require("./<spec>")` with comments stripped (a comment mentioning a
   spec previously passed unwired). Negative tests for both guard fixes
   run locally; full suite in CI.
+- 2026-12-23 (T6, agent-board #437, muse-builder-3): stardust tick +
+  offline gains — pure `src/server/Economy.luau` (slotted income with
+  mutation/Forge/Dark Matter multipliers, corrupt-slotting guards,
+  tick + lifetime crediting, offline quote/apply at 60% with
+  5-minute minimum and 8/16/24h caps), `src/server/PlayerStates.luau`
+  registry seam for T5/T7/T8, and `EconomyService.server.luau` (1s
+  tick, GetState/StateSync remotes created if absent, offline credit
+  on join, lastSeenAt on leave). `tests/economy.spec.luau` pins
+  headline incomes, offline boundaries, registry behavior, and
+  server/HUD income agreement. No persistence yet (T8): default state
+  per session until DataStore registers loaded state.
+- 2026-12-23 (T6 fix round, agent-board #445, muse-builder-3): PR #10
+  rebased onto main `10368ad` (NOTES append conflict resolved keeping
+  both entries); EconomyService join handler extracted and also run
+  for `Players:GetPlayers()`, so players connected before the script's
+  WaitForChild yields finish (Studio solo) get state registered
+  instead of GetState nil / tick-skipped all session (mirrors
+  PlotService; registerIfAbsent + applyOffline keep it idempotent).
+  Economy.StateLike now mirrors Types.Mutation/DmTreeNode unions so
+  the post-#424 CI luau-lsp pass over tests/ accepts a real
+  PlayerState.

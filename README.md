@@ -23,8 +23,12 @@ the shared odds math, summing to exactly 100.0000%), and a roll button with
 reveal. Until the renderer is wired to the assigned plot and the server
 roll/state handlers land, the orbit centre is a first-spawn fixture, the
 roll button stays disabled, and everything renders only state the server
-sends — the client sends roll intent only and never decides rarity,
-currency, or ownership. Remaining gameplay tasks build on this.
+sends. The server economy (T6) ticks Stardust/sec from slotted bodies
+(mutation/Forge/Dark Matter multipliers), credits capped offline gains
+on join from server timestamps, and pushes balance updates over
+StateSync; until DataStore persistence (T8) lands, player state is a
+fresh default each session. The client sends roll intent only and never
+decides rarity, currency, or ownership. Remaining gameplay tasks build on this.
 
 ## Layout
 
