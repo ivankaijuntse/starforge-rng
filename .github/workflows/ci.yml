@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rokit 1.2.0 and pinned tools
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/rokit.zip" https://github.com/rojo-rbx/rokit/releases/download/v1.2.0/rokit-1.2.0-linux-x86_64.zip
+          unzip -q "$RUNNER_TEMP/rokit.zip" -d "$RUNNER_TEMP/rokit"
+          "$RUNNER_TEMP/rokit/rokit" install --no-trust-check
+          echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+
+      - name: Format check (StyLua)
+        run: stylua --check src/ tests/
+
+      - name: Lint (Selene)
+        run: |
+          set +e
+          selene src/ tests/ > step.log 2>&1
+          code=$?
+          cat step.log
+          if [ $code -ne 0 ]; then
+            python3 -c 'data=open("step.log").read()[-3000:]; print("::error::"+data.replace("%","%25").replace(chr(13),"%0D").replace(chr(10),"%0A"))'
+            exit $code
+          fi
+
+      - name: Sourcemap (Rojo)
+        run: rojo sourcemap default.project.json -o sourcemap.json
+
+      - name: Typecheck (luau-lsp)
+        run: |
+          curl -sSfL -o globalTypes.d.luau https://luau-lsp.pages.dev/type-definitions/globalTypes.None.d.luau
+          set +e
+          luau-lsp analyze --definitions=@roblox=globalTypes.d.luau --sourcemap=sourcemap.json --base-luaurc=.luaurc src/ > step.log 2>&1
+          code=$?
+          cat step.log
+          if [ $code -ne 0 ]; then
+            python3 -c 'data=open("step.log").read()[-3000:]; print("::error::"+data.replace("%","%25").replace(chr(13),"%0D").replace(chr(10),"%0A"))'
+            exit $code
+          fi
+
+      - name: Headless tests (Lune)
+        run: |
+          set +e
+          lune run tests/run.luau > step.log 2>&1
+          code=$?
+          cat step.log
+          if [ $code -ne 0 ]; then
+            python3 -c 'data=open("step.log").read()[-3000:]; print("::error::"+data.replace("%","%25").replace(chr(13),"%0D").replace(chr(10),"%0A"))'
+            exit $code
+          fi
+
+      - name: Build place (Rojo)
+        run: |
+          mkdir -p build
+          rojo build default.project.json -o build/starforge-rng.rbxl
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starforge-rng-place
+          path: build/starforge-rng.rbxl
