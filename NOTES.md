@@ -12,8 +12,10 @@
 - Rojo tree: `src/server` -> `ServerScriptService/Server` (script),
   `src/client` -> `StarterPlayerScripts/Client` (LocalScript),
   `src/shared` -> `ReplicatedStorage` (modules at root: Config, Odds,
-  PlotLayout, RarityData, Remotes, Types), `src/gui` -> `StarterGui/Gui`
-  (LocalScript, code-generated UI).
+  PlotLayout, RarityData, Remotes, Types). The HUD controller/modules
+  live in `src/client` (StarterPlayerScripts, persistent across respawn;
+  code-generated UI parented to PlayerGui at runtime,
+  ResetOnSpawn = false).
 - Remotes contract: `src/shared/Remotes.luau`; server creates the
   RemoteFunction/RemoteEvent instances in ReplicatedStorage (names listed
   in `Remotes.FunctionNames`/`EventNames`), clients wait for them. T2
@@ -97,6 +99,16 @@
   Index cannot diverge; selection is pure in
   `src/client/OrbitSelection.luau`. Orbit centre is a first-spawn
   fixture until T4 plot assignment.
+- HUD odds (T11): base/effective odds in
+  `src/client/HudController.client.luau` come from
+  `src/shared/Odds.luau` `effectiveOdds` displayPercent (exact
+  100.0000 sum), EpicPity40 via `HudMath.epicHardPityRolls`;
+  HudMath keeps only luck points/income/cooldown/format. The
+  controller runs once from StarterPlayerScripts so its wiring
+  survives respawn with the ResetOnSpawn = false HUD (#431); the
+  roll cooldown countdown is deadline-based
+  (`HudMath.cooldownRemaining`), and Binary companion separation
+  scales with both radii (`OrbitSelection.companionSeparation`).
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -163,6 +175,20 @@
   GetState/StateSync are bound when the server creates them (handlers
   land in later tasks), stale revisions dropped; display only, the
   client never decides rarity/currency/ownership.
+- 2026-12-23 (T11, agent-board #417, muse-builder-2): HUD + roll UI —
+  `src/gui/Hud.luau` code-generated HUD (Stardust +/sec, shards/DM, pity
+  counters, base -> effective odds panel with mutation odds, reveal
+  line, roll button), wired in `src/gui/init.client.luau` (respawn
+  reuse kept): roll intent only via `StarforgeRoll`, reveal by tier
+  with mutation/new-discovery/duplicate/shard extras, cooldown
+  countdown from the server response. Pure display math in
+  `src/gui/HudMath.luau` (luck points from Telescope/Index/DM-tree/
+  prestiges, income estimate, cooldown), pinned by
+  `tests/hud.spec.luau`. Reference: remotes bind when the server
+  creates them (handlers land in later tasks; button disabled with
+  status until then), temporary Supernova luck is excluded from
+  displayed odds and the panel says so; display only, the server
+  decides every outcome.
 - 2026-12-23 (T10 fix round, agent-board #426, muse-builder-2): PR #4
   updated onto main `fa59df9` (T3): NOTES/test-runner conflicts resolved
   keeping both T3 and T10 entries/specs; OrbitRenderer now reads
@@ -171,6 +197,26 @@
   `RarityData.visualForTier` (mutation tints stay local), halving
   particle rate when `settings.quality == "Low"` (DESIGN s2); README
   status updated for the renderer (Codex P1 triage).
+- 2026-12-23 (T11 fix round, agent-board #426, muse-builder-2): PR #7
+  restacked on updated PR #4; displayed odds now come from shared
+  `Odds.effectiveOdds` (`displayPercent`, sums to exactly 100.0000
+  formatted) for base and effective, with the EpicPity40 option and
+  pity-label denominator from `HudMath.epicHardPityRolls`;
+  `HudMath.tierOdds` deleted (luck/income/cooldown/format kept).
+  `tests/hud.spec.luau` pins Odds agreement incl. Telescope 10/20
+  formatted sums, soft pity from next roll 30, and EpicPity40.
+  README status updated for the HUD (Codex P1 triage).
+- 2026-12-23 (T11 fix round 2, agent-board #431, muse-builder-2):
+  PR #7 review fixes — HUD controller + Hud/HudMath moved from
+  StarterGui (`src/gui`, deleted) to StarterPlayerScripts
+  (`src/client/HudController.client.luau`) so respawn no longer
+  replaces the script and leaves a dead HUD (single HUD kept, stale
+  copies destroyed); roll cooldown countdown is deadline/elapsed
+  based (`HudMath.cooldownRemaining`) so the 0.25s minimum is
+  honored; Binary companion separation scales with primary/companion
+  radii (`OrbitSelection.companionSeparation`, radii + 0.6 gap)
+  instead of the fixed 1.6 offset that hid it inside large bodies.
+  `tests/hud.spec.luau` / `tests/orbit.spec.luau` pin the new math.
 - 2026-12-23 (T4 fix round, agent-board #427, muse-builder-3): PR #6
   updated onto main `66df6b0` (T10 orbit renderer; NOTES/test-runner
   conflicts resolved keeping both T4 and T10 entries/specs) and review
@@ -182,3 +228,10 @@
   `PlotLayout` reading it via the Odds/RarityData conditional require,
   README Status/Layout updated for plots and PlotLayout added to the
   Reference module list above.
+- 2026-12-23 (T11 fix round 3, agent-board #434, muse-builder-2): PR #7
+  updated onto main `252553f` (T4 plot generation, PR #6):
+  NOTES/README/test-runner conflicts resolved keeping both T4 plot and
+  T11 HUD entries/status/specs (`plot.spec` + `hud.spec` both in the
+  total), stale "until plot assignment (T4)" wording dropped, Layout/
+  Reference updated (HUD in `src/client`, `PlotLayout` in shared list,
+  no `src/gui`). No behavior changes beyond conflict resolution.

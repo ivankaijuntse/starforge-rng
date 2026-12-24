@@ -17,11 +17,14 @@ the server assigns you a plot (T4): a code-built 64x64 base with a forge,
 owner nameplate, orbit rings, and a spawn pad, placed on a shared grid
 (lowest free slot, reused when a player leaves); you spawn and respawn at
 your own plot. The orbit renderer (T10) draws your best bodies as
-primitives orbiting your plot, using the shared rarity visual params;
-until it is wired to the assigned plot and the server state handlers
-land, its orbit centre is a first-spawn fixture and it renders only state
-the server sends — the client never decides rarity, currency, or
-ownership. Remaining gameplay tasks build on this.
+primitives orbiting your plot, using the shared rarity visual params, and
+the HUD (T11) shows Stardust, pity counters, base -> effective odds (from
+the shared odds math, summing to exactly 100.0000%), and a roll button with
+reveal. Until the renderer is wired to the assigned plot and the server
+roll/state handlers land, the orbit centre is a first-spawn fixture, the
+roll button stays disabled, and everything renders only state the server
+sends — the client sends roll intent only and never decides rarity,
+currency, or ownership. Remaining gameplay tasks build on this.
 
 ## Layout
 
@@ -34,10 +37,9 @@ Studio place and are never committed as binary place files.
 default.project.json   Rojo tree (see below)
 rokit.toml             pinned toolchain
 src/server/            -> ServerScriptService/Server (authoritative logic)
-src/client/            -> StarterPlayerScripts/Client (input/UI, untrusted)
+src/client/            -> StarterPlayerScripts/Client (input + code-generated HUD, untrusted)
 src/shared/            -> ReplicatedStorage (Config, Remotes, Types, Odds,
                           RarityData, PlotLayout)
-src/gui/               -> StarterGui/Gui (code-generated UI only)
 tests/                 pure-logic specs, headless via Lune
 docs/DESIGN.md         game design + balance numbers
 ```

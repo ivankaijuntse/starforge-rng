@@ -24,6 +24,7 @@ type Entry = {
 	part: BasePart,
 	ring: BasePart?,
 	companion: BasePart?,
+	companionSeparation: number,
 	radius: number,
 	height: number,
 	speed: number,
@@ -136,16 +137,21 @@ local function render(state: PlayerState)
 			ring.Parent = folder
 		end
 		local companion: BasePart? = nil
+		local companionSeparation = 0
 		if item.mutation == "Binary" then
 			local small = diameter * 0.45
 			companion = makePart(item.body.id .. "-companion", Vector3.new(small, small, small), color, material)
 			companion.Shape = Enum.PartType.Ball
 			companion.Parent = folder
+			-- Separation scales with both radii so the companion is not
+			-- swallowed by large primaries (fixed offset hid it, #431).
+			companionSeparation = OrbitSelection.companionSeparation(diameter, small)
 		end
 		table.insert(entries, {
 			part = part,
 			ring = ring,
 			companion = companion,
+			companionSeparation = companionSeparation,
 			radius = radii[((index - 1) % #radii) + 1],
 			height = ((index - 1) % 3 - 1) * 1.6,
 			speed = 0.25 + (index % 5) * 0.05,
@@ -169,7 +175,9 @@ RunService.RenderStepped:Connect(function()
 			entry.ring.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(75))
 		end
 		if entry.companion ~= nil then
-			local offset = Vector3.new(math.cos(now * 2.4) * 1.6, 0.5, math.sin(now * 2.4) * 1.6)
+			local separation = entry.companionSeparation
+			local offset =
+				Vector3.new(math.cos(now * 2.4) * separation, separation * 0.3, math.sin(now * 2.4) * separation)
 			entry.companion.CFrame = CFrame.new(position + offset)
 		end
 	end

@@ -10,11 +10,6 @@
         "$path": "src/server"
       }
     },
-    "StarterGui": {
-      "Gui": {
-        "$path": "src/gui"
-      }
-    },
     "StarterPlayer": {
       "$className": "StarterPlayer",
       "StarterPlayerScripts": {
