@@ -124,6 +124,20 @@
   a fresh default state if none exists (progress resets per session);
   T8 removes that default registration, registers the loaded state,
   and must not depend on EconomyService's PlayerRemoving order to save.
+- Upgrades (T7): `src/server/Upgrades.luau` is the pure purchase/effect
+  logic for the four Stardust tracks in the Types contract (RollSpeed,
+  Telescope, Forge, OrbitSlots; Auto-Roll is a milestone/pass, not a
+  track): Config cost curves (formula + explicit slot costs),
+  purchase() mutating only on success (MaxLevel / InsufficientStardust
+  / InvalidRequest otherwise), rollCooldownSeconds (1s - 0.075/level,
+  0.25s floor; T5 enforces, HUD mirrors), telescopeLuckPoints (+1/level,
+  40 cap applied where sources sum), orbitSlotCount (6 start, 8 with
+  StartSlots8, +1 SlotAndTelescopeStart, +purchased, capped 12 free /
+  14 pass -- late slot purchases past the cap are a T9/T15 balance
+  call). `src/server/UpgradeService.server.luau` wires
+  StarforgeUpgrade: Types.isUpgradeRequest validation, 5/s/player rate
+  limit, NotLoaded when no state is registered, StateSync push on
+  success, response always carries server state/time.
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -296,3 +310,12 @@
   Economy.StateLike now mirrors Types.Mutation/DmTreeNode unions so
   the post-#424 CI luau-lsp pass over tests/ accepts a real
   PlayerState.
+- 2026-12-23 (T7, agent-board #437, muse-builder-3): upgrades logic --
+  pure `src/server/Upgrades.luau` (four-track Config cost curves,
+  purchase with no mutation on failure, cooldown/Telescope-luck/
+  orbit-slot effects incl. DM starting-slot nodes and 12/14 caps) and
+  `UpgradeService.server.luau` (validated + rate-limited
+  StarforgeUpgrade remote over the PlayerStates registry, StateSync
+  push on success). `tests/upgrades.spec.luau` pins costs, buyout
+  totals, failure paths, and server/HUD cooldown agreement. Stacked
+  on the T6 economy PR per the packet's split-if-large rule.
