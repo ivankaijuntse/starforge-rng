@@ -7,6 +7,24 @@ local Players = game:GetService("Players")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 
+-- ResetOnSpawn is false so the HUD survives respawn, but this StarterGui
+-- script re-runs on every spawn. Reuse the existing HUD instead of
+-- stacking a copy each respawn, and drop any duplicates already present.
+local existingHud: ScreenGui? = nil
+for _, child in playerGui:GetChildren() do
+	if child.Name == "StarforgeHud" and child:IsA("ScreenGui") then
+		if existingHud == nil then
+			existingHud = child :: ScreenGui
+		else
+			child:Destroy()
+		end
+	end
+end
+if existingHud ~= nil then
+	existingHud.ResetOnSpawn = false
+	return
+end
+
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "StarforgeHud"
 screenGui.ResetOnSpawn = false
