@@ -281,6 +281,20 @@
   forget-on-leave headless; the service owns only the remote
   instances, server clocks, and the StateSync push. DM tree purchases
   themselves are not wired yet; nodes are read, never granted, here.
+- Balance sim (agent-board #484): `tools/balance_sim.luau` is the headless
+  greedy-bot simulation over the real pure modules (RollCore/Economy/
+  Upgrades/Prestige + Config; auto-roll at cooldown, cheapest affordable
+  upgrade, no prestige/offline/events/DM/passes/shard-crafting), run with
+  `lune run tools/balance_sim.luau 100` (seed count optional, default 20;
+  prints medians, the Stardust curve, pity triggers, and a pity-off
+  ablation). It is not wired into CI (100 seeds x 2h takes ~1 min); the
+  tuned numbers it justifies are pinned in `tests/contracts.spec.luau`.
+  #484 tuning (numbers only, DESIGN appendix table): Index milestone luck
+  +2 -> +1 each and Forge x1.15 -> x1.12/level, because shipped pacing
+  with Index luck included beat the #406 appendix targets (first prestige
+  40.6m vs 48m, 2h 982M vs ~564M at 100 seeds); after tuning prestige
+  48.3m, 2h 646M, 16,861 rolls, 29/30 bodies. Re-run and update the
+  DESIGN appendix whenever rarity/luck/upgrade numbers change.
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -658,6 +672,18 @@
   `tests/hud.spec.luau` + `tests/orbit.spec.luau` pin the reveal bands
   and orbit spacing/speed. Studio playtest for feel still owed, no
   Studio in this environment.
+- 2026-12-24 (agent-board #484, muse-builder-2): balance simulation +
+  tuning -- new `tools/balance_sim.luau` (above), Config numbers only:
+  `IndexMilestoneLuckPoints` 2 -> 1, `ForgeIncomeMultiplierPerLevel`
+  1.15 -> 1.12 (DESIGN sections 3/6/7 + appendix table synced;
+  contracts.spec pins both, roll.spec luck totals updated). 100-seed
+  medians before -> after: first Epic 0.20 -> 0.20m, Legendary 0.57 ->
+  0.58m, Mythic 1.83 -> 1.91m, Cosmic 6.46 -> 7.73m, first prestige
+  40.59 -> 48.29m (#406 target 48.0m), 2h lifetime 982M -> 646M,
+  rolls 17,860 -> 16,861, bodies 29/30 both; pity ablation after:
+  prestige 49.83m / 634M without pity, hard Epic median 1x, hard
+  Legendary 0x, 831 soft-pity rolls. Tier B (economy outcome numbers).
+  No Studio playtest (headless numbers; owner feel gate unchanged).
 - 2026-12-24 (T14, agent-board #483, muse-builder-1): integration +
   anti-exploit pass. Audit gap fixed: prestige preview/confirm now
   take the same `DataService.isLoaded` gate as GetState/Upgrade

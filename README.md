@@ -47,6 +47,11 @@ run: a server preview shows the exact Dark Matter gain (floor of
 sqrt(run / 25M)) before a confirmed reset of Stardust, bodies, and
 upgrade levels, keeping the Index, pity counters, shards, and Dark
 Matter tree; unspent Dark Matter multiplies income by 1.2 each. The
+Balance tuning (headless greedy-bot simulation in
+`tools/balance_sim.luau`, agent-board #484): each Index milestone
+grants +1 luck point (was +2) and each Forge level multiplies income
+by x1.12 (was x1.15), bringing simulated first-prestige pacing in line
+with the design target; no mechanics changed. The
 orbit centre is still a first-spawn fixture until wired to the
 assigned plot. The client sends roll intent only and never decides
 rarity, currency, cost, or ownership. Remaining gameplay tasks build

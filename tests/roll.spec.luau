@@ -60,13 +60,13 @@ local function run(): number
 	}) do
 		state.indexDiscoveries[bodyId] = true
 	end
-	check(RollCore.luckPoints(state) == 12, "8/30 discovered adds 25% milestone +2, unknown ignored")
+	check(RollCore.luckPoints(state) == 11, "8/30 discovered adds 25% milestone +1 (#484), unknown ignored")
 	state.dmTree.LuckPlus2 = 2
 	state.lifetime.prestiges = 9
-	check(RollCore.luckPoints(state) == 21, "DM +4 and prestige luck capped at +5")
+	check(RollCore.luckPoints(state) == 20, "DM +4 and prestige luck capped at +5")
 	state.upgrades.telescope = 20
 	state.dmTree.LuckPlus2 = 99
-	check(RollCore.luckPoints(state) == 31, "over-max telescope/DM ranks clamp (20+2+4+5)")
+	check(RollCore.luckPoints(state) == 30, "over-max telescope/DM ranks clamp (20+1+4+5)")
 
 	-- Epic hard pity denominator and slot capacity.
 	state = freshState()

@@ -217,7 +217,7 @@ function PanelMath.indexEntries(
 end
 
 -- Headline completion (DESIGN s7): discovered bodies / total, percent,
--- plus how many Index milestones that reaches (+2 Luck Points each, s3;
+-- plus how many Index milestones that reaches (+1 Luck Point each, s3/#484;
 -- HudMath.luckPoints counts the same milestones from the raw flags).
 function PanelMath.indexCompletion(
 	state: StateLike,

@@ -88,7 +88,7 @@ Effective odds at key luck levels (simulated, appendix):
 | 40 (cap) | 16× | 16.07% | 3.574% | 1-in-17,500 |
 
 Luck Point sources (all free/earned): Telescope upgrade +1/level ×20 (§6);
-Index milestones 25/50/75/100% +2 each (8); Dark Matter tree +4 (§8);
+Index milestones 25/50/75/100% +1 each (4; tuned from +2 by #484 sim, appendix); Dark Matter tree +4 (§8);
 +1 per Big Bang, max +5; Supernova event +5 temporary (§10). Sum of permanent
 sources can exceed 40 late-game; the cap still applies and the UI says so.
 
@@ -148,7 +148,7 @@ on hover/tap.
 |---|---|---|---|
 | Roll Speed | 10 | cooldown 1.00s − 0.075s/level → 0.25s min (4 rolls/s max, manual and auto alike) | 400 × 5^(L−1) |
 | Telescope (Luck) | 20 | +1 Luck Point/level | 500 × 4^(L−1) |
-| Forge | 15 | income ×1.15/level (×8.14 max) | 300 × 4.5^(L−1) |
+| Forge | 15 | income ×1.12/level (×5.47 max; tuned from ×1.15 by #484 sim) | 300 × 4.5^(L−1) |
 | Orbit Slots | 6→12 | +1 slot (start 6) | 2K, 15K, 120K, 1M, 8M, 60M (explicit per slot) |
 | Auto-Roll | 1 | unlocks auto-roll toggle | free at 250 lifetime rolls (milestone, not purchased with Stardust) |
 
@@ -160,7 +160,7 @@ Server enforces cooldown per player; auto-roll is just the client re-sending
 30 bodies; discovered = owned at any mutation. Index UI: silhouette + "???"
 for undiscovered, tier color, income, best mutation, times rolled, and the
 body's current effective odds. Completion % is the headline progress bar.
-Milestones at 25/50/75/100% grant +2 Luck Points each (permanent, §3).
+Milestones at 25/50/75/100% grant +1 Luck Point each (permanent, §3; #484).
 Separate Mutation Index (5 entries) tracks mutation discovery; completing it
 grants a cosmetic orbit trail. Index discoveries are kept through prestige.
 
@@ -261,12 +261,46 @@ headless logic tests/rojo build per #402). Owner playtests feel/visuals.
 
 ## Appendix — balance simulation (evidence)
 
-Greedy-bot simulation (auto-roll at cooldown, always buy cheapest affordable
-upgrade, best bodies slotted, Telescope luck only — no Index/event/DM luck,
-so real pacing is slightly faster): 20 seeds × 2h. Median results:
-first Epic 0.2 min, first Legendary 1.0 min, first Mythic 3.6 min, first
-Cosmic 8.9 min; 100M run-lifetime Stardust (first Big Bang unlock) at
-48.0 min median; 2h lifetime ≈ 564M Stardust, ~16.7K rolls, 29/30 bodies
-discovered. Human play (not perfect auto-roll) should land first prestige
-in the 45–90 min target band. Script + full output retained by builder-1;
-re-run it whenever §2/§6 numbers change.
+Original greedy-bot simulation (auto-roll at cooldown, always buy cheapest
+affordable upgrade, best bodies slotted, Telescope luck only — no
+Index/event/DM luck, so real pacing is slightly faster): 20 seeds × 2h.
+Median results: first Epic 0.2 min, first Legendary 1.0 min, first Mythic
+3.6 min, first Cosmic 8.9 min; 100M run-lifetime Stardust (first Big Bang
+unlock) at 48.0 min median; 2h lifetime ≈ 564M Stardust, ~16.7K rolls,
+29/30 bodies discovered. Human play (not perfect auto-roll) should land
+first prestige in the 45–90 min target band.
+
+Re-run on the shipped code (agent-board #484): `tools/balance_sim.luau`
+drives the real RollCore/Economy/Upgrades/Prestige modules headless
+(Lune), greedy bot as above but with all implemented luck sources (Index
+milestones included), no prestige/offline/events/DM/passes/shard-crafting.
+100 seeds × 2h, medians. The shipped numbers ran ahead of target
+(prestige 40.6 min, 2h 982M) because Index luck was unmodeled above;
+tuning numbers only — Index milestone luck +2 → +1 each (§3/§7) and Forge
+×1.15 → ×1.12/level (§6) — lands on target:
+
+| Metric (median) | #406 target | Before #484 | After #484 |
+|---|---:|---:|---:|
+| First Epic | 0.2 min (<1) | 0.20 min | 0.20 min |
+| First Legendary | 1.0 min | 0.57 min | 0.58 min |
+| First Mythic | 3.6 min | 1.83 min | 1.91 min |
+| First Cosmic | 8.9 min | 6.46 min | 7.73 min |
+| First Singularity | — | 21.88 min | 26.87 min (98/100 seeds) |
+| First prestige (100M) | 48.0 min | 40.59 min | 48.29 min |
+| 2h run-lifetime Stardust | ≈564M | 982M | 646M |
+| 2h rolls | ~16.7K | 17,860 | 16,861 |
+| 2h bodies discovered | 29/30 | 29/30 | 29/30 |
+| 2h Star Shards (unspent) | — | 5,864 | 4,459 |
+
+Stardust curve after #484 (median run-lifetime / income): 10m 2.68M /
+9.1K/s, 20m 13.01M / 22.7K/s, 30m 32.53M / 44.1K/s, 45m 79.81M /
+71.3K/s, 60m 157.69M / 95.7K/s, 90m 377.57M / 130.7K/s, 120m 645.72M /
+161.7K/s. Pity impact (same seeds, pity counters zeroed as ablation):
+median prestige 48.29 → 49.83 min and 2h lifetime 646M → 634M without
+pity; hard Epic pity triggered a median 1×/2h, hard Legendary 0×, with
+831 soft-pity rolls — pity is tail insurance, not the normal path, as
+§4 intended. Legendary/Mythic firsts still land ahead of the appendix
+bot (luck sources the bot omitted); further slowing would mean cutting
+rarity weights or luck sources, not taken here. Re-run
+`lune run tools/balance_sim.luau 100` whenever §2/§3/§6 numbers change
+and update this table in the same PR.
