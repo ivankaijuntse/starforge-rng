@@ -739,3 +739,12 @@
   Note: AGENTS.md/DESIGN.md still describe visible pity counters --
   follow-up doc sync needed (AGENTS.md was in #495's claimed areas).
   Studio playtest for feel still owed, no Studio in this environment.
+- 2026-12-24 (agent-board #495, muse-builder-3): version label --
+  `Config.Version` (`"0.1.0"`) is the single version constant, shown as
+  small `v<version>` text in the bottom-right corner by the new
+  standalone `src/client/VersionLabel.client.luau` (own ScreenGui,
+  ResetOnSpawn = false, stale copies destroyed; HUD files untouched).
+  AGENTS.md now requires bumping `Config.Version` in the same PR as
+  every merged change (patch = fixes, minor = features);
+  `tests/config.spec.luau` pins the semver shape. Studio playtest for
+  corner placement still owed, no Studio in this environment.

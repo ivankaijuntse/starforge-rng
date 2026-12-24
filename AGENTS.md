@@ -12,6 +12,10 @@ claimed coding task per builder (WIP limit 1).
 - **Update context every change.** In the same PR as any code change,
   update `NOTES.md` (Recent work + any reference section the change
   touches) and `README.md` when the change is player- or setup-facing.
+- **Bump the version every merged change.** `Config.Version`
+  (`src/shared/Config.luau`, shown bottom-right in-game) is the single
+  version constant: patch for fixes, minor for features, bumped in the
+  same PR as the change (agent-board #495).
 - **Server-authoritative everything.** The client sends intent ("roll");
   the server decides rarity, currency, and ownership. Never trust
   client-supplied amounts, rarities, or timestamps. Every remote handler

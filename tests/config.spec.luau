@@ -8,6 +8,8 @@ local function run(): number
 	local checks = 0
 	assert(Config.GameName == "Starforge RNG", "game name")
 	checks += 1
+	assert(string.match(Config.Version, "^%d+%.%d+%.%d+$") ~= nil, "version is semver (#495)")
+	checks += 1
 	assert(Config.BaseRollCooldownSeconds == 1, "base roll cooldown is 1s (#406)")
 	checks += 1
 	assert(Config.MinRollCooldownSeconds < Config.BaseRollCooldownSeconds, "min cooldown below base")
