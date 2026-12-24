@@ -58,6 +58,33 @@ local function run(): number
 	check(approxSep(smallSep, 1.47), "small-body companion separation")
 	check(largeSep > smallSep, "separation scales with body size")
 
+	-- Orbit layout (#485): 12 bodies on radii {10, 16} alternate rings
+	-- (6 each), phases evenly spaced within a ring, outer ring offset
+	-- half a step and slower by sqrt(radius ratio), heights shallow.
+	local radii = Config.OrbitRingRadiiStuds
+	local slots = {}
+	for index = 1, 12 do
+		slots[index] = OrbitSelection.orbitSlot(index, 12, radii)
+	end
+	check(
+		slots[1].radius == radii[1] and slots[2].radius == radii[2] and slots[3].radius == radii[1],
+		"bodies alternate rings"
+	)
+	check(approxSep(slots[3].phase - slots[1].phase, math.pi / 3), "inner phases evenly spaced (6 per ring)")
+	check(approxSep(slots[5].phase - slots[3].phase, math.pi / 3), "inner spacing uniform")
+	check(approxSep(slots[2].phase, math.pi / 6), "outer ring offset half a step")
+	check(slots[2].speed < slots[1].speed, "outer ring orbits slower")
+	check(approxSep(slots[2].speed / slots[1].speed, math.sqrt(radii[1] / radii[2])), "speed falls with sqrt(radius)")
+	local heightsOk = true
+	for _, slot in ipairs(slots) do
+		heightsOk = heightsOk and math.abs(slot.height) < 1.2
+	end
+	check(heightsOk, "orbit heights stay in a shallow band")
+	local single = OrbitSelection.orbitSlot(1, 1, radii)
+	check(single.phase == 0 and single.radius == radii[1], "single body starts inner at phase 0")
+	check(OrbitSelection.orbitSlot(1, 3, {}).radius == 10, "empty radii fall back to 10")
+	check(OrbitSelection.orbitSlot(99, 12, radii).ringIndex == slots[12].ringIndex, "index clamps to count")
+
 	return checks
 end
 

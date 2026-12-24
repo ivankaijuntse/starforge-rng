@@ -96,14 +96,18 @@
 - Orbit display (T10): `src/client/OrbitRenderer.client.luau` renders
   server state only (GetState/StateSync, bound when handlers land);
   visual params come from `src/shared/RarityData.luau` so renderer and
-  Index cannot diverge; selection is pure in
-  `src/client/OrbitSelection.luau`. Orbit centre is a first-spawn
+  Index cannot diverge; selection and ring layout (`orbitSlot`:
+  alternate rings, even in-ring phases, outer rings offset + slower
+  by sqrt(radius)) are pure in `src/client/OrbitSelection.luau`
+  (#485). Orbit centre is a first-spawn
   fixture until T4 plot assignment.
 - HUD odds (T11): base/effective odds in
   `src/client/HudController.client.luau` come from
   `src/shared/Odds.luau` `effectiveOdds` displayPercent (exact
   100.0000 sum), EpicPity40 via `HudMath.epicHardPityRolls`;
-  HudMath keeps only luck points/income/cooldown/format. The
+  HudMath keeps luck points/income/cooldown/format plus the
+  tier-scaled reveal profile (#485); HUD labels sit on dark
+  backdrops for readability over bright plots. The
   controller runs once from StarterPlayerScripts so its wiring
   survives respawn with the ResetOnSpawn = false HUD (#431); the
   roll cooldown countdown is deadline-based
@@ -639,3 +643,18 @@
   envelope round-trip, both caps, and corrupt-currency defaults.
   Tier B (save-parsing); Studio playtest still owed, no Studio in
   this environment.
+- 2026-12-24 (agent-board #485, muse-builder-3): client polish pass,
+  code-only, no server/Config changes -- reveal feel scales with tier
+  (`HudMath.revealProfile`: Common-Rare quick/small/no backdrop,
+  Epic/Legendary/Mythic+ progressively bigger pop, longer hold,
+  tier-tinted backdrop, then a generation-guarded fade so a stale
+  fade never clears a newer roll); orbit layout is pure in
+  `OrbitSelection.orbitSlot` (bodies alternate rings, phases evenly
+  spaced within each ring, outer ring half-step offset and slower by
+  sqrt(radius), shallow per-ring heights, gentle per-body bob;
+  PointLight range/brightness scale with tier rank); HUD readability
+  (dark semi-transparent backdrops behind the top bar and odds panel,
+  stronger text stroke 0.3 in Hud/Panels, pity/odds/status text +1).
+  `tests/hud.spec.luau` + `tests/orbit.spec.luau` pin the reveal bands
+  and orbit spacing/speed. Studio playtest for feel still owed, no
+  Studio in this environment.

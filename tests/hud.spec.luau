@@ -134,6 +134,29 @@ local function run(): number
 	check(HudMath.formatNumber(1250) == "1.25K", "format thousands")
 	check(HudMath.formatNumber(3400000) == "3.40M", "format millions")
 
+	-- Reveal profile (#485): common quick/small/no backdrop, Epic+
+	-- bigger/longer/backdrop, monotonic across bands, rank clamped,
+	-- duration scales with Config.RevealSeconds.
+	local common = HudMath.revealProfile(1, Config.RevealSeconds)
+	local rare = HudMath.revealProfile(3, Config.RevealSeconds)
+	local epic = HudMath.revealProfile(4, Config.RevealSeconds)
+	local legendary = HudMath.revealProfile(5, Config.RevealSeconds)
+	local horizon = HudMath.revealProfile(9, Config.RevealSeconds)
+	check(common.backdropTransparency == 1 and rare.toSize == common.toSize, "common-rare reveal has no backdrop")
+	check(common.seconds < Config.RevealSeconds, "common reveal faster than base")
+	check(
+		approx(epic.seconds, Config.RevealSeconds) and epic.backdropTransparency < 1,
+		"epic reveal at base with backdrop"
+	)
+	check(
+		legendary.toSize > epic.toSize and legendary.holdSeconds > epic.holdSeconds,
+		"legendary reveal bigger, holds longer"
+	)
+	check(horizon.toSize > legendary.toSize and horizon.seconds > legendary.seconds, "mythic+ reveal biggest, slowest")
+	check(HudMath.revealProfile(0, 1).toSize == common.toSize, "rank below 1 clamps to common")
+	check(HudMath.revealProfile(99, 1).toSize == horizon.toSize, "rank above 9 clamps to top band")
+	check(approx(HudMath.revealProfile(5, 2).seconds, 2.8), "reveal seconds scale with base")
+
 	return checks
 end
 

@@ -122,4 +122,38 @@ function OrbitSelection.companionSeparation(primaryDiameter: number, companionDi
 	return (primaryDiameter + companionDiameter) / 2 + 0.6
 end
 
+export type OrbitSlot = {
+	radius: number,
+	phase: number, -- radians at t = 0
+	speed: number, -- radians per second
+	height: number, -- studs above/below the orbit centre
+	ringIndex: number, -- 1-based index into the radii list
+}
+
+-- Placement for the index-th of `count` rendered bodies (best first):
+-- bodies alternate rings so the best bodies spread across radii
+-- instead of crowding one ring, phases are evenly spaced *within*
+-- each ring (the old global phase bunched same-ring bodies), outer
+-- rings start half a step offset and orbit slower (speed falls with
+-- sqrt(radius), so linear speed stays calmer instead of growing with
+-- radius), and heights stay in a shallow band per ring. Pure so Lune
+-- tests pin spacing/speed; the renderer only adds a gentle bob.
+function OrbitSelection.orbitSlot(index: number, count: number, radii: { number }): OrbitSlot
+	local rings = if #radii > 0 then radii else { 10 }
+	local total = math.max(count, 1)
+	local slot = math.clamp(index, 1, total)
+	local ringIndex = ((slot - 1) % #rings) + 1
+	local ringCount = math.floor((total - ringIndex) / #rings) + 1
+	local positionInRing = math.floor((slot - 1) / #rings)
+	local radius = rings[ringIndex]
+	local phase = positionInRing / ringCount * math.pi * 2 + (ringIndex - 1) * (math.pi / math.max(ringCount, 1))
+	return {
+		radius = radius,
+		phase = phase,
+		speed = 0.32 * math.sqrt(rings[1] / radius),
+		height = (ringIndex - 1) * 1.2 - (#rings - 1) * 0.6 + ((positionInRing % 3) - 1) * 0.35,
+		ringIndex = ringIndex,
+	}
+end
+
 return OrbitSelection
