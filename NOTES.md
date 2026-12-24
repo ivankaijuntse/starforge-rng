@@ -31,8 +31,8 @@
   respawn instead of stacking copies). Changes to Remotes/Types payloads
   are Tier B review.
 - Player state: `Types.PlayerState` schema v1 (`Types.SchemaVersion`,
-  `Types.defaultPlayerState()`); persisted server-side later via
-  DataStore with session locking. Index discoveries are stored separately
+  `Types.defaultPlayerState()`); persisted server-side via DataStore
+  with session locking (T8, below). Index discoveries are stored separately
   from owned bodies because prestige resets bodies but keeps the Index;
   pity counters never reset on prestige. Tuning values from the design
   doc live in `src/shared/Config.luau` (rarity/bodies/mutations, luck,
@@ -109,6 +109,27 @@
   roll cooldown countdown is deadline-based
   (`HudMath.cooldownRemaining`), and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
+- Persistence (T8): `src/server/DataSchema.luau` is the pure save
+  layer (envelope `{schemaVersion, sessionId, lockedAt, savedAt,
+  state}` in DataStore `StarforgePlayerData_v1`, key `player_<userId>`;
+  field-by-field sanitize, v0 bare-state migration stub, future-schema
+  refusal, lock decisions, retry backoff) pinned by
+  `tests/data.spec.luau`. `src/server/DataService.luau` owns the
+  DataStore calls: `UpdateAsync` session lock on join (180s stale-lock
+  timeout), 60s autosave refreshing the lock, save + lock release on
+  leave and `BindToClose`, backoff retries. A locked/corrupt/future
+  save kicks the player for a rejoin instead of playing on defaults,
+  so defaults never overwrite real data; a stolen lock aborts the
+  write and kicks. Loaded state registers into `PlayerStates` when
+  that module is present (T6 seam) and saves read the registry table
+  when present, else DataService's own record; services must mutate
+  state in place or re-register replacements before leave. Studio uses
+  an in-memory mock store (announced in output, session-only).
+  `src/server/Persistence.server.luau` starts it. Integration still
+  owed when T5/T6/T7 land: gate roll/upgrade handlers on
+  `DataService.isLoaded` (ErrorCode `NotLoaded`) so no progress is
+  made on a pre-load default that the loaded state then replaces, and
+  drop EconomyService's default registration.
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -260,3 +281,14 @@
   `require("./<spec>")` with comments stripped (a comment mentioning a
   spec previously passed unwired). Negative tests for both guard fixes
   run locally; full suite in CI.
+- 2026-12-23 (T8, agent-board #438, muse-builder-1): DataStore
+  persistence — pure `DataSchema` (envelope, sanitize/migrate,
+  future-schema + corrupt refusal, session-lock decisions, backoff)
+  with `tests/data.spec.luau`, `DataService` (UpdateAsync session
+  lock, autosave, leave/BindToClose save + release, kick instead of
+  defaults on locked/corrupt/future saves, Studio mock store), and
+  `Persistence.server.luau` runner; loaded state registers into
+  `PlayerStates` when present. Tier B (save-parsing, >300 lines),
+  second review owed; handler `NotLoaded` gating owed at T5/T6/T7
+  integration. No Studio playtest (no Studio in this environment);
+  Lune/StyLua/Selene locally, full suite in CI.

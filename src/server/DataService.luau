@@ -1,0 +1,327 @@
+--!strict
+-- DataStore persistence with session locking (T8, agent-board #438;
+-- docs/DESIGN.md section 11). The pure save-parsing/lock/backoff rules
+-- live in DataSchema.luau (Lune-tested); this module owns the DataStore
+-- calls, the load/save lifecycle, and every timestamp (server clock
+-- only -- clients never supply amounts, rarities, or times).
+--
+-- Lifecycle: Persistence.server.luau calls start() once. On join the
+-- save is loaded under a session lock via UpdateAsync; the loaded state
+-- is registered into PlayerStates when that module is present (T6 seam,
+-- agent-board #437), replacing any fresh default another service
+-- registered first. Autosave refreshes the lock every minute; leaving
+-- and BindToClose save and release the lock.
+--
+-- Never overwrite good data with defaults:
+-- - A player whose save is locked by another live session, corrupt, or
+--   from a newer schema version is kicked with a rejoin message and is
+--   never played on (or saved from) a default state.
+-- - A save only writes while this session still holds the lock; if the
+--   lock was stolen (this server stalled past the lock timeout), the
+--   write aborts and the player is kicked instead of clobbering the
+--   other session's progress.
+-- - Load/save DataStore errors retry with DataSchema.backoffSeconds.
+--
+-- Studio: DataStore API access is usually off, so start() uses an
+-- in-memory mock store there (same UpdateAsync transform semantics);
+-- progress lasts for the Studio session only and the mock is announced
+-- in the output so it is never mistaken for real persistence.
+
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local DataSchema = require(script.Parent:WaitForChild("DataSchema"))
+
+local AUTOSAVE_SECONDS = 60
+local MAX_LOAD_ATTEMPTS = 5
+local MAX_SAVE_ATTEMPTS = 4
+-- BindToClose gets ~30s from the engine; stop waiting before that.
+local BIND_TO_CLOSE_WAIT_SECONDS = 25
+
+type Record = {
+	state: DataSchema.PlayerStateLike,
+	status: DataSchema.LoadStatus,
+	loaded: boolean,
+	saving: boolean,
+}
+
+local records: { [Player]: Record } = {}
+-- any: the real DataStore and the Studio mock share the UpdateAsync
+-- shape but no common Luau type.
+local store: any = nil
+local serverSessionId = ""
+local started = false
+
+local DataService = {}
+
+local function deepCopy(value: any): any
+	if typeof(value) ~= "table" then
+		return value
+	end
+	local copy: { [any]: any } = {}
+	for key, item in pairs(value) do
+		copy[key] = deepCopy(item)
+	end
+	return copy
+end
+
+-- In-memory stand-in with DataStore UpdateAsync semantics: the
+-- transform sees a copy of the stored value, returning nil cancels the
+-- update, and the returned value is copied in (no aliasing).
+local function mockStore(): any
+	local data: { [string]: any } = {}
+	return {
+		UpdateAsync = function(_self: any, key: string, transform: (old: any) -> any): any
+			local newValue = transform(deepCopy(data[key]))
+			if newValue ~= nil then
+				data[key] = deepCopy(newValue)
+			end
+			return deepCopy(data[key])
+		end,
+	}
+end
+
+-- PlayerStates (T6) is the in-memory registry other services mutate.
+-- It is looked up dynamically so this module also runs before that PR
+-- lands; without it, records here are the registry.
+local function playerStates(): any
+	local module = script.Parent:FindFirstChild("PlayerStates")
+	if module == nil then
+		return nil
+	end
+	-- pcall'd: luau-lsp cannot resolve a dynamic require path, and a
+	-- broken registry module must not take persistence down with it.
+	local ok, registry = pcall(require, module :: ModuleScript)
+	return if ok then registry else nil
+end
+
+local function sessionIdFor(player: Player): string
+	return serverSessionId .. ":" .. tostring(player.UserId)
+end
+
+-- The live state to save: the registry's table when present (services
+-- may have replaced it), else the table this module loaded. Both point
+-- at the same table in the normal flow, so in-place mutation by other
+-- services is what gets saved either way.
+local function liveState(player: Player, record: Record): DataSchema.PlayerStateLike
+	local registry = playerStates()
+	if registry ~= nil then
+		local registered = registry.get(player)
+		if typeof(registered) == "table" then
+			return registered
+		end
+	end
+	return record.state
+end
+
+function DataService.isLoaded(player: Player): boolean
+	local record = records[player]
+	return record ~= nil and record.loaded
+end
+
+function DataService.getState(player: Player): DataSchema.PlayerStateLike?
+	local record = records[player]
+	if record == nil or not record.loaded then
+		return nil
+	end
+	return liveState(player, record)
+end
+
+-- One UpdateAsync attempt at taking the lock and loading. Returns
+-- (state, status) on success, or (nil, reason) where reason is
+-- "locked" / "future-version" / "corrupt" / "error".
+local function tryLoad(player: Player): (DataSchema.PlayerStateLike?, string)
+	local key = DataSchema.keyForUserId(player.UserId)
+	local sessionId = sessionIdFor(player)
+	local outcomeState: DataSchema.PlayerStateLike? = nil
+	local outcomeReason = "error"
+	local ok, err = pcall(function()
+		store:UpdateAsync(key, function(old: any): any
+			local now = os.time()
+			if DataSchema.lockDecision(old, sessionId, now) == "locked" then
+				outcomeReason = "locked"
+				return nil -- cancel: another live session owns this save
+			end
+			local state, status = DataSchema.parseSave(old)
+			if state == nil or not DataSchema.canOverwrite(status) then
+				outcomeReason = status
+				return nil -- cancel: never overwrite unreadable/newer data
+			end
+			outcomeState = state
+			outcomeReason = status
+			return DataSchema.buildEnvelope(state, sessionId, now, true)
+		end)
+	end)
+	if not ok then
+		warn(string.format("[Starforge] DataStore load failed for %s: %s", player.Name, tostring(err)))
+		return nil, "error"
+	end
+	return outcomeState, outcomeReason
+end
+
+local function loadPlayer(player: Player)
+	for attempt = 1, MAX_LOAD_ATTEMPTS do
+		if player.Parent == nil then
+			return -- left while loading; nothing was registered
+		end
+		local state, reason = tryLoad(player)
+		if state ~= nil then
+			local record: Record = {
+				state = state,
+				status = if reason == "new" then "new" else "loaded",
+				loaded = true,
+				saving = false,
+			}
+			records[player] = record
+			if player.Parent == nil then
+				-- Left during the load: release the lock we just took
+				-- instead of holding the save hostage until it goes stale.
+				DataService.savePlayer(player, true)
+				records[player] = nil
+				return
+			end
+			local registry = playerStates()
+			if registry ~= nil then
+				registry.register(player, state)
+			end
+			print(string.format("[Starforge] loaded save for %s (%s)", player.Name, reason))
+			return
+		end
+		if reason == "future-version" or reason == "corrupt" then
+			-- Playing on defaults here would eventually save over the
+			-- real save. Refuse the session instead.
+			player:Kick("Your save could not be loaded safely. Please rejoin; if this persists, contact support.")
+			return
+		end
+		-- "locked" (other session may release) or "error": back off and
+		-- retry; never fall back to a default state.
+		if attempt < MAX_LOAD_ATTEMPTS then
+			task.wait(DataSchema.backoffSeconds(attempt))
+		end
+	end
+	player:Kick("Your save is in use by another server or could not be loaded. Please rejoin in a minute.")
+end
+
+-- Save one player. releaseLock=true is the final save (leave/close):
+-- the envelope is written without a session lock so the next server can
+-- load immediately. Returns true when the write landed.
+function DataService.savePlayer(player: Player, releaseLock: boolean): boolean
+	local record = records[player]
+	if record == nil or not record.loaded then
+		return false
+	end
+	while record.saving do
+		task.wait(0.1)
+	end
+	record.saving = true
+	local key = DataSchema.keyForUserId(player.UserId)
+	local sessionId = sessionIdFor(player)
+	local saved = false
+	local lockLost = false
+	for attempt = 1, MAX_SAVE_ATTEMPTS do
+		local aborted = false
+		local ok, err = pcall(function()
+			store:UpdateAsync(key, function(old: any): any
+				local now = os.time()
+				if DataSchema.lockDecision(old, sessionId, now) == "locked" then
+					aborted = true
+					lockLost = true
+					return nil -- cancel: another session owns the save now
+				end
+				local _, status = DataSchema.parseSave(old)
+				if not DataSchema.canOverwrite(status) then
+					aborted = true
+					return nil -- cancel: stored value became unreadable/newer
+				end
+				local envelope = DataSchema.buildEnvelope(liveState(player, record), sessionId, now, not releaseLock)
+				if envelope == nil then
+					aborted = true
+					return nil
+				end
+				return envelope
+			end)
+		end)
+		if ok then
+			saved = not aborted
+			break
+		end
+		warn(string.format("[Starforge] DataStore save failed for %s: %s", player.Name, tostring(err)))
+		if attempt < MAX_SAVE_ATTEMPTS then
+			task.wait(DataSchema.backoffSeconds(attempt))
+		end
+	end
+	record.saving = false
+	if lockLost then
+		-- Our lock went stale and another session took over; anything
+		-- this session does now would diverge from the real save.
+		record.loaded = false
+		if player.Parent ~= nil then
+			player:Kick("Your save was taken over by another server. Please rejoin.")
+		end
+	end
+	return saved
+end
+
+function DataService.start()
+	if started then
+		return
+	end
+	started = true
+	serverSessionId = HttpService:GenerateGUID(false)
+	if RunService:IsStudio() then
+		store = mockStore()
+		print("[Starforge] Studio: DataService using in-memory mock store (no real persistence)")
+	else
+		store = DataStoreService:GetDataStore(DataSchema.StoreName)
+	end
+
+	Players.PlayerAdded:Connect(function(player: Player)
+		task.spawn(loadPlayer, player)
+	end)
+	for _, player in ipairs(Players:GetPlayers()) do
+		task.spawn(loadPlayer, player)
+	end
+
+	Players.PlayerRemoving:Connect(function(player: Player)
+		DataService.savePlayer(player, true)
+		records[player] = nil
+		local registry = playerStates()
+		if registry ~= nil then
+			registry.remove(player)
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(AUTOSAVE_SECONDS)
+			for player, record in pairs(records) do
+				if record.loaded then
+					task.spawn(DataService.savePlayer, player, false)
+				end
+			end
+		end
+	end)
+
+	game:BindToClose(function()
+		local pending = 0
+		for player, record in pairs(records) do
+			if record.loaded then
+				pending += 1
+				task.spawn(function()
+					DataService.savePlayer(player, true)
+					pending -= 1
+				end)
+			end
+		end
+		local deadline = os.clock() + BIND_TO_CLOSE_WAIT_SECONDS
+		while pending > 0 and os.clock() < deadline do
+			task.wait(0.1)
+		end
+	end)
+
+	print("[Starforge] DataService ready (session-locked DataStore persistence)")
+end
+
+return DataService

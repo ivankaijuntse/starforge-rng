@@ -24,7 +24,10 @@ reveal. Until the renderer is wired to the assigned plot and the server
 roll/state handlers land, the orbit centre is a first-spawn fixture, the
 roll button stays disabled, and everything renders only state the server
 sends — the client sends roll intent only and never decides rarity,
-currency, or ownership. Remaining gameplay tasks build on this.
+currency, or ownership. Player state persists server-side (T8):
+session-locked DataStore saves with autosave and save-on-leave; in
+Studio an in-memory mock store stands in (session-only). Remaining
+gameplay tasks build on this.
 
 ## Layout
 
