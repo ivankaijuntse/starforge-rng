@@ -19,14 +19,10 @@
 -- Roblox requires shared modules from ReplicatedStorage; Lune has no
 -- `script` global and requires by relative path. Same modules either way.
 local Config = (
-	if script
-		then require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
-		else require("../shared/Config")
+	if script then require(game:GetService("ReplicatedStorage"):WaitForChild("Config")) else require("../shared/Config")
 ) :: typeof(require("../shared/Config"))
 local Odds = (
-	if script
-		then require(game:GetService("ReplicatedStorage"):WaitForChild("Odds"))
-		else require("../shared/Odds")
+	if script then require(game:GetService("ReplicatedStorage"):WaitForChild("Odds")) else require("../shared/Odds")
 ) :: typeof(require("../shared/Odds"))
 local RarityData = (
 	if script
@@ -34,9 +30,7 @@ local RarityData = (
 		else require("../shared/RarityData")
 ) :: typeof(require("../shared/RarityData"))
 local Types = (
-	if script
-		then require(game:GetService("ReplicatedStorage"):WaitForChild("Types"))
-		else require("../shared/Types")
+	if script then require(game:GetService("ReplicatedStorage"):WaitForChild("Types")) else require("../shared/Types")
 ) :: typeof(require("../shared/Types"))
 
 -- Mirrors Types.PlayerState / Types.RollOutcome (exported module types
