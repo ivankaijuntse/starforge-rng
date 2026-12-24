@@ -34,9 +34,8 @@ Studio place and are never committed as binary place files.
 default.project.json   Rojo tree (see below)
 rokit.toml             pinned toolchain
 src/server/            -> ServerScriptService/Server (authoritative logic)
-src/client/            -> StarterPlayerScripts/Client (input/UI, untrusted)
+src/client/            -> StarterPlayerScripts/Client (input + code-generated HUD, untrusted)
 src/shared/            -> ReplicatedStorage (Config, Remotes contract, Types)
-src/gui/               -> StarterGui/Gui (code-generated UI only)
 tests/                 pure-logic specs, headless via Lune
 docs/DESIGN.md         game design + balance numbers
 ```

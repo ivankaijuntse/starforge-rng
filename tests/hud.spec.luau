@@ -3,12 +3,12 @@
 -- shared Odds since #426): mock states only. Pins odds disclosure
 -- agreement with Odds.effectiveOdds (displayPercent and the formatted
 -- panel sum to exactly 100.0000, EpicPity40 option + denominator, soft
--- pity from the next roll), luck points, income, cooldown floor, and
--- number formatting.
+-- pity from the next roll), luck points, income, cooldown floor,
+-- deadline-based cooldown remaining, and number formatting.
 
 local Config = require("../src/shared/Config")
 local Types = require("../src/shared/Types")
-local HudMath = require("../src/gui/HudMath")
+local HudMath = require("../src/client/HudMath")
 local Odds = require("../src/shared/Odds")
 
 -- Effective odds exactly as the HUD panel computes them.
@@ -123,6 +123,13 @@ local function run(): number
 	-- Cooldown floor and formatting.
 	earner.upgrades.rollSpeed = 10
 	check(approx(HudMath.cooldownSeconds(earner, Config), Config.MinRollCooldownSeconds), "cooldown floor")
+	-- Deadline countdown (#431): remaining follows elapsed time, so the
+	-- 0.25s minimum is honored exactly, not quantized to 0.1s ticks.
+	check(approx(HudMath.cooldownRemaining(10.25, 10), 0.25), "min cooldown remaining at start")
+	check(approx(HudMath.cooldownRemaining(10.25, 10.1), 0.15), "remaining tracks elapsed time")
+	check(approx(HudMath.cooldownRemaining(10.25, 10.24), 0.01), "remaining near deadline")
+	check(HudMath.cooldownRemaining(10.25, 10.25) == 0, "remaining zero at deadline")
+	check(HudMath.cooldownRemaining(10.25, 11) == 0, "remaining never negative")
 	check(HudMath.formatNumber(999) == "999", "format hundreds")
 	check(HudMath.formatNumber(1250) == "1.25K", "format thousands")
 	check(HudMath.formatNumber(3400000) == "3.40M", "format millions")

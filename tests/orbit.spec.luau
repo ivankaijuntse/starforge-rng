@@ -1,7 +1,7 @@
 --!strict
 -- Pure-logic spec for orbit selection (T10, agent-board #417): mock states
 -- only, no DataModel. Pins slotted-first display, best-first order, the
--- rendered cap, and unknown-id skipping.
+-- rendered cap, unknown-id skipping, and Binary companion separation.
 
 local Config = require("../src/shared/Config")
 local Types = require("../src/shared/Types")
@@ -12,6 +12,9 @@ local function run(): number
 	local function check(condition: boolean, message: string)
 		assert(condition, message)
 		checks += 1
+	end
+	local function approxSep(actual: number, expected: number): boolean
+		return math.abs(actual - expected) < 1e-6
 	end
 
 	local empty = Types.defaultPlayerState()
@@ -44,6 +47,16 @@ local function run(): number
 	check(capped[1].body.id == "event-horizon", "Event Horizon is best")
 	check(capped[#capped].tierRank >= 4, "cap keeps Epic-or-better when all owned")
 	check(#OrbitSelection.select(full, Config.Bodies, Config.RarityTiers, 0) == 0, "cap zero renders nothing")
+
+	-- Binary companion separation (#431): radii + surface gap, so the
+	-- companion clears even the largest primary (6 studs, companion
+	-- 0.45x) instead of hiding inside it at the old fixed 1.6 offset.
+	local largeSep = OrbitSelection.companionSeparation(6, 6 * 0.45)
+	check(approxSep(largeSep, 4.95), "large-body companion separation")
+	check(largeSep - (6 * 0.45) / 2 > 6 / 2, "companion surface clears large primary")
+	local smallSep = OrbitSelection.companionSeparation(1.2, 1.2 * 0.45)
+	check(approxSep(smallSep, 1.47), "small-body companion separation")
+	check(largeSep > smallSep, "separation scales with body size")
 
 	return checks
 end

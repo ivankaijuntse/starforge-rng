@@ -1,5 +1,9 @@
 --!strict
--- GUI entry point (StarterGui) + roll UI wiring (T11, agent-board #417).
+-- HUD controller + roll UI wiring (T11, agent-board #417; moved to
+-- StarterPlayerScripts in the #431 fix round). StarterPlayerScripts
+-- LocalScripts run once and are not replaced on respawn, unlike
+-- StarterGui scripts, so this wiring stays connected to the HUD for
+-- the whole session.
 -- All UI is code-generated (Hud.luau). The client sends roll intent only;
 -- the server decides rarity, currency, and ownership (T2 contract).
 -- Server handlers for Roll/GetState/StateSync land in later tasks, so
@@ -13,8 +17,8 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 local Types = require(ReplicatedStorage:WaitForChild("Types"))
-local Hud = require(script:WaitForChild("Hud"))
-local HudMath = require(script:WaitForChild("HudMath"))
+local Hud = require(script.Parent:WaitForChild("Hud"))
+local HudMath = require(script.Parent:WaitForChild("HudMath"))
 local Odds = require(ReplicatedStorage:WaitForChild("Odds"))
 
 type PlayerState = Types.PlayerState
@@ -22,22 +26,14 @@ type PlayerState = Types.PlayerState
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
 
--- ResetOnSpawn is false so the HUD survives respawn, but this StarterGui
--- script re-runs on every spawn. Reuse the existing HUD (its wiring from
--- the first run is still connected) instead of stacking copies.
-local existingHud: ScreenGui? = nil
+-- This controller runs once (StarterPlayerScripts persists across
+-- respawn) and the HUD ScreenGui has ResetOnSpawn = false, so the same
+-- wired HUD survives every respawn. Destroy any stale copy first so
+-- exactly one HUD exists.
 for _, child in playerGui:GetChildren() do
 	if child.Name == "StarforgeHud" and child:IsA("ScreenGui") then
-		if existingHud == nil then
-			existingHud = child :: ScreenGui
-		else
-			child:Destroy()
-		end
+		child:Destroy()
 	end
-end
-if existingHud ~= nil then
-	existingHud.ResetOnSpawn = false
-	return
 end
 
 local hud = Hud.build(playerGui)
@@ -187,11 +183,17 @@ hud.rollButton.Activated:Connect(function()
 		hud.statusLabel.Text = "Roll failed: no response from server"
 	end
 	task.spawn(function()
-		local remaining = cooldown
-		while remaining > 0 do
+		-- Deadline-based countdown: remaining time comes from elapsed
+		-- clock time, not fixed decrements, so short cooldowns (the
+		-- 0.25s minimum) are honored instead of quantized to ticks.
+		local deadline = os.clock() + cooldown
+		while true do
+			local remaining = HudMath.cooldownRemaining(deadline, os.clock())
+			if remaining <= 0 then
+				break
+			end
 			setRollEnabled(false, string.format("%.1fs", remaining))
-			task.wait(0.1)
-			remaining -= 0.1
+			task.wait(math.min(0.1, remaining))
 		end
 		rolling = false
 		setRollEnabled(rollRemote ~= nil, "ROLL")

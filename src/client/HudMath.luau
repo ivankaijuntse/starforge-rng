@@ -146,6 +146,14 @@ function HudMath.cooldownSeconds(state: StateLike, config: ConfigLike): number
 	return math.max(cooldown, config.MinRollCooldownSeconds)
 end
 
+-- Seconds left until a cooldown deadline, from elapsed clock time.
+-- The countdown loop recomputes this instead of decrementing a fixed
+-- tick, so frame/wait overshoot cannot stretch or shorten the cooldown
+-- (the 0.25s minimum included). Never negative.
+function HudMath.cooldownRemaining(deadline: number, now: number): number
+	return math.max(deadline - now, 0)
+end
+
 -- Compact display: 999, 1.25K, 3.40M, 1.00B, 1.00T.
 function HudMath.formatNumber(value: number): string
 	local suffixes = { "", "K", "M", "B", "T", "Qa", "Qi" }

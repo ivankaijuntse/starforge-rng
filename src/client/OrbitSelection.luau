@@ -1,5 +1,6 @@
 --!strict
--- Pure orbit-display selection (T10, agent-board #417). No DataModel
+-- Pure orbit-display selection + companion geometry (T10, agent-board
+-- #417; Binary separation #431). No DataModel
 -- dependencies so Lune tests can pin it against mock states; the renderer
 -- passes Config data in. Display only: the server decides ownership,
 -- slotting, rarity, and currency — this module never mutates state.
@@ -112,6 +113,13 @@ function OrbitSelection.select(
 		table.remove(selected)
 	end
 	return selected
+end
+
+-- Centre-to-centre distance for a Binary companion: both radii plus a
+-- fixed surface gap, so the companion stays outside (visible beside)
+-- large primaries instead of hiding inside them at a fixed offset.
+function OrbitSelection.companionSeparation(primaryDiameter: number, companionDiameter: number): number
+	return (primaryDiameter + companionDiameter) / 2 + 0.6
 end
 
 return OrbitSelection

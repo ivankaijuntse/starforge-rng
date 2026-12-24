@@ -12,7 +12,9 @@
 - Rojo tree: `src/server` -> `ServerScriptService/Server` (script),
   `src/client` -> `StarterPlayerScripts/Client` (LocalScript),
   `src/shared` -> `ReplicatedStorage` (modules at root: Config, Remotes,
-  Types), `src/gui` -> `StarterGui/Gui` (LocalScript, code-generated UI).
+  Types). The HUD controller/modules live in `src/client`
+  (StarterPlayerScripts, persistent across respawn; code-generated UI
+  parented to PlayerGui at runtime, ResetOnSpawn = false).
 - Remotes contract: `src/shared/Remotes.luau`; server creates the
   RemoteFunction/RemoteEvent instances in ReplicatedStorage (names listed
   in `Remotes.FunctionNames`/`EventNames`), clients wait for them. T2
@@ -47,10 +49,16 @@
   Index cannot diverge; selection is pure in
   `src/client/OrbitSelection.luau`. Orbit centre is a first-spawn
   fixture until T4 plot assignment.
-- HUD odds (T11): base/effective odds in `src/gui/init.client.luau`
-  come from `src/shared/Odds.luau` `effectiveOdds` displayPercent
-  (exact 100.0000 sum), EpicPity40 via `HudMath.epicHardPityRolls`;
-  HudMath keeps only luck points/income/cooldown/format.
+- HUD odds (T11): base/effective odds in
+  `src/client/HudController.client.luau` come from
+  `src/shared/Odds.luau` `effectiveOdds` displayPercent (exact
+  100.0000 sum), EpicPity40 via `HudMath.epicHardPityRolls`;
+  HudMath keeps only luck points/income/cooldown/format. The
+  controller runs once from StarterPlayerScripts so its wiring
+  survives respawn with the ResetOnSpawn = false HUD (#431); the
+  roll cooldown countdown is deadline-based
+  (`HudMath.cooldownRemaining`), and Binary companion separation
+  scales with both radii (`OrbitSelection.companionSeparation`).
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -136,3 +144,14 @@
   `tests/hud.spec.luau` pins Odds agreement incl. Telescope 10/20
   formatted sums, soft pity from next roll 30, and EpicPity40.
   README status updated for the HUD (Codex P1 triage).
+- 2026-12-23 (T11 fix round 2, agent-board #431, muse-builder-2):
+  PR #7 review fixes — HUD controller + Hud/HudMath moved from
+  StarterGui (`src/gui`, deleted) to StarterPlayerScripts
+  (`src/client/HudController.client.luau`) so respawn no longer
+  replaces the script and leaves a dead HUD (single HUD kept, stale
+  copies destroyed); roll cooldown countdown is deadline/elapsed
+  based (`HudMath.cooldownRemaining`) so the 0.25s minimum is
+  honored; Binary companion separation scales with primary/companion
+  radii (`OrbitSelection.companionSeparation`, radii + 0.6 gap)
+  instead of the fixed 1.6 offset that hid it inside large bodies.
+  `tests/hud.spec.luau` / `tests/orbit.spec.luau` pin the new math.

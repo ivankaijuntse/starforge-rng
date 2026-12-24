@@ -2,7 +2,7 @@
 -- Code-generated HUD (T11, agent-board #417): title, Stardust + income,
 -- pity counters, base/effective odds panel, reveal line, roll button.
 -- No GUI instances are authored in Studio. Wiring (remotes, state) lives
--- in init.client.luau; this module only builds and returns the refs.
+-- in HudController.client.luau; this module only builds and returns refs.
 
 export type HudRefs = {
 	screenGui: ScreenGui,

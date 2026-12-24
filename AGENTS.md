@@ -15,11 +15,11 @@ Rules for agents working in this repo (agent-board #407/#408):
 - **Code-first primitives only.** Spheres/cylinders, Neon/Glass materials,
   ParticleEmitters, capped PointLights, tweens, code-generated UI. No
   custom meshes, textures, or audio for v1. GUI instances are built in
-  code (`src/gui/`), not authored in Studio.
+  code (`src/client/`), not authored in Studio.
 - **Filesystem is source of truth.** Never edit Rojo-synced scripts in
   Studio; never commit binary place files (`.rbxl`/`.rbxlx`), Roblox
   credentials, place/universe IDs, or tokens.
-- **Areas / one writer each:** `src/server`, `src/client` + `src/gui`,
+- **Areas / one writer each:** `src/server`, `src/client`,
   `src/shared` + `tests` + CI. `src/shared/Remotes.luau` is the single
   remotes contract — changes are Tier B review, as are DataStore/save
   code, monetization, and RNG/economy outcome logic.
