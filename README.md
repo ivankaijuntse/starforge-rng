@@ -20,27 +20,33 @@ your own plot. The orbit renderer (T10) draws your best bodies as
 primitives orbiting your plot, using the shared rarity visual params, and
 the HUD (T11) shows Stardust, pity counters, base -> effective odds (from
 the shared odds math, summing to exactly 100.0000%), and a roll button with
-reveal. Until the renderer is wired to the assigned plot and the server
-roll/state handlers land, the orbit centre is a first-spawn fixture, the
-roll button stays disabled, and everything renders only state the server
-sends. The server economy (T6) ticks Stardust/sec from slotted bodies
-(mutation/Forge/Dark Matter multipliers), credits capped offline gains
-on join from server timestamps, and pushes balance updates over
-StateSync; until DataStore persistence (T8) lands, player state is a
-fresh default each session. Upgrades (T7) are purchasable with
-Stardust over a validated, rate-limited remote (roll speed, Telescope
-luck, Forge income, orbit slots); the server computes every cost and
-effect from its own state. The Index panel shows collection completion
-(undiscovered bodies as "???" with their current effective odds) and
-the upgrade shop lists each track's level, effect, and next Stardust
-cost; buying sends the track name only. Prestige (T9, Big Bang)
-unlocks at 100M Stardust earned in a run: a server preview shows the
-exact Dark Matter gain (floor of sqrt(run / 25M)) before a confirmed
-reset of Stardust, bodies, and upgrade levels, keeping the Index, pity
-counters, shards, and Dark Matter tree; unspent Dark Matter multiplies
-income by 1.2 each. The client sends intent only and never decides
-rarity, currency, cost, or ownership. Remaining gameplay tasks build
-on this.
+reveal. The server roll handler (T5) creates the roll remote and
+get-or-creates the shared state remotes: the roll button sends empty
+intent, the server validates cooldown and invoke rate, draws
+rarity/mutation with the disclosed luck/pity odds, grants bodies or
+duplicate salvage/shards, auto-slots, and returns the reveal plus
+fresh state. The server economy (T6) ticks Stardust/sec from slotted
+bodies (mutation/Forge/Dark Matter multipliers), credits capped
+offline gains on join from server timestamps, and pushes balance
+updates over StateSync; rolls, income, and upgrades all operate on
+the one PlayerStates registry state. Upgrades (T7) are purchasable
+with Stardust over a validated, rate-limited remote (roll speed,
+Telescope luck, Forge income, orbit slots); the server computes every
+cost and effect from its own state. The Index panel shows collection
+completion (undiscovered bodies as "???" with their current effective
+odds) and the upgrade shop lists each track's level, effect, and next
+Stardust cost; buying sends the track name only. Prestige (T9, Big
+Bang) unlocks
+at 100M Stardust earned in a run: a server preview shows the exact
+Dark Matter gain (floor of sqrt(run / 25M)) before a confirmed reset
+of Stardust, bodies, and upgrade levels, keeping the Index, pity
+counters, shards, and Dark Matter tree; unspent Dark Matter
+multiplies income by 1.2 each. Until DataStore persistence (T8)
+lands, player state is a fresh default each session, so rejoining
+resets progress for now; the orbit centre is still a first-spawn
+fixture until wired to the assigned plot. The client sends roll
+intent only and never decides rarity, currency, cost, or ownership.
+Remaining gameplay tasks build on this.
 
 ## Layout
 
