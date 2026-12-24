@@ -336,6 +336,7 @@ if script then
 	local function ensureState(player: Player): PlayerState
 		local state = states[player]
 		if state == nil then
+			-- any: local PlayerState mirror vs Types.PlayerState key types.
 			state = (Types.defaultPlayerState() :: any) :: PlayerState
 			states[player] = state
 			gates[player] = {}
@@ -375,6 +376,7 @@ if script then
 
 	-- Created last: the HUD binds once Roll + GetState + StateSync all
 	-- exist, so Roll appearing means the full set is ready.
+	-- request: any is untrusted client input, validated before use.
 	local roll = Instance.new("RemoteFunction")
 	roll.Name = Remotes.RollName
 	roll.OnServerInvoke = function(player: Player, request: any): any
