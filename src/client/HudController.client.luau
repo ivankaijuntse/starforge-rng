@@ -93,9 +93,11 @@ local buyUpgrade: (PanelMath.TrackName) -> ()
 
 local function renderState(state: PlayerState)
 	currentState = state
-	hud.stardustLabel.Text = string.format(
-		"Stardust: %s  (+%s/sec)  Shards: %s  Dark Matter: %s",
-		HudMath.formatNumber(state.stardust),
+	-- Bottom-left counters (#525): currency, income/shards/DM, luck.
+	-- Income estimate includes the server-counted friend boost (#526).
+	hud.stardustLabel.Text = string.format("Stardust: %s", HudMath.formatNumber(state.stardust))
+	hud.statsLabel.Text = string.format(
+		"+%s/sec  Shards %s  DM %s",
 		HudMath.formatNumber(HudMath.incomePerSecond(state, Config, currentFriendBoostPercent)),
 		HudMath.formatNumber(state.shards),
 		HudMath.formatNumber(state.darkMatter)
@@ -104,7 +106,11 @@ local function renderState(state: PlayerState)
 	-- mechanic still runs server-side and still feeds effective odds
 	-- below; only its display is gone. Luck stays visible.
 	local epicHardPity = HudMath.epicHardPityRolls(state, Config)
-	hud.luckLabel.Text = string.format("Luck: %d pts", HudMath.luckPoints(state, Config))
+	hud.luckLabel.Text = string.format(
+		"Luck: %d pts  Rolls: %s",
+		HudMath.luckPoints(state, Config),
+		HudMath.formatNumber(state.lifetime.rolls)
+	)
 	-- NEXT-goal bar (#522): nearest goal from PanelMath.nextGoal; exact
 	-- current/target so the next step is always legible (genre NEXT bar).
 	local goal = PanelMath.nextGoal(state, Config)
@@ -229,20 +235,16 @@ local function applySession(session: any)
 	local offlineAmount = num(session.offlineAmount)
 	if offlineAmount > 0 and not welcomeShown then
 		welcomeShown = true
-		hud.welcomeBodyLabel.Text = HudMath.welcomeBackText(
+		hud.welcomeLabel.Text = HudMath.welcomeBackText(
 			offlineAmount,
 			num(session.offlineCreditedSeconds),
 			num(session.offlineElapsedSeconds),
 			num(session.offlineCapHours),
 			num(session.offlineRateFraction)
 		)
-		hud.welcomeDim.Visible = true
+		hud.welcomePanel.Visible = true
 	end
 end
-
-hud.welcomeButton.Activated:Connect(function()
-	hud.welcomeDim.Visible = false
-end)
 
 local function applySync(sync: any)
 	if typeof(sync) ~= "table" or typeof(sync.state) ~= "table" or typeof(sync.revision) ~= "number" then

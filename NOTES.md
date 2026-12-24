@@ -840,7 +840,6 @@
   `tests/panels.spec.luau`. Config.Version 0.2.1 -> 0.3.0 (minor,
   feature). Studio playtest for bar placement still owed, no Studio
   in this environment.
-
 - 2026-12-24 (agent-board #526, muse-builder-1): offline Welcome Back
   modal + friend boost -- base offline cap 8h -> 4h (owner packet;
   16h DM node / 24h Offline Vault pass unchanged, DM description and
@@ -857,7 +856,53 @@
   the DataService/EconomyService halves via a typed `PartialSessionInfo`
   (no type escape; review fix agent-board #529); session-only entries never
   masquerade as loaded state. Pinned in economy/hud/contracts specs.
-  Config.Version 0.3.0 -> 0.4.0 (minor, feature). Tier B (Types
-  payload + economy outcome logic, >400 lines). Studio playtest owed
+  Config.Version 0.3.0 -> 0.4.0 on the branch, superseded by 0.5.0
+  at the #535 unification (main already shipped 0.4.0 via #525).
+  Tier B (Types payload + economy outcome logic, >400 lines). Studio playtest owed
   (modal, two-account friend join/leave, offline rejoin), no Studio
   in this environment.
+- 2026-12-24 (agent-board #525, muse-builder-3): UI/world restyle from
+  owner screenshots (design language only, original primitives, no
+  anime IP, no paid random). New pure `src/client/Theme.luau` (chunky
+  palette, checker parity, 1-in-N, away-text, friend-boost text;
+  `tests/theme.spec.luau`). HUD: LuckiestGuy outlined text, bottom-left
+  Stardust/income-shards-DM/luck-rolls counters, bottom-right friend
+  boost slot (x1.0, no friend mechanic yet -- never invents a bonus),
+  odds top-right, chunky green ROLL. Panels: left-rail green SHOP /
+  blue INDEX, centered modals with purple (Index) / green (Shop)
+  headers + red X, Index as a 4-column grid of rarity-outlined
+  silhouette cells (??? + tier + 1-in-N) with tap detail pane and
+  completion progress. World (PlotService): checker-grass tiles with
+  fat studs, stepped cliff walls (north + sides, spawn side open),
+  fenced Sell/Fuse station pens with neon ring markers and signs
+  ("coming soon" -- no sell/fuse mechanic yet), BEST PULL / TOP MONEY
+  owner boards refreshed from real server state (rarest discovered
+  body / lifetime Stardust; not a global ranking). Orbit bodies show
+  floating base +$/s labels (body income x mutation, before
+  Forge/DM). Welcome Back modal: `Types.StateSync.offlineEarnings`
+  (optional, Tier B contract touch) carries the offline Stardust
+  DataService already credited on load via
+  `PlayerStates.setOfflineEarnings`; CLAIM only dismisses, never
+  grants. Config.Version 0.3.0 -> 0.4.0 (minor, feature). Tier B
+  (>300 lines, StateSync payload). Studio playtest for layout/feel
+  still owed, no Studio in this environment.
+- 2026-12-24 (agent-board #531, muse-builder-3): PR #31 review fix --
+  leaderboard refresh loop in PlotService gated on a `Destroying` flag
+  instead of `model.Parent ~= nil`; buildPlot parents the model only
+  after buildLeaderboards returns and task.spawn resumes immediately,
+  so the old check exited before the first update and BEST PULL /
+  TOP MONEY stayed at "-". Loop still exits when the plot is
+  destroyed. No version bump beyond PR #31's 0.4.0.
+- 2026-12-24 (agent-board #535, muse-builder-1): PR #30 merged
+  current main (c923a5f, #525 restyle + #531 leaderboard fix) and
+  unified the duplicate Welcome Back paths into one: the #526
+  transient `StateSync.session` payload is the only sync path
+  (exact offline math + server-counted friend boost), main's
+  `offlineEarnings`/`setOfflineEarnings` duplicate and the
+  player-count friend-boost label are removed, the single modal
+  keeps the #525 purple-header visuals driven by session data,
+  and the friend-boost slot shows the real +15%/friend boost.
+  Dead `Theme.awayText`/`Theme.friendBoostText` helpers removed
+  (HudMath owns the text). Config.Version 0.4.0 -> 0.5.0 (minor,
+  feature; main already shipped 0.4.0). Tier B re-review owed.
+  Studio playtest still owed, no Studio in this environment.

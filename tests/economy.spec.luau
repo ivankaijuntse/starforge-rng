@@ -186,6 +186,10 @@ local function run(): number
 	local payload = PlayerStates.syncPayload(key, now)
 	check(payload ~= nil and payload.state == second and payload.serverTime == now, "sync payload shape")
 	check(payload ~= nil and payload.revision == 1, "sync payload revision")
+	-- Unified Welcome Back payload (#535): the sync payload carries
+	-- session info only -- no duplicate offlineEarnings field.
+	check(payload ~= nil and (payload :: any).offlineEarnings == nil, "no duplicate offlineEarnings field")
+	check(payload ~= nil and payload.session == nil, "no session info by default")
 	local visited = 0
 	PlayerStates.forEach(function(k, _state)
 		if k == key then

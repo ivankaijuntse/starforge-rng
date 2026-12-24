@@ -196,16 +196,31 @@ local function render(state: PlayerState)
 			orb.Parent = folder
 			table.insert(orbs, orb)
 		end
-		if visual.showFloatingTitle then
-			local tierDisplay = item.body.tier
-			for _, tierEntry in ipairs(Config.RarityTiers) do
-				if tierEntry.name == item.body.tier then
-					tierDisplay = tierEntry.displayName
+		-- Floating label (#525): every body shows its base $/s
+		-- (body income x mutation, before Forge/DM); Rare+ also
+		-- shows the chunky name/tier title (#498).
+		do
+			local mutationMultiplier = 1
+			for _, mutation in ipairs(Config.Mutations) do
+				if mutation.id == item.mutation then
+					mutationMultiplier = mutation.incomeMultiplier
 				end
 			end
-			local titleText = item.body.name .. "\n" .. tierDisplay
-			if item.mutation ~= "None" then
-				titleText ..= " - " .. item.mutation
+			local income = (if bodyData then bodyData.incomePerSecond else 0) * mutationMultiplier
+			local incomeText = string.format("+%.0f/s", income)
+			local titleText = incomeText
+			if visual.showFloatingTitle then
+				local tierDisplay = item.body.tier
+				for _, tierEntry in ipairs(Config.RarityTiers) do
+					if tierEntry.name == item.body.tier then
+						tierDisplay = tierEntry.displayName
+					end
+				end
+				titleText = item.body.name .. "\n" .. tierDisplay
+				if item.mutation ~= "None" then
+					titleText ..= " - " .. item.mutation
+				end
+				titleText ..= "\n" .. incomeText
 			end
 			local billboard = Instance.new("BillboardGui")
 			billboard.Name = "FloatingTitle"
@@ -218,8 +233,8 @@ local function render(state: PlayerState)
 			titleLabel.BackgroundTransparency = 1
 			titleLabel.Text = titleText
 			titleLabel.TextColor3 = accent
-			titleLabel.TextStrokeTransparency = 0.25
-			titleLabel.Font = Enum.Font.GothamBold
+			titleLabel.TextStrokeTransparency = 0
+			titleLabel.Font = Enum.Font.LuckiestGuy
 			titleLabel.TextSize = 17
 			titleLabel.Parent = billboard
 			billboard.Parent = part

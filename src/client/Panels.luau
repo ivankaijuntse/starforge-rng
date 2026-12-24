@@ -1,14 +1,17 @@
 --!strict
--- Code-generated Index + upgrade-shop panels (agent-board #439): toggle
--- buttons, a collection panel (completion headline + progress bar, body
--- rows, mutation rows) and an upgrade panel (one buy button per track).
+-- Code-generated Index + upgrade-shop panels (agent-board #439;
+-- chunky genre restyle #525): left-rail green SHOP / blue INDEX
+-- buttons, centered modal panels with purple/green headers and a red
+-- X, an Index grid of rarity-outlined silhouette cells (??? + 1-in-N)
+-- with a tap detail pane + completion progress, and chunky shop rows.
 -- No GUI instances are authored in Studio. Data comes from PanelMath;
 -- wiring (remotes, state) lives in HudController.client.luau. Buying
 -- sends the track name only — the server decides cost and level.
--- Rows are created once and reused: StateSync pushes arrive every
--- economy tick, so render only updates text/color/visibility.
+-- Cells/rows are created once and reused: StateSync pushes arrive
+-- every economy tick, so render only updates text/color/visibility.
 
 local PanelMath = require(script.Parent:WaitForChild("PanelMath"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
 
 export type PanelRefs = {
 	screenGui: ScreenGui,
@@ -18,79 +21,124 @@ export type PanelRefs = {
 	progressFill: Frame,
 	indexList: ScrollingFrame,
 	upgradeList: ScrollingFrame,
-	indexRows: { TextLabel },
-	mutationRows: { TextLabel },
+	indexCells: { TextButton },
+	indexDetail: TextLabel,
+	mutationLabel: TextLabel,
 	upgradeButtons: { TextButton },
 }
 
 local Panels = {}
 
+local function color(rgb: Theme.Rgb): Color3
+	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
+end
+
+local function outline(parent: Instance, thickness: number, rgb: Theme.Rgb?): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color(rgb or Theme.Outline)
+	stroke.Thickness = thickness
+	stroke.Parent = parent
+	return stroke
+end
+
 local function makeLabel(parent: Instance, name: string, textSize: number): TextLabel
 	local textLabel = Instance.new("TextLabel")
 	textLabel.Name = name
 	textLabel.BackgroundTransparency = 1
-	textLabel.Font = Enum.Font.GothamBold
-	textLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	textLabel.Font = Enum.Font.LuckiestGuy
+	textLabel.TextColor3 = color(Theme.White)
 	textLabel.TextSize = textSize
-	textLabel.TextStrokeTransparency = 0.3
+	textLabel.TextStrokeTransparency = 0
+	outline(textLabel, 2)
 	textLabel.Parent = parent
 	return textLabel
 end
 
-local function makeToggle(parent: Instance, name: string, text: string, y: number): TextButton
+-- Left-rail chunky toggle (#525): green SHOP above blue INDEX.
+local function makeToggle(parent: Instance, name: string, text: string, y: number, fill: Theme.Rgb): TextButton
 	local button = Instance.new("TextButton")
 	button.Name = name
 	button.AnchorPoint = Vector2.new(0.5, 0)
-	button.Position = UDim2.fromScale(0.92, y)
-	button.Size = UDim2.fromScale(0.14, 0.05)
-	button.BackgroundColor3 = Color3.fromRGB(50, 45, 110)
-	button.Font = Enum.Font.GothamBold
+	button.Position = UDim2.fromScale(0.048, y)
+	button.Size = UDim2.fromScale(0.08, 0.11)
+	button.BackgroundColor3 = color(fill)
+	button.Font = Enum.Font.LuckiestGuy
 	button.Text = text
-	button.TextColor3 = Color3.fromRGB(255, 255, 255)
-	button.TextSize = 16
+	button.TextColor3 = color(Theme.White)
+	button.TextSize = 20
+	button.TextWrapped = true
 	button.AutoButtonColor = true
 	button.Parent = parent
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
+	corner.CornerRadius = UDim.new(0, 14)
 	corner.Parent = button
+	outline(button, 4)
 	return button
 end
 
-local function makePanel(parent: Instance, name: string, title: string): (Frame, ScrollingFrame)
+-- Centered modal with a colored header strip and red X close (#525).
+local function makePanel(parent: Instance, name: string, title: string, header: Theme.Rgb): (Frame, ScrollingFrame)
 	local panel = Instance.new("Frame")
 	panel.Name = name
-	panel.AnchorPoint = Vector2.new(1, 0)
-	panel.Position = UDim2.fromScale(0.99, 0.14)
-	panel.Size = UDim2.fromScale(0.34, 0.72)
-	panel.BackgroundColor3 = Color3.fromRGB(18, 16, 38)
-	panel.BackgroundTransparency = 0.15
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromScale(0.62, 0.8)
+	panel.BackgroundColor3 = color(Theme.PanelBody)
+	panel.BorderSizePixel = 0
 	panel.Visible = false
+	panel.ZIndex = 8
 	panel.Parent = parent
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
+	corner.CornerRadius = UDim.new(0, 16)
 	corner.Parent = panel
+	outline(panel, 4)
 
-	local titleLabel = makeLabel(panel, "Title", 20)
+	local headerFrame = Instance.new("Frame")
+	headerFrame.Name = "Header"
+	headerFrame.Size = UDim2.fromScale(1, 0.11)
+	headerFrame.BackgroundColor3 = color(header)
+	headerFrame.BorderSizePixel = 0
+	headerFrame.ZIndex = 9
+	headerFrame.Parent = panel
+	local titleLabel = makeLabel(panel, "Title", 30)
 	titleLabel.AnchorPoint = Vector2.new(0.5, 0)
-	titleLabel.Position = UDim2.fromScale(0.5, 0.01)
-	titleLabel.Size = UDim2.fromScale(0.9, 0.06)
+	titleLabel.Position = UDim2.fromScale(0.5, 0.015)
+	titleLabel.Size = UDim2.fromScale(0.8, 0.09)
 	titleLabel.Text = title
+	titleLabel.ZIndex = 10
+
+	local close = Instance.new("TextButton")
+	close.Name = "CloseButton"
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.fromScale(0.985, 0.015)
+	close.Size = UDim2.fromScale(0.07, 0.085)
+	close.BackgroundColor3 = color(Theme.CloseRed)
+	close.Font = Enum.Font.LuckiestGuy
+	close.Text = "X"
+	close.TextColor3 = color(Theme.White)
+	close.TextSize = 26
+	close.ZIndex = 10
+	close.Parent = panel
+	local closeCorner = Instance.new("UICorner")
+	closeCorner.CornerRadius = UDim.new(0, 10)
+	closeCorner.Parent = close
+	outline(close, 3)
+	close.Activated:Connect(function()
+		panel.Visible = false
+	end)
 
 	local list = Instance.new("ScrollingFrame")
 	list.Name = "List"
 	list.AnchorPoint = Vector2.new(0.5, 0)
-	list.Position = UDim2.fromScale(0.5, 0.16)
-	list.Size = UDim2.fromScale(0.94, 0.82)
+	list.Position = UDim2.fromScale(0.5, 0.13)
+	list.Size = UDim2.fromScale(0.94, 0.84)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 6
 	list.CanvasSize = UDim2.fromScale(0, 0)
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.ZIndex = 9
 	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 4)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
 	return panel, list
 end
 
@@ -99,39 +147,79 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	screenGui.Name = "StarforgePanels"
 	screenGui.ResetOnSpawn = false
 
-	local indexPanel, indexList = makePanel(screenGui, "IndexPanel", "Index")
-	local upgradePanel, upgradeList = makePanel(screenGui, "UpgradePanel", "Upgrades")
+	local indexPanel, indexList = makePanel(screenGui, "IndexPanel", "INDEX", Theme.HeaderPurple)
+	local upgradePanel, upgradeList = makePanel(screenGui, "UpgradePanel", "SHOP", Theme.HeaderGreen)
 
-	-- Completion headline + progress bar above the Index list.
-	local completionLabel = makeLabel(indexPanel, "Completion", 15)
+	-- Index grid (#525): 4 columns of silhouette cells; the list sits
+	-- below completion/progress and above the detail pane.
+	indexList.Position = UDim2.fromScale(0.5, 0.24)
+	indexList.Size = UDim2.fromScale(0.94, 0.52)
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.new(0.235, 0, 0, 74)
+	grid.CellPadding = UDim2.fromOffset(8, 8)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = indexList
+	local upgradeLayout = Instance.new("UIListLayout")
+	upgradeLayout.Padding = UDim.new(0, 6)
+	upgradeLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	upgradeLayout.Parent = upgradeList
+
+	-- Completion headline + progress bar above the Index grid.
+	local completionLabel = makeLabel(indexPanel, "Completion", 18)
 	completionLabel.AnchorPoint = Vector2.new(0.5, 0)
-	completionLabel.Position = UDim2.fromScale(0.5, 0.07)
-	completionLabel.Size = UDim2.fromScale(0.9, 0.04)
+	completionLabel.Position = UDim2.fromScale(0.5, 0.12)
+	completionLabel.Size = UDim2.fromScale(0.9, 0.05)
 	completionLabel.Text = "Index: -"
+	completionLabel.ZIndex = 10
 	local progressBack = Instance.new("Frame")
 	progressBack.Name = "ProgressBack"
 	progressBack.AnchorPoint = Vector2.new(0.5, 0)
-	progressBack.Position = UDim2.fromScale(0.5, 0.115)
-	progressBack.Size = UDim2.fromScale(0.9, 0.025)
-	progressBack.BackgroundColor3 = Color3.fromRGB(60, 55, 100)
+	progressBack.Position = UDim2.fromScale(0.5, 0.175)
+	progressBack.Size = UDim2.fromScale(0.9, 0.035)
+	progressBack.BackgroundColor3 = color(Theme.CounterDark)
 	progressBack.BorderSizePixel = 0
+	progressBack.ZIndex = 9
 	progressBack.Parent = indexPanel
+	local progressCorner = Instance.new("UICorner")
+	progressCorner.CornerRadius = UDim.new(0.5, 0)
+	progressCorner.Parent = progressBack
+	outline(progressBack, 2)
 	local progressFill = Instance.new("Frame")
 	progressFill.Name = "ProgressFill"
 	progressFill.Size = UDim2.fromScale(0, 1)
-	progressFill.BackgroundColor3 = Color3.fromRGB(120, 220, 160)
+	progressFill.BackgroundColor3 = color(Theme.ShopGreen)
 	progressFill.BorderSizePixel = 0
+	progressFill.ZIndex = 10
 	progressFill.Parent = progressBack
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.CornerRadius = UDim.new(0.5, 0)
+	fillCorner.Parent = progressFill
 
-	local indexToggle = makeToggle(screenGui, "IndexToggle", "INDEX", 0.02)
-	local upgradeToggle = makeToggle(screenGui, "UpgradeToggle", "UPGRADES", 0.08)
+	-- Detail pane under the grid: tapped cell's 1-in-N / odds / income.
+	local indexDetail = makeLabel(indexPanel, "Detail", 17)
+	indexDetail.AnchorPoint = Vector2.new(0.5, 0)
+	indexDetail.Position = UDim2.fromScale(0.5, 0.775)
+	indexDetail.Size = UDim2.fromScale(0.94, 0.1)
+	indexDetail.Text = "Tap a body for details"
+	indexDetail.TextWrapped = true
+	indexDetail.ZIndex = 10
+	local mutationLabel = makeLabel(indexPanel, "Mutations", 14)
+	mutationLabel.AnchorPoint = Vector2.new(0.5, 0)
+	mutationLabel.Position = UDim2.fromScale(0.5, 0.885)
+	mutationLabel.Size = UDim2.fromScale(0.94, 0.1)
+	mutationLabel.Text = ""
+	mutationLabel.TextWrapped = true
+	mutationLabel.ZIndex = 10
+
+	local shopToggle = makeToggle(screenGui, "UpgradeToggle", "SHOP", 0.26, Theme.ShopGreen)
+	local indexToggle = makeToggle(screenGui, "IndexToggle", "INDEX", 0.39, Theme.IndexBlue)
 	indexToggle.Activated:Connect(function()
 		indexPanel.Visible = not indexPanel.Visible
 		if indexPanel.Visible then
 			upgradePanel.Visible = false
 		end
 	end)
-	upgradeToggle.Activated:Connect(function()
+	shopToggle.Activated:Connect(function()
 		upgradePanel.Visible = not upgradePanel.Visible
 		if upgradePanel.Visible then
 			indexPanel.Visible = false
@@ -147,42 +235,72 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 		progressFill = progressFill,
 		indexList = indexList,
 		upgradeList = upgradeList,
-		indexRows = {},
-		mutationRows = {},
+		indexCells = {},
+		indexDetail = indexDetail,
+		mutationLabel = mutationLabel,
 		upgradeButtons = {},
 	}
 end
 
-local function indexRow(refs: PanelRefs, index: number): TextLabel
-	local row = refs.indexRows[index]
-	if row == nil then
-		row = makeLabel(refs.indexList, "Body" .. index, 13)
-		row.Size = UDim2.new(1, -8, 0, 34)
-		row.Font = Enum.Font.Code
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.TextYAlignment = Enum.TextYAlignment.Top
-		row.LayoutOrder = index
-		refs.indexRows[index] = row
+-- Last rendered Index data, for cell-tap detail without re-rendering.
+local lastEntries: { PanelMath.IndexEntry } = {}
+local lastFormat: (number) -> string = function(value: number): string
+	return tostring(value)
+end
+local selectedCell = 0
+
+local function detailText(entry: PanelMath.IndexEntry): string
+	local oneIn = Theme.oneIn(entry.displayOddsPercent)
+	local oddsText = if oneIn ~= nil
+		then string.format("1 in %s (%.4f%%)", lastFormat(math.floor(oneIn + 0.5)), entry.displayOddsPercent)
+		else string.format("%.4f%%", entry.displayOddsPercent)
+	if entry.discovered then
+		return string.format(
+			"%s (%s) - %s - %s/s - best %s - rolled %d",
+			entry.displayName,
+			entry.tierDisplayName,
+			oddsText,
+			lastFormat(entry.incomePerSecond),
+			entry.bestMutation or "None",
+			entry.timesRolled
+		)
 	end
-	return row
+	return string.format("??? (%s) - %s - undiscovered", entry.tierDisplayName, oddsText)
 end
 
-local function mutationRow(refs: PanelRefs, index: number, offset: number): TextLabel
-	local row = refs.mutationRows[index]
-	if row == nil then
-		row = makeLabel(refs.indexList, "Mutation" .. index, 13)
-		row.Size = UDim2.new(1, -8, 0, 20)
-		row.Font = Enum.Font.Code
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.LayoutOrder = offset + index
-		refs.mutationRows[index] = row
+local function indexCell(refs: PanelRefs, index: number): TextButton
+	local cell = refs.indexCells[index]
+	if cell == nil then
+		cell = Instance.new("TextButton")
+		cell.Name = "Body" .. index
+		cell.BackgroundColor3 = color(Theme.CounterDark)
+		cell.Font = Enum.Font.LuckiestGuy
+		cell.TextColor3 = color(Theme.White)
+		cell.TextSize = 15
+		cell.TextWrapped = true
+		cell.LayoutOrder = index
+		cell.ZIndex = 10
+		cell.Parent = refs.indexList
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 12)
+		corner.Parent = cell
+		outline(cell, 3)
+		refs.indexCells[index] = cell
+		cell.Activated:Connect(function()
+			selectedCell = index
+			local entry = lastEntries[index]
+			if entry ~= nil then
+				refs.indexDetail.Text = detailText(entry)
+			end
+		end)
 	end
-	return row
+	return cell
 end
 
--- Render the Index from PanelMath entries. Undiscovered bodies show
--- "???" with tier + current effective odds only (DESIGN section 7);
--- discovered rows add income, best mutation, and times rolled.
+-- Render the Index grid from PanelMath entries. Undiscovered bodies
+-- are silhouette cells: "???" + tier + 1-in-N, rarity-colored outline
+-- (DESIGN section 7); discovered cells show the name. The detail pane
+-- and completion progress update from the same entries.
 function Panels.renderIndex(
 	refs: PanelRefs,
 	entries: { PanelMath.IndexEntry },
@@ -191,6 +309,8 @@ function Panels.renderIndex(
 	tierColors: { [string]: Color3 },
 	formatNumber: (number) -> string
 )
+	lastEntries = entries
+	lastFormat = formatNumber
 	refs.completionLabel.Text = string.format(
 		"Index %d/%d (%.1f%%)  milestones %d",
 		completion.discovered,
@@ -200,39 +320,40 @@ function Panels.renderIndex(
 	)
 	refs.progressFill.Size = UDim2.fromScale(math.clamp(completion.percent / 100, 0, 1), 1)
 	for index, entry in ipairs(entries) do
-		local row = indexRow(refs, index)
-		row.Visible = true
-		row.TextColor3 = tierColors[entry.tier] or Color3.new(1, 1, 1)
-		if entry.discovered then
-			row.Text = string.format(
-				"%s (%s)\n%s/s  best %s  rolled %d  odds %.4f%%",
-				entry.displayName,
-				entry.tierDisplayName,
-				formatNumber(entry.incomePerSecond),
-				entry.bestMutation or "None",
-				entry.timesRolled,
-				entry.displayOddsPercent
-			)
-		else
-			row.Text = string.format("??? (%s)\nodds %.4f%%", entry.tierDisplayName, entry.displayOddsPercent)
+		local cell = indexCell(refs, index)
+		cell.Visible = true
+		local tierColor = tierColors[entry.tier] or color(Theme.White)
+		cell.TextColor3 = tierColor
+		local stroke = cell:FindFirstChildOfClass("UIStroke")
+		if stroke ~= nil then
+			stroke.Color = tierColor
 		end
+		local oneIn = Theme.oneIn(entry.displayOddsPercent)
+		local oneInText = if oneIn ~= nil
+			then string.format("1 in %s", formatNumber(math.floor(oneIn + 0.5)))
+			else string.format("%.4f%%", entry.displayOddsPercent)
+		cell.Text = string.format("%s\n%s\n%s", entry.displayName, entry.tierDisplayName, oneInText)
 	end
-	for index = #entries + 1, #refs.indexRows do
-		refs.indexRows[index].Visible = false
+	for index = #entries + 1, #refs.indexCells do
+		refs.indexCells[index].Visible = false
 	end
-	for index, mutation in ipairs(mutations) do
-		local row = mutationRow(refs, index, #entries)
-		row.Visible = true
-		row.Text = string.format(
-			"Mutation: %s  %.1f%%  income x%s",
-			mutation.displayName,
-			mutation.oddsPercent,
-			formatNumber(mutation.incomeMultiplier)
+	if selectedCell >= 1 and entries[selectedCell] ~= nil then
+		refs.indexDetail.Text = detailText(entries[selectedCell])
+	end
+	local mutationLines = {}
+	for _, mutation in ipairs(mutations) do
+		table.insert(
+			mutationLines,
+			string.format(
+				"%s %.1f%% x%s%s",
+				mutation.displayName,
+				mutation.oddsPercent,
+				formatNumber(mutation.incomeMultiplier),
+				if mutation.discovered then "" else " ???"
+			)
 		)
 	end
-	for index = #mutations + 1, #refs.mutationRows do
-		refs.mutationRows[index].Visible = false
-	end
+	refs.mutationLabel.Text = "Mutations: " .. table.concat(mutationLines, "  |  ")
 end
 
 local function upgradeButton(refs: PanelRefs, index: number): TextButton
@@ -241,15 +362,18 @@ local function upgradeButton(refs: PanelRefs, index: number): TextButton
 		button = Instance.new("TextButton")
 		button.Name = "Upgrade" .. index
 		button.Size = UDim2.new(1, -8, 0, 52)
-		button.BackgroundColor3 = Color3.fromRGB(50, 45, 110)
-		button.Font = Enum.Font.GothamBold
+		button.BackgroundColor3 = color(Theme.PanelBody)
+		button.Font = Enum.Font.LuckiestGuy
 		button.TextColor3 = Color3.fromRGB(255, 255, 255)
-		button.TextSize = 14
+		button.TextSize = 16
+		button.TextWrapped = true
+		button.ZIndex = 10
 		button.LayoutOrder = index
 		button.Parent = refs.upgradeList
 		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 8)
+		corner.CornerRadius = UDim.new(0, 12)
 		corner.Parent = button
+		outline(button, 3)
 		refs.upgradeButtons[index] = button
 	end
 	return button
@@ -282,7 +406,7 @@ function Panels.renderUpgrades(
 		local active = buyEnabled and row.affordable
 		button.Active = active
 		button.AutoButtonColor = active
-		button.BackgroundColor3 = if active then Color3.fromRGB(45, 120, 80) else Color3.fromRGB(50, 45, 110)
+		button.BackgroundColor3 = if active then color(Theme.ShopGreen) else color(Theme.PanelBody)
 		button:SetAttribute("BuyTrack", row.track)
 	end
 	for index = #rows + 1, #refs.upgradeButtons do
