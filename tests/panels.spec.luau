@@ -1,9 +1,10 @@
 --!strict
 -- Pure-logic spec for Index / upgrade-shop display math (agent-board
 -- #439): mock states only. Pins completion + milestones, undiscovered
--- "???" entries, per-body effective odds (tier percent split evenly),
--- mutation index discovery, and upgrade rows (server cost formula,
--- explicit OrbitSlots costs, max level, affordability boundary).
+-- "???" entries, per-body effective odds (tier percent split evenly;
+-- displayed values sum to exactly 100.0000), mutation index discovery,
+-- and upgrade rows (server cost formula, explicit OrbitSlots costs,
+-- DM starting-slot bonuses + free cap, max level, affordability).
 
 local Config = require("../src/shared/Config")
 local Types = require("../src/shared/Types")
@@ -45,6 +46,24 @@ local function run(): number
 		oddsSum += entry.oddsPercent
 	end
 	check(approx(oddsSum, 100), "per-body odds sum to 100")
+	-- Displayed (4-decimal) per-body odds allocate rounding residuals
+	-- across bodies, so they sum to exactly 100.0000% (#468: formatting
+	-- each body independently summed to 99.9998% at fresh state).
+	local function displayedUnits(list: { PanelMath.IndexEntry }): number
+		local units = 0
+		for _, entry in ipairs(list) do
+			units += math.floor(entry.displayOddsPercent * 10_000 + 0.5)
+		end
+		return units
+	end
+	check(displayedUnits(entries) == 1_000_000, "displayed per-body odds sum to exactly 100.0000")
+	check(approx(entries[25].displayOddsPercent, 0.0233), "cosmic body displayed odds floor at 4 decimals")
+	check(approx(entries[28].displayOddsPercent, 0.005), "singularity body gets a rounding residual unit")
+	check(approx(entries[30].displayOddsPercent, 0.0001), "event horizon displayed odds")
+	for _, luckPoints in ipairs({ 10, 40 }) do
+		local luckEntries = PanelMath.indexEntries(state, Config, tierPercents(luckPoints))
+		check(displayedUnits(luckEntries) == 1_000_000, "displayed odds sum to 100.0000 at luck " .. luckPoints)
+	end
 
 	-- Discovered via Index flag (kept through prestige, not owned) and
 	-- via ownership; income/best/times come from the owned record.
@@ -102,6 +121,22 @@ local function run(): number
 	rows = PanelMath.upgradeRows(shop, Config)
 	check(rows[1].effect == "roll cooldown 0.85s", "roll speed effect shows current cooldown")
 	check(rows[4].effect == "8 orbit slots", "orbit slots effect shows total slots")
+
+	-- OrbitSlots effect mirrors server Upgrades.orbitSlotCount (#468):
+	-- Dark Matter starting-slot bonuses count, free cap 12 applies.
+	local dmShop = Types.defaultPlayerState()
+	dmShop.dmTree.StartSlots8 = 1
+	rows = PanelMath.upgradeRows(dmShop, Config)
+	check(rows[4].effect == "8 orbit slots", "StartSlots8 node shows 8 starting slots")
+	dmShop.dmTree.SlotAndTelescopeStart = 1
+	rows = PanelMath.upgradeRows(dmShop, Config)
+	check(rows[4].effect == "9 orbit slots", "SlotAndTelescopeStart adds a starting slot")
+	dmShop.upgrades.orbitSlots = 2
+	rows = PanelMath.upgradeRows(dmShop, Config)
+	check(rows[4].effect == "11 orbit slots", "purchased slots add to DM starting slots")
+	dmShop.upgrades.orbitSlots = 6
+	rows = PanelMath.upgradeRows(dmShop, Config)
+	check(rows[4].effect == "12 orbit slots", "free cap 12 applies with DM bonuses")
 
 	-- Max level: no next cost, never affordable.
 	shop.upgrades.rollSpeed = 10
