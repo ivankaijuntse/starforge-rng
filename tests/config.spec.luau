@@ -2,7 +2,7 @@
 -- Pure-logic spec for shared config constants (agent-board #406 values).
 -- Runs headless under Lune; no DataModel dependencies.
 
-local Config = require("../src/shared/Config.luau")
+local Config = require("../src/shared/Config")
 
 local function run(): number
 	local checks = 0
