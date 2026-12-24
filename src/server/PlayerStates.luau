@@ -24,6 +24,19 @@ export type SessionInfo = {
 	friendBoostPercent: number,
 }
 
+-- Partial form for setSession merges: every field optional, so callers
+-- update only their half with full SessionInfo field checking and no
+-- type escape (agent-board #529).
+export type PartialSessionInfo = {
+	offlineAmount: number?,
+	offlineCreditedSeconds: number?,
+	offlineElapsedSeconds: number?,
+	offlineCapHours: number?,
+	offlineRateFraction: number?,
+	friendCount: number?,
+	friendBoostPercent: number?,
+}
+
 export type StateSyncPayload = {
 	state: any,
 	serverTime: number,
@@ -59,7 +72,7 @@ end
 -- session-only entry when the save has not loaded yet; get() still
 -- returns nil and syncPayload still returns nil until register()
 -- lands a state, so no service can progress a pre-load default.
-function PlayerStates.setSession(key: any, fields: { [string]: number })
+function PlayerStates.setSession(key: any, fields: PartialSessionInfo)
 	local existing = entries[key]
 	local entry: Entry = if existing then existing else { state = nil, revision = 0, session = nil }
 	entries[key] = entry
@@ -76,8 +89,26 @@ function PlayerStates.setSession(key: any, fields: { [string]: number })
 			friendBoostPercent = 0,
 		}
 	entry.session = session
-	for field, value in pairs(fields) do
-		(session :: any)[field] = value
+	if fields.offlineAmount ~= nil then
+		session.offlineAmount = fields.offlineAmount
+	end
+	if fields.offlineCreditedSeconds ~= nil then
+		session.offlineCreditedSeconds = fields.offlineCreditedSeconds
+	end
+	if fields.offlineElapsedSeconds ~= nil then
+		session.offlineElapsedSeconds = fields.offlineElapsedSeconds
+	end
+	if fields.offlineCapHours ~= nil then
+		session.offlineCapHours = fields.offlineCapHours
+	end
+	if fields.offlineRateFraction ~= nil then
+		session.offlineRateFraction = fields.offlineRateFraction
+	end
+	if fields.friendCount ~= nil then
+		session.friendCount = fields.friendCount
+	end
+	if fields.friendBoostPercent ~= nil then
+		session.friendBoostPercent = fields.friendBoostPercent
 	end
 end
 

@@ -183,7 +183,8 @@
   `Types.StateSync.session` (`Types.SessionInfo`, mirrored in
   `PlayerStates`) carries transient server-computed facts that are
   never persisted -- the offline quote settled at load and the friend
-  boost. `PlayerStates.setSession` merges partial fields (DataService
+  boost. `PlayerStates.setSession` merges typed partial fields
+  (`PartialSessionInfo`, no type escape; agent-board #529) (DataService
   owns the offline half, EconomyService the friend half), session-only
   entries never look like loaded state (`get`/`syncPayload` nil,
   `forEach` skips), and registration preserves session fields set
@@ -853,7 +854,8 @@
   recounts, failures count as not-friends), applied to the income
   tick only and shown bottom-right above the version label with the
   HUD income estimate including it. `PlayerStates.setSession` merges
-  the DataService/EconomyService halves; session-only entries never
+  the DataService/EconomyService halves via a typed `PartialSessionInfo`
+  (no type escape; review fix agent-board #529); session-only entries never
   masquerade as loaded state. Pinned in economy/hud/contracts specs.
   Config.Version 0.3.0 -> 0.4.0 (minor, feature). Tier B (Types
   payload + economy outcome logic, >400 lines). Studio playtest owed
