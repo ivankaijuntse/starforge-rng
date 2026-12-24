@@ -221,7 +221,7 @@ function PanelMath.mutationEntries(state: StateLike, config: ConfigLike): { Muta
 	return entries
 end
 
-local function effectText(state: StateLike, config: ConfigLike, track: TrackName, level: number): string
+local function effectText(config: ConfigLike, track: TrackName, level: number): string
 	if track == "RollSpeed" then
 		local cooldown = math.max(
 			config.BaseRollCooldownSeconds - level * config.RollCooldownReductionPerLevel,
@@ -261,7 +261,7 @@ function PanelMath.upgradeRows(state: StateLike, config: ConfigLike): { UpgradeR
 			table.insert(rows, {
 				track = track,
 				displayName = TRACK_DISPLAY[track],
-				effect = effectText(state, config, track, level),
+				effect = effectText(config, track, level),
 				level = level,
 				maxLevel = trackConfig.maxLevel,
 				nextCost = nextCost,
