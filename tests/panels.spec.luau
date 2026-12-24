@@ -60,12 +60,13 @@ local function run(): number
 	completion = PanelMath.indexCompletion(state, Config)
 	check(completion.discovered == 2, "completion counts flag + owned")
 
-	-- Milestones: 8/30 = 26.7% reaches the 25% milestone only.
+	-- Milestones: 9/30 = 30% reaches the 25% milestone only (bodies
+	-- 1-8 flagged, plus the pulsar flag above; owned overlaps flags).
 	for index = 1, 8 do
 		state.indexDiscoveries[Config.Bodies[index].id] = true
 	end
 	completion = PanelMath.indexCompletion(state, Config)
-	check(completion.discovered == 8, "eight discovered (owned overlaps flag set)")
+	check(completion.discovered == 9, "nine discovered (owned overlaps flag set)")
 	check(completion.milestonesReached == 1, "25% milestone reached, 50% not")
 
 	-- Mutation index: flag or an owned best mutation discovers it.
