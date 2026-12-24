@@ -8,7 +8,7 @@
 -- upgrade shop, agent-board #439). The client sends intent only (roll,
 -- or an upgrade track name); the server decides rarity, currency, cost,
 -- and ownership (T2 contract). Remotes are bound when they appear and
--- buttons stay disabled with a status line until then — odds/pity/Index
+-- buttons stay disabled with a status line until then — odds/Index
 -- display works from state alone.
 
 local Players = game:GetService("Players")
@@ -96,15 +96,11 @@ local function renderState(state: PlayerState)
 		HudMath.formatNumber(state.shards),
 		HudMath.formatNumber(state.darkMatter)
 	)
+	-- Pity is invisible (#497): no counters anywhere in the HUD. The
+	-- mechanic still runs server-side and still feeds effective odds
+	-- below; only its display is gone. Luck stays visible.
 	local epicHardPity = HudMath.epicHardPityRolls(state, Config)
-	hud.pityLabel.Text = string.format(
-		"Epic pity: %d/%d   Legendary pity: %d/%d   Luck: %d pts",
-		state.pity.sinceEpic,
-		epicHardPity,
-		state.pity.sinceLegendary,
-		Config.LegendaryHardPityRolls,
-		HudMath.luckPoints(state, Config)
-	)
+	hud.luckLabel.Text = string.format("Luck: %d pts", HudMath.luckPoints(state, Config))
 	-- Disclosed odds come from the shared Odds module (the same math the
 	-- server rolls with); displayPercent sums to exactly 100.0000.
 	local baseOdds = Odds.effectiveOdds(0, { sinceEpic = 0, sinceLegendary = 0 })
@@ -229,6 +225,16 @@ local function showReveal(outcome: any)
 	for index, tierEntry in ipairs(Config.RarityTiers) do
 		if tierEntry.name == outcome.tier then
 			tierRank = index
+		end
+	end
+	-- Rare+ reveals show odds (#497): presentation-exaggerated 10x
+	-- rarer than the true base tier odds (HudMath.revealOdds; true
+	-- odds and pity unchanged, disclosed in NOTES.md).
+	local tierEntry = Config.RarityTiers[tierRank]
+	if tierEntry ~= nil then
+		local revealOdds = HudMath.revealOdds(tierRank, tierEntry.weight / 10_000)
+		if revealOdds ~= nil then
+			text ..= string.format("  1 in %s", HudMath.formatNumber(math.floor(revealOdds.oneIn + 0.5)))
 		end
 	end
 	local profile = HudMath.revealProfile(tierRank, Config.RevealSeconds)

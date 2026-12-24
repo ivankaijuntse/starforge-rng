@@ -724,3 +724,18 @@
   authority unchanged; AutoRollPass ownership is not in PlayerState
   yet, so the pass does not unlock the button until that state
   exists. No Studio playtest (no Studio here; owner feel gate).
+
+- 2026-12-24 (agent-board #497, muse-builder-1): pity invisible +
+  reveal odds, client only, no server/Config/Odds changes -- the HUD
+  pity counter label is gone (replaced by a luck-only line; pity
+  still runs server-side hidden and still feeds the effective-odds
+  panel), and Rare+ reveals append "1 in X" odds
+  (`HudMath.revealOdds`, pinned in `tests/hud.spec.luau`).
+  DISCLOSURE (owner dispatch #497): the reveal odds are
+  presentation-exaggerated -- displayed as 10x rarer than the true
+  base tier odds (e.g. Rare true 12% shows as 1 in 83, Event Horizon
+  true 0.0001% shows as 1 in 10.00M). True odds, luck, and pity are
+  unchanged; the odds panel/Index still show true effective odds.
+  Note: AGENTS.md/DESIGN.md still describe visible pity counters --
+  follow-up doc sync needed (AGENTS.md was in #495's claimed areas).
+  Studio playtest for feel still owed, no Studio in this environment.
