@@ -99,6 +99,7 @@ local function run(): number
 	check(state.ownedBodies["pebble-asteroid"].timesRolled == 1, "owned timesRolled 1")
 	check(state.pity.sinceEpic == 1 and state.pity.sinceLegendary == 1, "Common increments pity")
 	check(state.lifetime.rolls == 1, "lifetime rolls 1")
+	check(state.mutationDiscoveries.None == true, "None mutation discovery recorded (index can reach 5/5)")
 
 	-- Duplicate Common: salvage 15x body income (0.8/s) x mutation.
 	outcome = RollCore.performRoll(state, LOWEST)
@@ -214,6 +215,18 @@ local function run(): number
 	-- 200.30, not 200.25: the 200.24 invoke is inside the rate window.
 	result = RollCore.attemptRoll(state, gate2, true, LOWEST, 200.3)
 	check(result.ok, "past 0.25s cooldown at max speed rolls")
+
+	-- NotLoaded gate (T8 integration, board #458): loaded=false rejects
+	-- before the gate is touched -- no mutation, no cooldown or
+	-- rate-limit consumption -- and the same invoke succeeds once loaded.
+	state = freshState()
+	local gate3: RollCore.Gate = {}
+	result = RollCore.attemptRoll(state, gate3, true, LOWEST, 300, false)
+	check(not result.ok and result.error == "NotLoaded", "unloaded roll is NotLoaded")
+	check(state.lifetime.rolls == 0, "NotLoaded mutates nothing")
+	check(gate3.lastInvokeAt == nil and gate3.lastRollAt == nil, "NotLoaded consumes no gate")
+	result = RollCore.attemptRoll(state, gate3, true, LOWEST, 300, true)
+	check(result.ok and state.lifetime.rolls == 1, "loaded roll at same instant succeeds")
 
 	return checks
 end

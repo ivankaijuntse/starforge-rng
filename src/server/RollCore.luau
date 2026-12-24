@@ -11,11 +11,13 @@
 -- dupe handling and the attempt gate) with injected random01 values
 -- and clock times so tests/roll.spec.luau pins it headless under Lune
 -- (a .server Script cannot be required). RollService.server.luau is
--- the Roblox wiring: it creates the StarforgeRoll / StarforgeGetState
--- / StarforgeStateSync remotes from the T2 contract and holds player
--- state in-memory per session until T8 (DataService) lands
--- persistence: a rejoin starts fresh, and T8 replaces that store
--- without changing this core or the payloads.
+-- the Roblox wiring: it creates the StarforgeRoll remote,
+-- get-or-creates the shared StarforgeGetState / StarforgeStateSync
+-- remotes, and reads/mutates the one PlayerStates registry state the
+-- economy tick and upgrades use (fix round, agent-board #458). Until
+-- T8 (DataService) lands persistence a rejoin starts fresh; once a
+-- DataService module is present, rolls gate on its isLoaded so a
+-- pre-load default is never mutated.
 
 -- Roblox requires shared modules from ReplicatedStorage; Lune has no
 -- `script` global and requires by relative path. Same modules either way.
@@ -256,9 +258,9 @@ function RollCore.performRoll(
 
 	local isNewDiscovery = state.indexDiscoveries[body.id] ~= true
 	state.indexDiscoveries[body.id] = true
-	if mutation ~= "None" then
-		state.mutationDiscoveries[mutation] = true
-	end
+	-- Every rolled mutation counts, including None, so the Mutation
+	-- Index can reach all 5 entries (board #448 triage).
+	state.mutationDiscoveries[mutation] = true
 
 	local isMutationUpgrade = false
 	local duplicateStardust = 0
@@ -296,17 +298,24 @@ function RollCore.performRoll(
 	}
 end
 
--- Full invoke gate, in order: spam rate limit, request shape, roll
--- cooldown. Rejected attempts never mutate state or consume the
--- cooldown; invalid invokes still count toward the rate limit.
+-- Full invoke gate, in order: loaded check, spam rate limit, request
+-- shape, roll cooldown. Rejected attempts never mutate state or
+-- consume the cooldown; invalid invokes still count toward the rate
+-- limit. loaded is nil/true when no DataService gates the roll
+-- (pre-T8); false returns NotLoaded before the gate is touched, so
+-- neither the rate limit nor the cooldown is consumed.
 function RollCore.attemptRoll(
 	state: PlayerState,
 	gate: Gate,
 	requestValid: boolean,
 	randoms: { tier: number, body: number, mutation: number },
-	now: number
+	now: number,
+	loaded: boolean?
 ): AttemptResult
 	local cooldown = RollCore.cooldownSeconds(state)
+	if loaded == false then
+		return { ok = false, error = "NotLoaded", cooldownSeconds = cooldown }
+	end
 	local remaining = 0
 	if gate.lastRollAt ~= nil then
 		remaining = math.max(cooldown - (now - gate.lastRollAt), 0)
