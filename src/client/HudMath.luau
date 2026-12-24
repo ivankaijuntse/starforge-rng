@@ -169,4 +169,39 @@ function HudMath.formatNumber(value: number): string
 	return string.format("%.2f%s", if value < 0 then -scaled else scaled, suffixes[index])
 end
 
+export type RevealProfile = {
+	seconds: number, -- pop-in tween duration
+	fromSize: number,
+	toSize: number,
+	holdSeconds: number, -- readable pause before the fade-out
+	backdropTransparency: number, -- 1 = no backdrop (common rolls)
+	strokeTransparency: number,
+}
+
+-- Reveal feel by tier rank (1 = Common .. 9 = Event Horizon, Config
+-- order): common rolls stay quick and small so fast rolling (0.25s
+-- cooldown floor) is not blocked by its own animation, while Epic+
+-- rolls pop bigger, hold longer, and get a tinted backdrop so a rare
+-- hit reads as an event. Pure so Lune tests pin the bands; the
+-- controller only tweens what this returns. Rank is clamped so an
+-- unknown tier from the wire degrades to the common profile.
+function HudMath.revealProfile(tierRank: number, baseSeconds: number): RevealProfile
+	local rank = math.clamp(math.floor(tierRank), 1, 9)
+	-- stylua: ignore
+	local bands: { RevealProfile } = {
+		{ seconds = 0.6, fromSize = 18, toSize = 28, holdSeconds = 1.2, backdropTransparency = 1, strokeTransparency = 0.35 },
+		{ seconds = 1, fromSize = 16, toSize = 34, holdSeconds = 2, backdropTransparency = 0.45, strokeTransparency = 0.15 },
+		{ seconds = 1.4, fromSize = 14, toSize = 40, holdSeconds = 2.8, backdropTransparency = 0.32, strokeTransparency = 0.05 },
+		{ seconds = 1.8, fromSize = 12, toSize = 46, holdSeconds = 3.6, backdropTransparency = 0.22, strokeTransparency = 0 },
+	}
+	local band = bands[if rank <= 3 then 1 elseif rank == 4 then 2 elseif rank == 5 then 3 else 4]
+	return {
+		seconds = baseSeconds * band.seconds,
+		fromSize = band.fromSize,
+		toSize = band.toSize,
+		holdSeconds = band.holdSeconds,
+		backdropTransparency = band.backdropTransparency,
+		strokeTransparency = band.strokeTransparency,
+	}
+end
 return HudMath

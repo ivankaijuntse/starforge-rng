@@ -10,11 +10,47 @@ export type HudRefs = {
 	pityLabel: TextLabel,
 	oddsLabel: TextLabel,
 	revealLabel: TextLabel,
+	revealBackdrop: Frame,
 	statusLabel: TextLabel,
 	rollButton: TextButton,
 }
 
 local Hud = {}
+
+-- Semi-transparent dark panel behind a label group so white text stays
+-- readable over a bright sky/plot (#485); labels render above it
+-- (ZIndex 2). The reveal backdrop starts fully transparent and the
+-- controller fades it in only for Epic+ rolls.
+local function backdrop(
+	parent: Instance,
+	name: string,
+	position: UDim2,
+	size: UDim2,
+	transparency: number,
+	withStroke: boolean
+): Frame
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = position
+	frame.Size = size
+	frame.BackgroundColor3 = Color3.fromRGB(8, 10, 22)
+	frame.BackgroundTransparency = transparency
+	frame.BorderSizePixel = 0
+	frame.ZIndex = 1
+	frame.Parent = parent
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = frame
+	if withStroke then
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(120, 130, 180)
+		stroke.Transparency = 0.65
+		stroke.Thickness = 1
+		stroke.Parent = frame
+	end
+	return frame
+end
 
 local function label(parent: Instance, name: string, position: UDim2, size: UDim2, textSize: number): TextLabel
 	local textLabel = Instance.new("TextLabel")
@@ -26,7 +62,8 @@ local function label(parent: Instance, name: string, position: UDim2, size: UDim
 	textLabel.Font = Enum.Font.GothamBold
 	textLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 	textLabel.TextSize = textSize
-	textLabel.TextStrokeTransparency = 0.6
+	textLabel.TextStrokeTransparency = 0.3
+	textLabel.ZIndex = 2
 	textLabel.Parent = parent
 	return textLabel
 end
@@ -36,16 +73,21 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	screenGui.Name = "StarforgeHud"
 	screenGui.ResetOnSpawn = false
 
+	backdrop(screenGui, "TopBackdrop", UDim2.fromScale(0.5, 0.015), UDim2.fromScale(0.64, 0.175), 0.35, true)
+	backdrop(screenGui, "OddsBackdrop", UDim2.fromScale(0.16, 0.195), UDim2.fromScale(0.32, 0.45), 0.35, true)
+	local revealBackdrop =
+		backdrop(screenGui, "RevealBackdrop", UDim2.fromScale(0.5, 0.615), UDim2.fromScale(0.84, 0.09), 1, false)
+
 	local title = label(screenGui, "Title", UDim2.fromScale(0.5, 0.02), UDim2.fromScale(0.6, 0.06), 28)
 	title.Text = "Starforge RNG"
 
 	local stardustLabel = label(screenGui, "Stardust", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.6, 0.05), 20)
 	stardustLabel.Text = "Stardust: -"
 
-	local pityLabel = label(screenGui, "Pity", UDim2.fromScale(0.5, 0.14), UDim2.fromScale(0.6, 0.04), 14)
+	local pityLabel = label(screenGui, "Pity", UDim2.fromScale(0.5, 0.14), UDim2.fromScale(0.6, 0.04), 15)
 	pityLabel.Text = "Pity: -"
 
-	local oddsLabel = label(screenGui, "Odds", UDim2.fromScale(0.16, 0.2), UDim2.fromScale(0.3, 0.42), 13)
+	local oddsLabel = label(screenGui, "Odds", UDim2.fromScale(0.16, 0.2), UDim2.fromScale(0.3, 0.42), 14)
 	oddsLabel.AnchorPoint = Vector2.new(0.5, 0)
 	oddsLabel.Font = Enum.Font.Code
 	oddsLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -55,7 +97,7 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	local revealLabel = label(screenGui, "Reveal", UDim2.fromScale(0.5, 0.62), UDim2.fromScale(0.8, 0.08), 30)
 	revealLabel.Text = ""
 
-	local statusLabel = label(screenGui, "Status", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.6, 0.04), 14)
+	local statusLabel = label(screenGui, "Status", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.6, 0.04), 15)
 	statusLabel.Text = "Waiting for server..."
 
 	local rollButton = Instance.new("TextButton")
@@ -69,6 +111,7 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	rollButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 	rollButton.TextSize = 26
 	rollButton.AutoButtonColor = true
+	rollButton.ZIndex = 2
 	rollButton.Parent = screenGui
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 12)
@@ -81,6 +124,7 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 		pityLabel = pityLabel,
 		oddsLabel = oddsLabel,
 		revealLabel = revealLabel,
+		revealBackdrop = revealBackdrop,
 		statusLabel = statusLabel,
 		rollButton = rollButton,
 	}

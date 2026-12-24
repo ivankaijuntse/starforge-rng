@@ -17,10 +17,12 @@ the server assigns you a plot (T4): a code-built 64x64 base with a forge,
 owner nameplate, orbit rings, and a spawn pad, placed on a shared grid
 (lowest free slot, reused when a player leaves); you spawn and respawn at
 your own plot. The orbit renderer (T10) draws your best bodies as
-primitives orbiting your plot, using the shared rarity visual params, and
-the HUD (T11) shows Stardust, pity counters, base -> effective odds (from
-the shared odds math, summing to exactly 100.0000%), and a roll button with
-reveal. The server roll handler (T5) creates the roll remote and
+primitives orbiting your plot, using the shared rarity visual params
+(evenly spaced per ring, outer rings orbiting slower, rare tiers
+glowing harder), and the HUD (T11) shows Stardust, pity counters, base -> effective odds (from
+the shared odds math, summing to exactly 100.0000%), and a roll button with a
+tier-scaled reveal (rare rolls pop bigger, hold longer, and fade).
+The server roll handler (T5) creates the roll remote and
 get-or-creates the shared state remotes: the roll button sends empty
 intent, the server validates cooldown and invoke rate, draws
 rarity/mutation with the disclosed luck/pity odds, grants bodies or

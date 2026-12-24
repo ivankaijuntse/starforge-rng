@@ -48,6 +48,8 @@ local upgradeRemote: RemoteFunction? = nil
 local rolling = false
 local buying = false
 local revealTween: Tween? = nil
+local revealFadeTween: Tween? = nil
+local revealGeneration = 0
 
 local TIER_COLORS: { [string]: Color3 } = {
 	Common = Color3.fromRGB(200, 200, 210),
@@ -197,19 +199,57 @@ local function showReveal(outcome: any)
 	if typeof(outcome.shardsGained) == "number" and outcome.shardsGained > 0 then
 		text ..= string.format("  +%s Shards", HudMath.formatNumber(outcome.shardsGained))
 	end
+	-- Reveal feel scales with tier (#485): common rolls pop quick and
+	-- small, Epic+ rolls pop bigger over a tinted backdrop and hold
+	-- longer, then fade instead of staying on screen forever. A new
+	-- roll bumps the generation so a stale fade never clears it.
+	local tierRank = 1
+	for index, tierEntry in ipairs(Config.RarityTiers) do
+		if tierEntry.name == outcome.tier then
+			tierRank = index
+		end
+	end
+	local profile = HudMath.revealProfile(tierRank, Config.RevealSeconds)
+	revealGeneration += 1
+	local generation = revealGeneration
+	local tierColor = TIER_COLORS[outcome.tier] or Color3.new(1, 1, 1)
 	hud.revealLabel.Text = text
-	hud.revealLabel.TextColor3 = TIER_COLORS[outcome.tier] or Color3.new(1, 1, 1)
+	hud.revealLabel.TextColor3 = tierColor
+	hud.revealLabel.TextTransparency = 0
+	hud.revealLabel.TextStrokeTransparency = profile.strokeTransparency
+	hud.revealBackdrop.BackgroundColor3 = tierColor:Lerp(Color3.new(0, 0, 0), 0.75)
+	hud.revealBackdrop.BackgroundTransparency = profile.backdropTransparency
 	if revealTween ~= nil then
 		revealTween:Cancel()
 	end
-	hud.revealLabel.TextSize = 16
+	if revealFadeTween ~= nil then
+		revealFadeTween:Cancel()
+	end
+	hud.revealLabel.TextSize = profile.fromSize
 	local tween = TweenService:Create(
 		hud.revealLabel,
-		TweenInfo.new(Config.RevealSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ TextSize = 34 }
+		TweenInfo.new(profile.seconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ TextSize = profile.toSize }
 	)
 	revealTween = tween
 	tween:Play()
+	task.delay(profile.seconds + profile.holdSeconds, function()
+		if generation ~= revealGeneration then
+			return
+		end
+		local fade = TweenService:Create(
+			hud.revealLabel,
+			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ TextTransparency = 1, TextStrokeTransparency = 1 }
+		)
+		revealFadeTween = fade
+		fade:Play()
+		TweenService:Create(
+			hud.revealBackdrop,
+			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ BackgroundTransparency = 1 }
+		):Play()
+	end)
 end
 
 local function setRollEnabled(enabled: boolean, text: string)

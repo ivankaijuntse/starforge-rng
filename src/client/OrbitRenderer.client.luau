@@ -107,10 +107,12 @@ local function render(state: PlayerState)
 		part.Transparency = if bodyData then bodyData.transparency else visual.transparency
 		part.Parent = folder
 		if index <= Config.PointLightBestBodies then
+			-- Rare tiers glow harder: range/brightness scale with tier
+			-- rank instead of every lit body looking the same (#485).
 			local light = Instance.new("PointLight")
 			light.Color = color
-			light.Range = 14
-			light.Brightness = 1
+			light.Range = 10 + item.tierRank
+			light.Brightness = 0.6 + item.tierRank * 0.1
 			light.Parent = part
 		end
 		if visual.particleRatePerSecond > 0 then
@@ -147,15 +149,18 @@ local function render(state: PlayerState)
 			-- swallowed by large primaries (fixed offset hid it, #431).
 			companionSeparation = OrbitSelection.companionSeparation(diameter, small)
 		end
+		-- Ring/phase/speed/height from the pure layout (#485): even
+		-- spacing within each ring, outer rings slower and offset.
+		local slot = OrbitSelection.orbitSlot(index, #selected, radii)
 		table.insert(entries, {
 			part = part,
 			ring = ring,
 			companion = companion,
 			companionSeparation = companionSeparation,
-			radius = radii[((index - 1) % #radii) + 1],
-			height = ((index - 1) % 3 - 1) * 1.6,
-			speed = 0.25 + (index % 5) * 0.05,
-			phase = (index - 1) * (math.pi * 2 / math.max(#selected, 1)),
+			radius = slot.radius,
+			height = slot.height,
+			speed = slot.speed,
+			phase = slot.phase,
 		})
 	end
 end
@@ -168,8 +173,11 @@ RunService.RenderStepped:Connect(function()
 	local now = os.clock()
 	for _, entry in ipairs(entries) do
 		local angle = entry.phase + now * entry.speed
+		-- Gentle bob, phase-shifted per body so the ring undulates
+		-- instead of moving as a rigid disc (#485).
+		local bob = math.sin(now * 0.8 + entry.phase) * 0.15
 		local position = origin
-			+ Vector3.new(math.cos(angle) * entry.radius, entry.height, math.sin(angle) * entry.radius)
+			+ Vector3.new(math.cos(angle) * entry.radius, entry.height + bob, math.sin(angle) * entry.radius)
 		entry.part.CFrame = CFrame.new(position)
 		if entry.ring ~= nil then
 			entry.ring.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(75))

@@ -32,7 +32,7 @@ local function makeLabel(parent: Instance, name: string, textSize: number): Text
 	textLabel.Font = Enum.Font.GothamBold
 	textLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 	textLabel.TextSize = textSize
-	textLabel.TextStrokeTransparency = 0.6
+	textLabel.TextStrokeTransparency = 0.3
 	textLabel.Parent = parent
 	return textLabel
 end
