@@ -305,8 +305,9 @@ task.spawn(function()
 		local upgrade = ReplicatedStorage:FindFirstChild(Remotes.UpgradeName)
 		if upgrade ~= nil and upgrade:IsA("RemoteFunction") then
 			upgradeRemote = upgrade :: RemoteFunction
-			if currentState ~= nil then
-				renderState(currentState)
+			local state = currentState
+			if state ~= nil then
+				renderState(state)
 			end
 			return
 		end
