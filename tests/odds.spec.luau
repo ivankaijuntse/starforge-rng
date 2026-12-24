@@ -110,7 +110,7 @@ local function run(): number
 	local both = { sinceEpic = 49, sinceLegendary = 299 }
 	check(Odds.rollTier(0, 0, both) == "Legendary", "Legendary guarantee wins over Epic")
 	-- DM node EpicPity40: guarantee at roll 40 instead of 50.
-	local dm = { epicHardPityRolls = 40 }
+	local dm: Odds.OddsOptions = { epicHardPityRolls = 40 }
 	check(approx(Odds.chanceAtLeast("Epic", 0, { sinceEpic = 39, sinceLegendary = 39 }, dm), 100), "EpicPity40 at 40")
 	check(Odds.effectiveWeights(0, { sinceEpic = 38, sinceLegendary = 38 }, dm)[1] > 0, "EpicPity40 not at 39")
 
