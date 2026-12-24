@@ -41,6 +41,31 @@ local function run(): number
 	check(RarityData.visualForTier("Epic").material == "Neon", "Epic+ is Neon")
 	check(RarityData.visualForTier("Rare").material ~= "Neon", "below Epic is not Neon")
 
+	-- Genre aura language (#498): rings/orbs only grow with rarity and
+	-- stay capped, floating titles start at Rare, every accent is bright
+	-- enough to read (near-black top-tier bodies included), particles
+	-- stay under the 40/s cap. validate() pins the same invariants.
+	local previousRings, previousOrbs = 0, 0
+	for _, visual in ipairs(RarityData.TierVisuals) do
+		check(
+			visual.auraRings >= previousRings and visual.auraRings <= 3,
+			"aura rings monotonic/capped: " .. visual.tier
+		)
+		check(visual.orbCount >= previousOrbs and visual.orbCount <= 3, "orbs monotonic/capped: " .. visual.tier)
+		check(visual.showFloatingTitle == (visual.index >= 2), "floating title from Rare: " .. visual.tier)
+		check(
+			math.max(visual.accentColor.r, visual.accentColor.g, visual.accentColor.b) >= 200,
+			"accent readable: " .. visual.tier
+		)
+		check(visual.particleRatePerSecond <= 40, "particle cap: " .. visual.tier)
+		previousRings, previousOrbs = visual.auraRings, visual.orbCount
+	end
+	check(RarityData.visualForTier("Common").auraRings == 0, "common has no aura")
+	check(RarityData.visualForTier("EventHorizon").orbCount == 3, "event horizon has three orbs")
+	local horizonBody = RarityData.bodyById("event-horizon")
+	check(horizonBody ~= nil and horizonBody.accentColor.r >= 200, "event horizon accent is bright, body stays dark")
+	check(horizonBody ~= nil and horizonBody.showFloatingTitle, "event horizon carries its title params")
+
 	-- Luck multiplier: 2^(points/10), clamped [0, 40] (#406 s3).
 	check(Odds.luckMultiplier(0) == 1, "0 luck = 1x")
 	check(Odds.luckMultiplier(10) == 2, "10 luck = 2x")

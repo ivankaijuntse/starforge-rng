@@ -21,7 +21,7 @@ local Workspace = game:GetService("Workspace")
 
 local PlotLayout = require(ReplicatedStorage:WaitForChild("PlotLayout"))
 
-local BASE_COLOR = Color3.fromRGB(24, 24, 38)
+local BASE_COLOR = Color3.fromRGB(16, 16, 30)
 local TRIM_COLOR = Color3.fromRGB(90, 200, 255)
 local FORGE_COLOR = Color3.fromRGB(255, 170, 60)
 local RING_COLORS = { Color3.fromRGB(90, 200, 255), Color3.fromRGB(180, 120, 255) }
@@ -147,6 +147,68 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	light.Range = 24
 	light.Parent = core
 
+	-- Genre aura dressing (#498), code primitives only: rising forge
+	-- sparks (rate well under the per-body particle cap), two flat neon
+	-- aura discs on the base around the forge, and corner pillars with
+	-- neon caps so a plot reads as a shrine from across the grid.
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Color = ColorSequence.new(FORGE_COLOR)
+	sparks.Rate = 18
+	sparks.Lifetime = NumberRange.new(0.8, 1.6)
+	sparks.Speed = NumberRange.new(2, 3.5)
+	sparks.Acceleration = Vector3.new(0, 2, 0)
+	sparks.SpreadAngle = Vector2.new(20, 20)
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	sparks.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	sparks.Parent = core
+	for discIndex, disc in ipairs({
+		{ diameter = 18, color = TRIM_COLOR, transparency = 0.72 },
+		{ diameter = 26, color = RING_COLORS[2], transparency = 0.82 },
+	}) do
+		local aura = makePart(
+			"ForgeAura" .. discIndex,
+			Vector3.new(0.08, disc.diameter, disc.diameter),
+			CFrame.new(center.x, baseTopY + 0.06 + 0.04 * discIndex, center.z) * CFrame.Angles(0, 0, math.pi / 2),
+			disc.color,
+			Enum.Material.Neon
+		)
+		aura.Shape = Enum.PartType.Cylinder
+		aura.Transparency = disc.transparency
+		aura.Parent = model
+	end
+	local pillarInset = half - 2
+	for cornerIndex, corner in ipairs({
+		{ x = center.x - pillarInset, z = center.z - pillarInset },
+		{ x = center.x + pillarInset, z = center.z - pillarInset },
+		{ x = center.x - pillarInset, z = center.z + pillarInset },
+		{ x = center.x + pillarInset, z = center.z + pillarInset },
+	}) do
+		local pillar = makePart(
+			"CornerPillar" .. cornerIndex,
+			Vector3.new(0.8, 4, 0.8),
+			CFrame.new(corner.x, baseTopY + 2, corner.z),
+			Color3.fromRGB(36, 36, 56),
+			Enum.Material.Metal
+		)
+		pillar.Parent = model
+		local cap = makePart(
+			"CornerCap" .. cornerIndex,
+			Vector3.new(1.1, 1.1, 1.1),
+			CFrame.new(corner.x, baseTopY + 4.6, corner.z),
+			RING_COLORS[if cornerIndex % 2 == 0 then 2 else 1],
+			Enum.Material.Neon
+		)
+		cap.Shape = Enum.PartType.Ball
+		cap.Parent = model
+	end
+
 	for ringIndex = 1, #PlotLayout.OrbitRingRadiiStuds do
 		buildOrbitRing(model, center, ringIndex)
 	end
@@ -161,8 +223,8 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Text = string.format("%s's Starforge", player.DisplayName)
-	label.TextColor3 = Color3.fromRGB(255, 255, 255)
-	label.TextStrokeTransparency = 0.4
+	label.TextColor3 = Color3.fromRGB(170, 235, 255)
+	label.TextStrokeTransparency = 0.2
 	label.Font = Enum.Font.GothamBold
 	label.TextScaled = true
 	label.Parent = billboard

@@ -23,6 +23,7 @@ local HudMath = require(script.Parent:WaitForChild("HudMath"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
 local PanelMath = require(script.Parent:WaitForChild("PanelMath"))
 local Odds = require(ReplicatedStorage:WaitForChild("Odds"))
+local RarityData = require(ReplicatedStorage:WaitForChild("RarityData"))
 
 type PlayerState = Types.PlayerState
 
@@ -51,19 +52,17 @@ local autoGeneration = 0
 local buying = false
 local revealTween: Tween? = nil
 local revealFadeTween: Tween? = nil
+local revealFlashTween: Tween? = nil
+local revealStrokeTween: Tween? = nil
 local revealGeneration = 0
 
-local TIER_COLORS: { [string]: Color3 } = {
-	Common = Color3.fromRGB(200, 200, 210),
-	Uncommon = Color3.fromRGB(110, 220, 130),
-	Rare = Color3.fromRGB(80, 160, 255),
-	Epic = Color3.fromRGB(190, 110, 255),
-	Legendary = Color3.fromRGB(255, 190, 60),
-	Mythic = Color3.fromRGB(255, 90, 160),
-	Cosmic = Color3.fromRGB(90, 240, 255),
-	Singularity = Color3.fromRGB(160, 140, 255),
-	EventHorizon = Color3.fromRGB(255, 255, 255),
-}
+-- Rarity identity colors come from RarityData accentColor (#498), the
+-- same source the orbit renderer/Index use, so a tier is one color
+-- everywhere instead of a second hand-kept HUD palette.
+local TIER_COLORS: { [string]: Color3 } = {}
+for _, visual in ipairs(RarityData.TierVisuals) do
+	TIER_COLORS[visual.tier] = Color3.fromRGB(visual.accentColor.r, visual.accentColor.g, visual.accentColor.b)
+end
 
 -- Auto-Roll toggle (#496): locked shows lifetime progress, unlocked
 -- shows OFF/ON. Unlock is HudMath.autoRollUnlocked (250 lifetime
@@ -247,6 +246,31 @@ local function showReveal(outcome: any)
 	hud.revealLabel.TextStrokeTransparency = profile.strokeTransparency
 	hud.revealBackdrop.BackgroundColor3 = tierColor:Lerp(Color3.new(0, 0, 0), 0.75)
 	hud.revealBackdrop.BackgroundTransparency = profile.backdropTransparency
+	-- Expanding ring flash (#498), Epic+ only via the profile: starts
+	-- small/bright in the tier color and grows while fading out.
+	if revealFlashTween ~= nil then
+		revealFlashTween:Cancel()
+	end
+	if revealStrokeTween ~= nil then
+		revealStrokeTween:Cancel()
+	end
+	hud.revealFlash.Size = UDim2.fromOffset(40, 40)
+	hud.revealStroke.Color = tierColor
+	hud.revealStroke.Transparency = profile.flashTransparency
+	local flashTween = TweenService:Create(
+		hud.revealFlash,
+		TweenInfo.new(profile.seconds + profile.holdSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = UDim2.fromOffset(520, 520) }
+	)
+	revealFlashTween = flashTween
+	flashTween:Play()
+	local strokeTween = TweenService:Create(
+		hud.revealStroke,
+		TweenInfo.new(profile.seconds + profile.holdSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Transparency = 1 }
+	)
+	revealStrokeTween = strokeTween
+	strokeTween:Play()
 	if revealTween ~= nil then
 		revealTween:Cancel()
 	end

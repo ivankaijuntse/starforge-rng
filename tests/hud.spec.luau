@@ -168,6 +168,13 @@ local function run(): number
 	check(HudMath.revealProfile(0, 1).toSize == common.toSize, "rank below 1 clamps to common")
 	check(HudMath.revealProfile(99, 1).toSize == horizon.toSize, "rank above 9 clamps to top band")
 	check(approx(HudMath.revealProfile(5, 2).seconds, 2.8), "reveal seconds scale with base")
+	-- Reveal ring flash (#498): none below Epic, brighter with rarity.
+	check(common.flashTransparency == 1 and rare.flashTransparency == 1, "no reveal flash below Epic")
+	check(epic.flashTransparency < 1, "epic reveal flashes")
+	check(
+		legendary.flashTransparency < epic.flashTransparency and horizon.flashTransparency < legendary.flashTransparency,
+		"reveal flash brightens with rarity"
+	)
 
 	-- Reveal odds (#497): no odds below Rare; Rare+ display is
 	-- exaggerated 10x rarer than the true base tier percent

@@ -25,15 +25,28 @@ export type RarityTier =
 	| "Singularity"
 	| "EventHorizon"
 
+export type Rgb = { r: number, g: number, b: number }
+
 export type TierVisual = {
 	tier: RarityTier,
 	-- 0-based: Common = 0, Epic = 3, EventHorizon = 8 (luck formula, #406 s3).
 	index: number,
 	diameterStuds: number,
-	color: { r: number, g: number, b: number },
+	color: Rgb,
+	-- Bright rarity-identity color for floating titles, aura rings/orbs,
+	-- particles, lights, and HUD/reveal text (#498). Separate from the
+	-- body color so near-black Singularity/Event Horizon bodies still
+	-- read at a glance, the way genre RNG games color-code rarity.
+	accentColor: Rgb,
 	material: string,
 	transparency: number,
 	particleRatePerSecond: number,
+	-- Genre aura language, code-generated only (#498): flat neon aura
+	-- discs under the body, small orbs circling it, and a floating
+	-- name/tier title. All scale with rarity and stay capped.
+	auraRings: number,
+	orbCount: number,
+	showFloatingTitle: boolean,
 }
 
 export type BodyData = {
@@ -43,14 +56,21 @@ export type BodyData = {
 	tierIndex: number,
 	incomePerSecond: number,
 	diameterStuds: number,
-	color: { r: number, g: number, b: number },
+	color: Rgb,
+	accentColor: Rgb,
 	material: string,
 	transparency: number,
 	hasRing: boolean,
+	auraRings: number,
+	orbCount: number,
+	showFloatingTitle: boolean,
 }
 
--- Visuals (#406 section 2): diameter 1.2 studs (Common) to 6 (Event
--- Horizon), Neon for Epic+, particle rate capped at 40/s/body.
+-- Visuals (#406 section 2, restyled #498 after the Roblox RNG genre:
+-- dark backdrop, saturated rarity color as identity, floating titles,
+-- aura discs/orbs, rising particles; original code-generated primitives
+-- only, no copied assets, no flashing): diameter 1.2 studs (Common) to
+-- 6 (Event Horizon), Neon for Epic+, particle rate capped at 40/s/body.
 local tierVisuals: { TierVisual } = {
 	{
 		tier = "Common",
@@ -60,6 +80,10 @@ local tierVisuals: { TierVisual } = {
 		material = "SmoothPlastic",
 		transparency = 0,
 		particleRatePerSecond = 0,
+		accentColor = { r = 200, g = 200, b = 210 },
+		auraRings = 0,
+		orbCount = 0,
+		showFloatingTitle = false,
 	},
 	{
 		tier = "Uncommon",
@@ -69,6 +93,10 @@ local tierVisuals: { TierVisual } = {
 		material = "SmoothPlastic",
 		transparency = 0,
 		particleRatePerSecond = 0,
+		accentColor = { r = 110, g = 220, b = 130 },
+		auraRings = 0,
+		orbCount = 0,
+		showFloatingTitle = false,
 	},
 	{
 		tier = "Rare",
@@ -78,6 +106,10 @@ local tierVisuals: { TierVisual } = {
 		material = "SmoothPlastic",
 		transparency = 0,
 		particleRatePerSecond = 5,
+		accentColor = { r = 80, g = 170, b = 255 },
+		auraRings = 1,
+		orbCount = 0,
+		showFloatingTitle = true,
 	},
 	{
 		tier = "Epic",
@@ -87,6 +119,10 @@ local tierVisuals: { TierVisual } = {
 		material = "Neon",
 		transparency = 0,
 		particleRatePerSecond = 10,
+		accentColor = { r = 190, g = 110, b = 255 },
+		auraRings = 1,
+		orbCount = 1,
+		showFloatingTitle = true,
 	},
 	{
 		tier = "Legendary",
@@ -96,6 +132,10 @@ local tierVisuals: { TierVisual } = {
 		material = "Neon",
 		transparency = 0,
 		particleRatePerSecond = 16,
+		accentColor = { r = 255, g = 190, b = 60 },
+		auraRings = 2,
+		orbCount = 1,
+		showFloatingTitle = true,
 	},
 	{
 		tier = "Mythic",
@@ -105,6 +145,10 @@ local tierVisuals: { TierVisual } = {
 		material = "Neon",
 		transparency = 0,
 		particleRatePerSecond = 22,
+		accentColor = { r = 255, g = 90, b = 160 },
+		auraRings = 2,
+		orbCount = 2,
+		showFloatingTitle = true,
 	},
 	{
 		tier = "Cosmic",
@@ -114,6 +158,10 @@ local tierVisuals: { TierVisual } = {
 		material = "Neon",
 		transparency = 0,
 		particleRatePerSecond = 28,
+		accentColor = { r = 90, g = 240, b = 255 },
+		auraRings = 3,
+		orbCount = 2,
+		showFloatingTitle = true,
 	},
 	{
 		tier = "Singularity",
@@ -123,6 +171,10 @@ local tierVisuals: { TierVisual } = {
 		material = "Neon",
 		transparency = 0,
 		particleRatePerSecond = 34,
+		accentColor = { r = 170, g = 140, b = 255 },
+		auraRings = 3,
+		orbCount = 3,
+		showFloatingTitle = true,
 	},
 	{
 		tier = "EventHorizon",
@@ -132,6 +184,10 @@ local tierVisuals: { TierVisual } = {
 		material = "Neon",
 		transparency = 0,
 		particleRatePerSecond = 40,
+		accentColor = { r = 255, g = 240, b = 200 },
+		auraRings = 3,
+		orbCount = 3,
+		showFloatingTitle = true,
 	},
 }
 
@@ -165,6 +221,10 @@ for _, body in ipairs(Config.Bodies) do
 		incomePerSecond = tier.baseIncomePerSecond * body.incomeMultiplier,
 		diameterStuds = visual.diameterStuds,
 		color = visual.color,
+		accentColor = visual.accentColor,
+		auraRings = visual.auraRings,
+		orbCount = visual.orbCount,
+		showFloatingTitle = visual.showFloatingTitle,
 		material = if override and override.material then override.material else visual.material,
 		transparency = if override and override.transparency then override.transparency else visual.transparency,
 		hasRing = if override and override.hasRing then override.hasRing else false,
@@ -226,6 +286,24 @@ function RarityData.validate(): (boolean, string?)
 		if body.incomePerSecond <= 0 then
 			return false, "non-positive income: " .. body.id
 		end
+	end
+	local previousRings, previousOrbs = 0, 0
+	for _, visual in ipairs(tierVisuals) do
+		-- Aura language only grows with rarity and stays capped (#498),
+		-- and every accent stays bright enough to read as title text.
+		if visual.auraRings < previousRings or visual.orbCount < previousOrbs then
+			return false, "aura rings/orbs must not shrink with rarity: " .. visual.tier
+		end
+		if visual.auraRings > 3 or visual.orbCount > 3 or visual.particleRatePerSecond > 40 then
+			return false, "visual caps exceeded: " .. visual.tier
+		end
+		if math.max(visual.accentColor.r, visual.accentColor.g, visual.accentColor.b) < 200 then
+			return false, "accent color too dark to read: " .. visual.tier
+		end
+		if visual.showFloatingTitle ~= (visual.index >= 2) then
+			return false, "floating titles start at Rare: " .. visual.tier
+		end
+		previousRings, previousOrbs = visual.auraRings, visual.orbCount
 	end
 	for _, tier in ipairs(Config.RarityTiers) do
 		if visualsByTier[tier.name] == nil then
