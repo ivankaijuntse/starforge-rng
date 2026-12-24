@@ -30,8 +30,13 @@ StateSync; until DataStore persistence (T8) lands, player state is a
 fresh default each session. Upgrades (T7) are purchasable with
 Stardust over a validated, rate-limited remote (roll speed, Telescope
 luck, Forge income, orbit slots); the server computes every cost and
-effect from its own state. The client sends roll intent only and never
-decides rarity, currency, or ownership. Remaining gameplay tasks build on this.
+effect from its own state. Prestige (T9, Big Bang) unlocks at 100M
+Stardust earned in a run: a server preview shows the exact Dark Matter
+gain (floor of sqrt(run / 25M)) before a confirmed reset of Stardust,
+bodies, and upgrade levels, keeping the Index, pity counters, shards,
+and Dark Matter tree; unspent Dark Matter multiplies income by 1.2
+each. The client sends roll intent only and never decides rarity,
+currency, or ownership. Remaining gameplay tasks build on this.
 
 ## Layout
 
