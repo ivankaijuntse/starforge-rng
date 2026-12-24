@@ -42,7 +42,12 @@ local OrbitSelection = {}
 -- bodies so a pre-slotting state still shows something. Unknown ids in
 -- state are skipped, never trusted. Order: tier rank, then income, then
 -- id, so the best body is first (lights/particles go to the head).
-function OrbitSelection.select(state: StateLike, bodies: { BodyLike }, tiers: { TierLike }, cap: number): { SelectedBody }
+function OrbitSelection.select(
+	state: StateLike,
+	bodies: { BodyLike },
+	tiers: { TierLike },
+	cap: number
+): { SelectedBody }
 	local tierRank: { [string]: number } = {}
 	local tierIncome: { [string]: number } = {}
 	for index, tier in ipairs(tiers) do
