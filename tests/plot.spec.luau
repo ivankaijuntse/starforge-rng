@@ -1,6 +1,6 @@
 --!strict
--- Pure-logic spec for T4 plot layout (agent-board #416): grid constants
--- stay in sync with Config, slots never overlap for N simultaneous
+-- Pure-logic spec for T4 plot layout (agent-board #416): grid tuning is
+-- read from Config (single source), slots never overlap for N simultaneous
 -- players, freed slots are reused lowest-first, and orbit/spawn
 -- positions land where PlotService and the orbit renderer expect.
 -- Runs headless under Lune; no DataModel dependencies.
@@ -19,12 +19,19 @@ local function run(): number
 		checks += 1
 	end
 
-	-- Constants mirror Config / DESIGN.md section 2.
-	check(PlotLayout.PlotSizeStuds == Config.PlotSizeStuds, "plot size matches Config (64)")
-	check(#PlotLayout.OrbitRingRadiiStuds == #Config.OrbitRingRadiiStuds, "orbit ring count matches Config")
-	for index, radius in ipairs(Config.OrbitRingRadiiStuds) do
-		check(PlotLayout.OrbitRingRadiiStuds[index] == radius, "orbit ring radius matches Config")
-	end
+	-- Tuning is read from Config / DESIGN.md section 2, not restated:
+	-- the radii are Config's own table, the rest Config's own values.
+	check(PlotLayout.PlotSizeStuds == Config.PlotSizeStuds, "plot size read from Config (64)")
+	check(PlotLayout.OrbitRingRadiiStuds == Config.OrbitRingRadiiStuds, "orbit radii are Config's table")
+	check(PlotLayout.PlotGapStuds == Config.PlotGapStuds, "plot gap read from Config")
+	check(PlotLayout.Columns == Config.PlotColumns, "plot columns read from Config")
+	check(PlotLayout.BaseTopYStuds == Config.PlotBaseTopYStuds, "base height read from Config")
+	check(PlotLayout.OrbitHeightStuds == Config.PlotOrbitHeightStuds, "orbit height read from Config")
+	check(PlotLayout.SpawnEdgeInsetStuds == Config.PlotSpawnEdgeInsetStuds, "spawn inset read from Config")
+	check(
+		approx(PlotLayout.pitchStuds(), Config.PlotSizeStuds + Config.PlotGapStuds),
+		"pitch is Config size + Config gap"
+	)
 	check(PlotLayout.pitchStuds() > PlotLayout.PlotSizeStuds, "pitch exceeds plot size (gap between plots)")
 	-- Outer ring + largest body (6-stud Event Horizon) stays on the plot.
 	local outerRadius = PlotLayout.OrbitRingRadiiStuds[#PlotLayout.OrbitRingRadiiStuds]

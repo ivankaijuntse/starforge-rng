@@ -4,11 +4,18 @@
 -- a plot's center/rings). No DataModel dependencies, so Lune tests can pin
 -- the no-overlap and slot-reuse invariants headlessly.
 --
--- PlotSizeStuds / OrbitRingRadiiStuds mirror Config.PlotSizeStuds /
--- Config.OrbitRingRadiiStuds (docs/DESIGN.md section 2: 64x64 plot, forge
--- at center, bodies orbit on rings of radius 10/16). They are restated
--- here instead of requiring Config so this module stays dependency-free
--- in both Rojo and Lune; tests/plot.spec.luau pins the two in sync.
+-- All tuning (plot size, orbit radii, gap, columns, heights, spawn
+-- inset) is read from Config, the single tuning source (AGENTS.md;
+-- docs/DESIGN.md section 2: 64x64 plot, forge at center, bodies orbit
+-- on rings of radius 10/16). The fields below re-export the Config
+-- values for callers; they are not a second copy to keep in sync.
+
+-- Roblox requires siblings by instance; Lune has no `script` global and
+-- requires by relative path. Same modules either way (Odds/RarityData
+-- pattern).
+local Config = (
+	if script then require(script.Parent.Config) else require("./Config")
+) :: typeof(require(script.Parent.Config))
 
 export type PlotCenter = {
 	x: number,
@@ -16,16 +23,15 @@ export type PlotCenter = {
 }
 
 local PlotLayout = {
-	PlotSizeStuds = 64,
-	OrbitRingRadiiStuds = { 10, 16 },
-	-- Gap between neighbouring plot edges; pitch is size + gap.
-	PlotGapStuds = 16,
-	-- Plots fill rows of this many columns, then extend in +Z without
-	-- bound, so any number of simultaneous players gets a unique slot.
-	Columns = 4,
-	-- Height of the plot base top surface; orbit rings float above it.
-	BaseTopYStuds = 1,
-	OrbitHeightStuds = 6,
+	PlotSizeStuds = Config.PlotSizeStuds,
+	OrbitRingRadiiStuds = Config.OrbitRingRadiiStuds,
+	PlotGapStuds = Config.PlotGapStuds,
+	-- Rows of this many columns, then +Z without bound, so any number
+	-- of simultaneous players gets a unique slot.
+	Columns = Config.PlotColumns,
+	BaseTopYStuds = Config.PlotBaseTopYStuds,
+	OrbitHeightStuds = Config.PlotOrbitHeightStuds,
+	SpawnEdgeInsetStuds = Config.PlotSpawnEdgeInsetStuds,
 }
 
 local function checkSlotIndex(slotIndex: number)
@@ -93,7 +99,9 @@ end
 -- the outer orbit ring (radius 16) and facing the forge at the center.
 -- Returns x, y, z; y is just above the base top.
 function PlotLayout.spawnPosition(center: PlotCenter): (number, number, number)
-	return center.x, PlotLayout.BaseTopYStuds + 0.5, center.z + PlotLayout.PlotSizeStuds / 2 - 4
+	return center.x,
+		PlotLayout.BaseTopYStuds + 0.5,
+		center.z + PlotLayout.PlotSizeStuds / 2 - PlotLayout.SpawnEdgeInsetStuds
 end
 
 return PlotLayout

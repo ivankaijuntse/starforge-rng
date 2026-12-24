@@ -11,8 +11,9 @@
   No wally/packages until a dependency is actually needed.
 - Rojo tree: `src/server` -> `ServerScriptService/Server` (script),
   `src/client` -> `StarterPlayerScripts/Client` (LocalScript),
-  `src/shared` -> `ReplicatedStorage` (modules at root: Config, Remotes,
-  Types), `src/gui` -> `StarterGui/Gui` (LocalScript, code-generated UI).
+  `src/shared` -> `ReplicatedStorage` (modules at root: Config, Odds,
+  PlotLayout, RarityData, Remotes, Types), `src/gui` -> `StarterGui/Gui`
+  (LocalScript, code-generated UI).
 - Remotes contract: `src/shared/Remotes.luau`; server creates the
   RemoteFunction/RemoteEvent instances in ReplicatedStorage (names listed
   in `Remotes.FunctionNames`/`EventNames`), clients wait for them. T2
@@ -37,10 +38,65 @@
   monetization suggestions) — keep Config and `docs/DESIGN.md` in sync.
   `tests/contracts.spec.luau` pins the headline numbers (weights sum to
   1,000,000, 30 bodies, mutation odds, DM tree total) and the validators.
+- Rarity data: `src/shared/RarityData.luau` is a read view over Config
+  (Config stays the single balance source; tuning a number never means
+  editing two tables). `TierVisuals`/`Bodies` index Config's 9 tiers /
+  30 bodies — bodies are equally likely within their tier — adding
+  code-first visuals only: diameter 1.2–6 studs, tier color, material
+  (Neon for Epic+, Glass overrides for Ice/Aurora/Void, a ring for
+  Ringed Giant), transparency, and particle rate capped at 40/s/body.
+  Lookups: `tierIndex(tier)` (0-based, Common = 0 … EventHorizon = 8),
+  `visualForTier(tier)`, `bodyById(id)` (nil if unknown), and
+  `bodiesInTier(tier)` (Config order; shared table, do not mutate).
+  Each `BodyData` also carries its `tierIndex` and `incomePerSecond`
+  (tier base income × body multiplier). `validate()` returns
+  `(boolean, string?)`, checking rarity weights sum to 1,000,000, 30
+  unique bodies, every tier has bodies and a visual, and incomes are
+  positive.
+- Odds: `src/shared/Odds.luau` is the pure luck/pity math shared by the
+  server roll (authoritative) and the client odds panel (display only),
+  so disclosed odds are the odds actually rolled. `luckMultiplier`
+  is 2^(points/10) with points clamped to [0, 40]; luck scales Epic+
+  weights only (Common–Rare never scale, higher tiers scale more:
+  multiplier^((tierIndex − 2) / 4)). `effectiveWeights(luckPoints,
+  pity, options?)` then applies Epic soft pity from the next roll 30
+  (1.25× at roll 30, +0.25/roll, Epic+ only) and hard pity, zeroing
+  tiers below the guarantee (Epic at roll 50, or 40 via
+  `options.epicHardPityRolls` / the EpicPity40 node; Legendary at roll
+  300 wins over Epic; guaranteed tiers keep their proportions).
+  `effectiveOdds(...)` returns per-tier `{tier, index, weight, percent,
+  displayPercent}`; `displayPercent` uses largest-remainder rounding
+  so the panel sums to exactly 100.0000. Also `chanceAtLeast(tier,
+  ...)`, `rollTier(random01, ...)` / `pickBody(tier, random01)` with
+  injected `random01` in [0, 1), `nextPity(pity, rolledTier)`, and
+  `rollsUntilEpicGuarantee` / `rollsUntilLegendaryGuarantee` (1 means
+  the next roll is guaranteed). Pity counters (`sinceEpic` /
+  `sinceLegendary`) count completed rolls since the last Epic+ /
+  Legendary+ roll, so the next roll is counter + 1; they reset only by
+  hitting their tier — never by prestige, events, or logout.
+  `tests/odds.spec.luau` pins the luck table and pity boundaries.
 - CI (`.github/workflows/ci.yml`, PR + push to main): Rokit 1.2.0 +
   `rokit install`, StyLua check, Selene, Rojo sourcemap, luau-lsp analyze
   with fetched Roblox definitions (not committed), Lune headless tests,
   Rojo build uploaded as an artifact. CI never publishes.
+- Plots (T4): `src/shared/PlotLayout.luau` is the pure plot-grid math
+  (slot centers, lowest-free-slot reuse, orbit-ring/spawn positions)
+  shared by server and clients; all plot tuning (size, ring radii, gap,
+  columns, heights, spawn inset) lives in `Config` and PlotLayout reads
+  it via the conditional-require pattern — never restate it there.
+  `src/server/PlotService.server.luau` assigns the lowest free slot on
+  join, builds the plot under `Workspace/StarforgePlots` (model
+  attributes `SlotIndex`/`OwnerUserId`/`CenterX`/`CenterZ`, player
+  `PlotSlot` attribute), sets `Player.RespawnLocation` to the plot's
+  neutral spawn pad (neutral so it stays eligible without teams), waits
+  for the character to enter Workspace before teleporting it to the
+  plot, and destroys the model / frees the slot on leave.
+- Orbit display (T10): `src/client/OrbitRenderer.client.luau` renders
+  server state only (GetState/StateSync, bound when handlers land);
+  visual params come from `src/shared/RarityData.luau` so renderer and
+  Index cannot diverge; selection is pure in
+  `src/client/OrbitSelection.luau`. Orbit centre is a first-spawn
+  fixture until T4 plot assignment.
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -85,8 +141,8 @@
 - 2026-12-23 (T4, agent-board #416, muse-builder-3): plot generation +
   assignment — `src/shared/PlotLayout.luau` pure grid math (64-stud plots
   on an 80-stud pitch, 4 columns then +Z unbounded, lowest-free-slot
-  reuse, orbit-ring/spawn positions; constants mirror Config and are
-  pinned by `tests/plot.spec.luau`) and
+  reuse, orbit-ring/spawn positions; tuning read from Config, pinned by
+  `tests/plot.spec.luau`) and
   `src/server/PlotService.server.luau` builds a code-placed plot per
   player under `Workspace/StarforgePlots` (base, forge + nameplate,
   segmented orbit rings radius 10/16, spawn pad), sets
@@ -94,3 +150,35 @@
   character spawn, destroys the model and frees the slot on leave. No
   persistence; clients locate plots via model `SlotIndex`/`OwnerUserId`
   attributes.
+- 2026-12-23 (T10, agent-board #417, muse-builder-2): orbit renderer —
+  `src/client/OrbitRenderer.client.luau` renders the best bodies
+  (slotted set when slotted, else best owned; cap
+  `Config.MaxRenderedBodiesPerPlot`) as primitive spheres on the
+  `Config.OrbitRingRadiiStuds` rings, Ringed cylinder rings, Binary
+  companions, Unstable/Void-touched tints, PointLights on the best
+  `Config.PointLightBestBodies`, capped particles at RarityData rates. Pure
+  selection in `src/client/OrbitSelection.luau`, pinned by
+  `tests/orbit.spec.luau` against mock states. Reference: orbit centre
+  is a mock fixture (first-spawn position) until T4 plot assignment;
+  GetState/StateSync are bound when the server creates them (handlers
+  land in later tasks), stale revisions dropped; display only, the
+  client never decides rarity/currency/ownership.
+- 2026-12-23 (T10 fix round, agent-board #426, muse-builder-2): PR #4
+  updated onto main `fa59df9` (T3): NOTES/test-runner conflicts resolved
+  keeping both T3 and T10 entries/specs; OrbitRenderer now reads
+  diameter/color/material/transparency/ring from
+  `RarityData.bodyById` and particle rate from
+  `RarityData.visualForTier` (mutation tints stay local), halving
+  particle rate when `settings.quality == "Low"` (DESIGN s2); README
+  status updated for the renderer (Codex P1 triage).
+- 2026-12-23 (T4 fix round, agent-board #427, muse-builder-3): PR #6
+  updated onto main `66df6b0` (T10 orbit renderer; NOTES/test-runner
+  conflicts resolved keeping both T4 and T10 entries/specs) and review
+  #425 fixes applied — plot spawn pad is neutral (eligible
+  RespawnLocation without teams), first-join teleport waits for the
+  character to enter Workspace + HumanoidRootPart and revalidates
+  player/character/plot instead of a one-shot defer, all plot tuning
+  centralized in `Config` (gap/columns/heights/spawn inset added) with
+  `PlotLayout` reading it via the Odds/RarityData conditional require,
+  README Status/Layout updated for plots and PlotLayout added to the
+  Reference module list above.

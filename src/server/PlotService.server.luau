@@ -15,6 +15,7 @@
 -- PlotLayout so the orbit renderer (T10) agrees with the server.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -167,8 +168,12 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	label.Parent = billboard
 	billboard.Parent = core
 
-	-- Spawn pad at the south edge; only this player respawns here (via
-	-- Player.RespawnLocation), so it stays non-neutral.
+	-- Spawn pad at the south edge. Neutral so it is an eligible
+	-- RespawnLocation for the owner regardless of TeamColor (no teams
+	-- are configured; a non-neutral pad with a mismatched TeamColor is
+	-- invalid and Roblox falls back to default spawn selection).
+	-- Player.RespawnLocation still targets each owner at their own pad,
+	-- and the teleport below covers first join.
 	local spawnX, spawnY, spawnZ = PlotLayout.spawnPosition(center)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "PlotSpawn"
@@ -179,7 +184,7 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	spawn.Transparency = 0.5
 	spawn.Anchored = true
 	spawn.CanCollide = false
-	spawn.Neutral = false
+	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = model
 
@@ -192,6 +197,42 @@ local function teleportToPlot(character: Model, slotIndex: number)
 	local x, y, z = PlotLayout.spawnPosition(center)
 	-- Face the forge at the plot center (north, -Z from the spawn pad).
 	character:PivotTo(CFrame.lookAt(Vector3.new(x, y + 3, z), Vector3.new(center.x, y + 3, center.z)))
+end
+
+-- CharacterAdded can fire before the character is parented to Workspace
+-- and before default spawn placement finishes, so a deferred teleport
+-- can silently skip (or be overwritten). Wait until the character is in
+-- Workspace with its HumanoidRootPart, let one heartbeat pass so spawn
+-- placement settles, then revalidate player/character/plot before
+-- teleporting. Bounded: gives up after 10s or as soon as the character
+-- is no longer the player's current character / plot is released.
+local function teleportWhenReady(player: Player, character: Model, slotIndex: number)
+	task.spawn(function()
+		local deadline = os.clock() + 10
+		while character.Parent ~= Workspace do
+			local record = plotsByPlayer[player]
+			if player.Character ~= character or record == nil or record.slotIndex ~= slotIndex then
+				return
+			end
+			if os.clock() >= deadline then
+				return
+			end
+			task.wait(0.1)
+		end
+		if character:WaitForChild("HumanoidRootPart", 10) == nil then
+			return
+		end
+		RunService.Heartbeat:Wait()
+		local record = plotsByPlayer[player]
+		if
+			player.Character == character
+			and character.Parent == Workspace
+			and record ~= nil
+			and record.slotIndex == slotIndex
+		then
+			teleportToPlot(character, slotIndex)
+		end
+	end)
 end
 
 local function assignPlot(player: Player)
@@ -207,14 +248,11 @@ local function assignPlot(player: Player)
 		player.RespawnLocation = spawn
 	end
 	local connection = player.CharacterAdded:Connect(function(character: Model)
-		-- Defer so the default spawn placement finishes first; the
-		-- RespawnLocation above covers respawns, this covers first join
-		-- and any place spawn that raced plot assignment.
-		task.defer(function()
-			if plotsByPlayer[player] ~= nil and character.Parent ~= nil then
-				teleportToPlot(character, slotIndex)
-			end
-		end)
+		-- RespawnLocation above covers respawns; this covers first join
+		-- and any place spawn that raced plot assignment. Waits for the
+		-- character to enter Workspace (CharacterAdded fires before
+		-- parenting) instead of deferring once and possibly skipping.
+		teleportWhenReady(player, character, slotIndex)
 	end)
 	plotsByPlayer[player] = {
 		slotIndex = slotIndex,
@@ -222,7 +260,7 @@ local function assignPlot(player: Player)
 		characterConnection = connection,
 	}
 	if player.Character ~= nil then
-		teleportToPlot(player.Character, slotIndex)
+		teleportWhenReady(player, player.Character, slotIndex)
 	end
 	print(string.format("[Starforge] plot slot %d assigned to %s", slotIndex, player.Name))
 end
