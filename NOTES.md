@@ -109,6 +109,26 @@
   roll cooldown countdown is deadline-based
   (`HudMath.cooldownRemaining`), and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
+- Roll (T5): `src/server/RollService.server.luau` is the
+  server-authoritative roll handler. Pure core (injected random01 +
+  clock, pinned by `tests/roll.spec.luau`): cooldown from RollSpeed
+  (1.00s - 0.075s/level, 0.25s floor, levels clamped), luck points
+  mirroring `HudMath.luckPoints` (Telescope + Index milestones on
+  known bodies + DM LuckPlus2 + Big Bangs, cap 40; Supernova luck not
+  applied yet), EpicPity40, slot capacity (6, DM start-slot nodes,
+  OrbitSlots, cap 12 free), mutation draw, auto-slot (free slot, else
+  replace weakest only when strictly beaten), duplicate salvage
+  (15x Common-Rare / 3x Epic+ body income x rolled mutation) + Epic+
+  Star Shards, better-mutation upgrade in place (never downgrade).
+  `attemptRoll` gates in order: 20 invokes/sec rate limit, request
+  shape (`Types.isEmptyRequest`; client rarities/amounts rejected),
+  cooldown; rejections never mutate state or consume the cooldown.
+  Wiring (Roblox only; `script` is nil under Lune) creates
+  `StarforgeRoll` + `StarforgeGetState` + `StarforgeStateSync` and
+  pushes a revisioned sync after each accepted roll. Player state is
+  in-memory per session until T8 DataService persistence: rejoin
+  starts fresh, and T8 replaces the store without changing the core
+  or payloads.
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -235,3 +255,14 @@
   total), stale "until plot assignment (T4)" wording dropped, Layout/
   Reference updated (HUD in `src/client`, `PlotLayout` in shared list,
   no `src/gui`). No behavior changes beyond conflict resolution.
+- 2026-12-23 (T5, agent-board #436, muse-builder-2): roll system —
+  `src/server/RollService.server.luau` server-authoritative roll
+  (cooldown + speed upgrade, luck/pity via shared `Odds`, mutation
+  draw, discovery/ownership, duplicate salvage + shards, auto-slot,
+  reveal payload per T2 `RollOutcome`), gated by a 20/sec invoke rate
+  limit, exact-shape request validation, and the roll cooldown;
+  creates `StarforgeRoll`/`StarforgeGetState`/`StarforgeStateSync`
+  so the T11 HUD binds and rolls in-session. State is in-memory per
+  session until T8 DataStore (rejoin resets). Pure core pinned by
+  `tests/roll.spec.luau` wired into the Lune runner; README status
+  updated.

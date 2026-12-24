@@ -20,11 +20,15 @@ your own plot. The orbit renderer (T10) draws your best bodies as
 primitives orbiting your plot, using the shared rarity visual params, and
 the HUD (T11) shows Stardust, pity counters, base -> effective odds (from
 the shared odds math, summing to exactly 100.0000%), and a roll button with
-reveal. Until the renderer is wired to the assigned plot and the server
-roll/state handlers land, the orbit centre is a first-spawn fixture, the
-roll button stays disabled, and everything renders only state the server
-sends — the client sends roll intent only and never decides rarity,
-currency, or ownership. Remaining gameplay tasks build on this.
+reveal. The server roll handler (T5) now creates the roll/state remotes:
+the roll button sends empty intent, the server validates cooldown and
+invoke rate, draws rarity/mutation with the disclosed luck/pity odds,
+grants bodies or duplicate salvage/shards, auto-slots, and returns the
+reveal plus fresh state — the client never decides rarity, currency, or
+ownership. Player state is in-memory per session until DataStore
+persistence (T8) lands, so rejoining resets progress for now; the orbit
+centre is still a first-spawn fixture until wired to the assigned plot.
+Remaining gameplay tasks build on this.
 
 ## Layout
 
