@@ -176,7 +176,11 @@ RunService.RenderStepped:Connect(function()
 		end
 		if entry.companion ~= nil then
 			local separation = entry.companionSeparation
-			local offset = Vector3.new(math.cos(now * 2.4) * separation, separation * 0.3, math.sin(now * 2.4) * separation)
+			local offset = Vector3.new(
+				math.cos(now * 2.4) * separation,
+				separation * 0.3,
+				math.sin(now * 2.4) * separation
+			)
 			entry.companion.CFrame = CFrame.new(position + offset)
 		end
 	end
