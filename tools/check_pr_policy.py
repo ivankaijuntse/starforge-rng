@@ -34,9 +34,19 @@ errors: list[str] = []
 
 
 def git(*args: str) -> str:
-    return subprocess.run(
+    """Run git, failing closed: a git error is a guard failure, never
+    silently empty output (board #428/#430 — bogus BASE/HEAD SHAs used
+    to print '0 changed files' and exit 0)."""
+    out = subprocess.run(
         ["git", *args], cwd=ROOT, capture_output=True, text=True, check=False
-    ).stdout
+    )
+    if out.returncode != 0:
+        fail(
+            f"git {' '.join(args)} failed (exit {out.returncode}): "
+            f"{out.stderr.strip()[:200]}"
+        )
+        return ""
+    return out.stdout
 
 
 def fail(msg: str) -> None:
@@ -49,10 +59,22 @@ def warn(msg: str) -> None:
 
 
 def check_test_discovery() -> None:
-    runner = (ROOT / "tests" / "run.luau").read_text()
+    # Match an actual require, not a substring: a comment mentioning
+    # `zzunwired.spec` used to pass without wiring the spec (board
+    # #428/#430). Strip `--` line comments first so a commented-out
+    # require does not count either (run.luau has no `--` in strings).
+    runner = "\n".join(
+        re.sub(r"--.*$", "", line)
+        for line in (ROOT / "tests" / "run.luau").read_text().splitlines()
+    )
     for spec in sorted((ROOT / "tests").glob("*.spec.luau")):
         stem = spec.name[: -len(".luau")]
-        if stem not in runner:
+        pattern = (
+            r"require\s*\(\s*[\"']\./"
+            + re.escape(stem)
+            + r"(?:\.luau)?[\"']\s*\)"
+        )
+        if not re.search(pattern, runner):
             fail(
                 f"tests/{spec.name} is not required by tests/run.luau; "
                 "wire it in or the spec silently never runs"
@@ -94,7 +116,19 @@ def check_pr() -> None:
         print("pr-policy: no BASE_SHA/HEAD_SHA (not a PR); PR checks skipped")
         return
     pr_text = os.environ.get("PR_TITLE", "") + "\n" + os.environ.get("PR_BODY", "")
-    merge_base = git("merge-base", base, head).strip() or base
+    # Fail closed on unresolvable refs (e.g. an unfetched fork head):
+    # without this, every diff below errors to empty and the PR guards
+    # pass vacuously (board #428/#430).
+    for label, ref in (("BASE_SHA", base), ("HEAD_SHA", head)):
+        before = len(errors)
+        git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+        if len(errors) > before:
+            fail(f"{label} {ref} does not resolve to a fetched commit")
+            return
+    merge_base = git("merge-base", base, head).strip()
+    if not merge_base:
+        fail(f"no merge-base between BASE_SHA {base} and HEAD_SHA {head}")
+        return
     changed = [
         p for p in git("diff", "--name-only", f"{merge_base}..{head}").splitlines() if p
     ]

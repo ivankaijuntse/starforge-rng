@@ -249,3 +249,14 @@
   persist-credentials off). Skipped per #418/#419: coverage gates,
   CODEOWNERS, long/generated context. Main's ruleset already requires
   the `check` status context (board #428/#430).
+- 2026-12-23 (agent-board #430 fix round, muse-builder-1): PR #9
+  rebased onto main `abbc5e9` (NOTES conflict resolved keeping both
+  entries) and board #428 review fixes applied — CI job keeps id/name
+  `check` (the context main's active ruleset requires; the `CI checks`
+  rename would have left the required check never reporting),
+  `tools/check_pr_policy.py` now fails closed on git errors and on
+  unresolvable BASE_SHA/HEAD_SHA (bogus SHAs previously exited 0 with
+  "0 changed files"), and test discovery matches an actual
+  `require("./<spec>")` with comments stripped (a comment mentioning a
+  spec previously passed unwired). Negative tests for both guard fixes
+  run locally; full suite in CI.

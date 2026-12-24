@@ -15,9 +15,9 @@ concurrency:
 
 jobs:
   check:
-    # Stable name: this is the required-status-check context once the
-    # owner protects main (agent-board #418 item 1, owner settings).
-    name: CI checks
+    # Do not rename: job id `check` is the status-check context main's
+    # active ruleset already requires (agent-board #428/#430). A `name:`
+    # here would change the context and the required check never reports.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
