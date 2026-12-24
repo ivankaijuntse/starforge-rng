@@ -65,3 +65,15 @@
   cleared on leave) and the placeholder HUD reuses the existing
   `StarforgeHud` on respawn (duplicates destroyed) instead of
   accumulating copies.
+- 2026-12-23 (T4, agent-board #416, muse-builder-3): plot generation +
+  assignment — `src/shared/PlotLayout.luau` pure grid math (64-stud plots
+  on an 80-stud pitch, 4 columns then +Z unbounded, lowest-free-slot
+  reuse, orbit-ring/spawn positions; constants mirror Config and are
+  pinned by `tests/plot.spec.luau`) and
+  `src/server/PlotService.server.luau` builds a code-placed plot per
+  player under `Workspace/StarforgePlots` (base, forge + nameplate,
+  segmented orbit rings radius 10/16, spawn pad), sets
+  `Player.RespawnLocation` + `PlotSlot` attribute, teleports on
+  character spawn, destroys the model and frees the slot on leave. No
+  persistence; clients locate plots via model `SlotIndex`/`OwnerUserId`
+  attributes.

@@ -4,6 +4,7 @@
 
 local runConfigSpec = require("./config.spec")
 local runContractsSpec = require("./contracts.spec")
+local runPlotSpec = require("./plot.spec")
 
-local total = runConfigSpec() + runContractsSpec()
+local total = runConfigSpec() + runContractsSpec() + runPlotSpec()
 print(string.format("starforge tests: %d checks passed", total))
