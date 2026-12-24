@@ -1,0 +1,271 @@
+--!strict
+-- Pure Index / upgrade-shop display math (agent-board #439): collection
+-- entries + completion, mutation index, and upgrade rows (level, next
+-- cost, affordability) from state + Config. No DataModel dependencies so
+-- Lune tests pin it against mock states; Config/state are passed in like
+-- HudMath. Display only — the client never decides currency: buying sends
+-- the track name only (Types.UpgradeRequest) and the server computes the
+-- cost and new level from its own state. Costs shown here use the same
+-- Config formula the server charges (docs/DESIGN.md section 6).
+
+export type TierName =
+	"Common"
+	| "Uncommon"
+	| "Rare"
+	| "Epic"
+	| "Legendary"
+	| "Mythic"
+	| "Cosmic"
+	| "Singularity"
+	| "EventHorizon"
+
+-- Mirrors Types.UpgradeTrack (keep in sync).
+export type TrackName = "RollSpeed" | "Telescope" | "Forge" | "OrbitSlots"
+
+export type TierLike = {
+	name: TierName,
+	displayName: string,
+	weight: number,
+	baseIncomePerSecond: number,
+}
+
+export type BodyLike = {
+	id: string,
+	name: string,
+	tier: TierName,
+	incomeMultiplier: number,
+}
+
+export type MutationLike = {
+	id: string,
+	name: string,
+	oddsPercent: number,
+	incomeMultiplier: number,
+}
+
+export type TrackConfigLike = {
+	id: string,
+	maxLevel: number,
+	baseCost: number?,
+	costGrowth: number?,
+	explicitCosts: { number }?,
+}
+
+export type ConfigLike = {
+	RarityTiers: { TierLike },
+	Bodies: { BodyLike },
+	Mutations: { MutationLike },
+	UpgradeTracks: { TrackConfigLike },
+	BaseRollCooldownSeconds: number,
+	RollCooldownReductionPerLevel: number,
+	MinRollCooldownSeconds: number,
+	StartingOrbitSlots: number,
+	ForgeIncomeMultiplierPerLevel: number,
+	IndexMilestonePercents: { number },
+}
+
+export type StateLike = {
+	stardust: number,
+	ownedBodies: { [string]: { bestMutation: string, timesRolled: number } },
+	upgrades: { rollSpeed: number, telescope: number, forge: number, orbitSlots: number },
+	indexDiscoveries: { [string]: boolean },
+	mutationDiscoveries: { [string]: boolean },
+}
+
+export type IndexEntry = {
+	bodyId: string,
+	-- "???" until discovered (DESIGN section 7 silhouette entry).
+	displayName: string,
+	tier: TierName,
+	tierDisplayName: string,
+	discovered: boolean,
+	-- Tier base income x body multiplier, before mutation/Forge/DM.
+	incomePerSecond: number,
+	bestMutation: string?,
+	timesRolled: number,
+	-- Current effective chance of this body on the next roll, percent:
+	-- tier percent split evenly across the bodies in the tier.
+	oddsPercent: number,
+}
+
+export type MutationEntry = {
+	id: string,
+	displayName: string,
+	discovered: boolean,
+	oddsPercent: number,
+	incomeMultiplier: number,
+}
+
+export type UpgradeRow = {
+	track: TrackName,
+	displayName: string,
+	effect: string,
+	level: number,
+	maxLevel: number,
+	-- Nil when maxed. Display copy of the server formula; the server
+	-- recomputes and charges its own value on purchase.
+	nextCost: number?,
+	affordable: boolean,
+}
+
+local TRACK_ORDER: { TrackName } = { "RollSpeed", "Telescope", "Forge", "OrbitSlots" }
+
+local TRACK_DISPLAY: { [TrackName]: string } = {
+	RollSpeed = "Roll Speed",
+	Telescope = "Telescope",
+	Forge = "Forge",
+	OrbitSlots = "Orbit Slots",
+}
+
+local PanelMath = {}
+
+local function levelOf(state: StateLike, track: TrackName): number
+	if track == "RollSpeed" then
+		return state.upgrades.rollSpeed
+	elseif track == "Telescope" then
+		return state.upgrades.telescope
+	elseif track == "Forge" then
+		return state.upgrades.forge
+	end
+	return state.upgrades.orbitSlots
+end
+
+-- One entry per Config body, in Config order. `tierPercents` is the
+-- effective per-tier percent (Odds.effectiveOdds percent, keyed by tier
+-- name) so each body shows its current effective odds (DESIGN s7).
+-- Discovered = Index flag set (kept through prestige) or currently owned.
+function PanelMath.indexEntries(
+	state: StateLike,
+	config: ConfigLike,
+	tierPercents: { [string]: number }
+): { IndexEntry }
+	local tierByName: { [string]: TierLike } = {}
+	for _, tier in ipairs(config.RarityTiers) do
+		tierByName[tier.name] = tier
+	end
+	local bodiesInTier: { [string]: number } = {}
+	for _, body in ipairs(config.Bodies) do
+		bodiesInTier[body.tier] = (bodiesInTier[body.tier] or 0) + 1
+	end
+	local entries: { IndexEntry } = {}
+	for _, body in ipairs(config.Bodies) do
+		local tier = tierByName[body.tier]
+		local owned = state.ownedBodies[body.id]
+		local discovered = state.indexDiscoveries[body.id] == true or owned ~= nil
+		local tierPercent = tierPercents[body.tier] or 0
+		table.insert(entries, {
+			bodyId = body.id,
+			displayName = if discovered then body.name else "???",
+			tier = body.tier,
+			tierDisplayName = if tier ~= nil then tier.displayName else body.tier,
+			discovered = discovered,
+			incomePerSecond = (if tier ~= nil then tier.baseIncomePerSecond else 0) * body.incomeMultiplier,
+			bestMutation = if owned ~= nil then owned.bestMutation else nil,
+			timesRolled = if owned ~= nil then owned.timesRolled else 0,
+			oddsPercent = tierPercent / math.max(bodiesInTier[body.tier] or 1, 1),
+		})
+	end
+	return entries
+end
+
+-- Headline completion (DESIGN s7): discovered bodies / total, percent,
+-- plus how many Index milestones that reaches (+2 Luck Points each, s3;
+-- HudMath.luckPoints counts the same milestones from the raw flags).
+function PanelMath.indexCompletion(
+	state: StateLike,
+	config: ConfigLike
+): { discovered: number, total: number, percent: number, milestonesReached: number }
+	local discovered = 0
+	for _, body in ipairs(config.Bodies) do
+		if state.indexDiscoveries[body.id] == true or state.ownedBodies[body.id] ~= nil then
+			discovered += 1
+		end
+	end
+	local total = #config.Bodies
+	local percent = if total > 0 then discovered / total * 100 else 0
+	local milestones = 0
+	for _, milestone in ipairs(config.IndexMilestonePercents) do
+		if percent >= milestone then
+			milestones += 1
+		end
+	end
+	return { discovered = discovered, total = total, percent = percent, milestonesReached = milestones }
+end
+
+-- Mutation Index (DESIGN s7): one entry per Config mutation. Discovered
+-- = flag set, or some owned body's best mutation is this one.
+function PanelMath.mutationEntries(state: StateLike, config: ConfigLike): { MutationEntry }
+	local entries: { MutationEntry } = {}
+	for _, mutation in ipairs(config.Mutations) do
+		local discovered = state.mutationDiscoveries[mutation.id] == true
+		if not discovered then
+			for _, owned in pairs(state.ownedBodies) do
+				if owned.bestMutation == mutation.id then
+					discovered = true
+					break
+				end
+			end
+		end
+		table.insert(entries, {
+			id = mutation.id,
+			displayName = if discovered then mutation.name else "???",
+			discovered = discovered,
+			oddsPercent = mutation.oddsPercent,
+			incomeMultiplier = mutation.incomeMultiplier,
+		})
+	end
+	return entries
+end
+
+local function effectText(state: StateLike, config: ConfigLike, track: TrackName, level: number): string
+	if track == "RollSpeed" then
+		local cooldown = math.max(
+			config.BaseRollCooldownSeconds - level * config.RollCooldownReductionPerLevel,
+			config.MinRollCooldownSeconds
+		)
+		return string.format("roll cooldown %.2fs", cooldown)
+	elseif track == "Telescope" then
+		return string.format("+%d Luck Points", level)
+	elseif track == "Forge" then
+		return string.format("income x%.2f", config.ForgeIncomeMultiplierPerLevel ^ level)
+	end
+	return string.format("%d orbit slots", config.StartingOrbitSlots + level)
+end
+
+-- Upgrade shop rows in display order. Next cost mirrors the server
+-- formula (DESIGN s6): baseCost * costGrowth^level, or the explicit
+-- per-slot list for OrbitSlots; nil at max level. Unknown tracks in
+-- Config are skipped; a missing track config yields no row.
+function PanelMath.upgradeRows(state: StateLike, config: ConfigLike): { UpgradeRow }
+	local byId: { [string]: TrackConfigLike } = {}
+	for _, track in ipairs(config.UpgradeTracks) do
+		byId[track.id] = track
+	end
+	local rows: { UpgradeRow } = {}
+	for _, track in ipairs(TRACK_ORDER) do
+		local trackConfig = byId[track]
+		if trackConfig ~= nil then
+			local level = levelOf(state, track)
+			local nextCost: number? = nil
+			if level < trackConfig.maxLevel then
+				if trackConfig.explicitCosts ~= nil then
+					nextCost = trackConfig.explicitCosts[level + 1]
+				elseif trackConfig.baseCost ~= nil and trackConfig.costGrowth ~= nil then
+					nextCost = trackConfig.baseCost * trackConfig.costGrowth ^ level
+				end
+			end
+			table.insert(rows, {
+				track = track,
+				displayName = TRACK_DISPLAY[track],
+				effect = effectText(state, config, track, level),
+				level = level,
+				maxLevel = trackConfig.maxLevel,
+				nextCost = nextCost,
+				affordable = nextCost ~= nil and state.stardust >= nextCost,
+			})
+		end
+	end
+	return rows
+end
+
+return PanelMath
