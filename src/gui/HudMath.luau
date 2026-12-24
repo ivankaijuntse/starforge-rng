@@ -46,6 +46,8 @@ export type BodyLike = {
 
 export type MutationLike = {
 	id: string,
+	name: string,
+	oddsPercent: number,
 	incomeMultiplier: number,
 }
 
