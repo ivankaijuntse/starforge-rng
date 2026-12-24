@@ -136,9 +136,10 @@
   players), `get`/`bumpRevision`/`syncPayload` for responses and
   pushes, no private state/revision tables; on leave only this
   service's gate/rate-limit entries clear (Economy/DataService own
-  registry removal). GetState handler ownership: whichever service
-  sets `OnServerInvoke` last wins, and both handlers return the
-  registry `syncPayload`, so the winner does not matter. NotLoaded
+  registry removal). GetState handler ownership: EconomyService
+  solely owns it via `HandlerCore.newGetStateHandler` (1s throttle,
+  handlers.spec-pinned); RollService only get-or-creates the remote
+  and never assigns `OnServerInvoke` (board #467). NotLoaded
   gate: when a `DataService` module is present beside the script
   (dynamic `FindFirstChild` lookup, so this runs before T8 merges),
   rolls gate on `DataService.isLoaded(player)` and return
@@ -160,6 +161,13 @@
   a fresh default state if none exists (progress resets per session);
   T8 removes that default registration, registers the loaded state,
   and must not depend on EconomyService's PlayerRemoving order to save.
+  The GetState/StarforgeUpgrade reject+throttle logic itself is pure
+  in `src/server/HandlerCore.luau` (board #449: injected validators,
+  state lookup, purchase, and clocks; 1s GetState / 0.2s Upgrade
+  per-player intervals, stamp-before-validate, forget on leave) so
+  `tests/handlers.spec.luau` pins malformed rejection, throttling,
+  and per-player isolation headless; the services own only the remote
+  instances, server clocks, and StateSync pushes.
 - Upgrades (T7): `src/server/Upgrades.luau` is the pure purchase/effect
   logic for the four Stardust tracks in the Types contract (RollSpeed,
   Telescope, Forge, OrbitSlots; Auto-Roll is a milestone/pass, not a
@@ -396,6 +404,17 @@
   `tests/prestige.spec.luau` pins the gain curve, locked no-mutation,
   reset/keep split, and multiplier agreement. No DM tree purchase
   remote yet.
+- 2026-12-23 (agent-board #449, muse-builder-3): handler-level
+  reject/throttle specs -- GetState (EconomyService) and
+  StarforgeUpgrade (UpgradeService) handler logic extracted unchanged
+  into pure `src/server/HandlerCore.luau` (injected Types validators,
+  PlayerStates lookup, Upgrades.purchase, os.clock/os.time supplied by
+  the services; same 1s/0.2s per-player intervals, validation order,
+  and response shapes), and `tests/handlers.spec.luau` pins malformed
+  rejection (incl. client-supplied fields), repeat-inside-interval
+  throttling with inclusive boundary, other-player isolation,
+  no purchase/push on reject or throttle, NotLoaded/Insufficient
+  pass-through, and forget-on-leave, wired into `tests/run.luau`.
 
 - 2026-12-23 (T5 fix round, agent-board #458, muse-builder-1): PR #11
   merged current main (T6/T7/T9; NOTES/README/run.luau append conflicts
@@ -410,3 +429,12 @@
   cooldown consumption, pinned in RollCore.attemptRoll), and
   mutationDiscoveries now records None so the Mutation Index can reach
   5/5 (roll.spec check added).
+
+- 2026-12-23 (T5 fix round 2, agent-board #467, muse-builder-2): PR #11
+  merged main 70f7dfd (PR #17 handler specs; NOTES conflict kept both
+  entries, tests/run.luau wires both roll.spec and handlers.spec) and
+  dropped RollService's duplicate GetState OnServerInvoke handler per
+  Tier B re-review #465: RollService now only get-or-creates the
+  StarforgeGetState remote; EconomyService/HandlerCore solely owns
+  the handler (1s throttle, handlers.spec-pinned). Get-or-create
+  StateSync + registry pushSync unchanged.

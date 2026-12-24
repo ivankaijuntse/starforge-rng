@@ -9,9 +9,10 @@
 -- core in RollCore.luau beside this script; the client sends empty
 -- intent only and never decides rarity, currency, or ownership.
 --
--- GetState handler ownership: whichever service sets OnServerInvoke
--- last wins (this script or EconomyService). Both handlers return the
--- registry syncPayload, so the winner does not matter.
+-- GetState handler ownership: EconomyService solely owns the handler
+-- (HandlerCore.newGetStateHandler, 1s throttle, handlers.spec-pinned).
+-- This script only get-or-creates the remote and never assigns
+-- OnServerInvoke, so it cannot replace that handler (board #467).
 --
 -- NotLoaded gate (T8 integration): if a DataService module is present
 -- beside this script, roll invokes gate on DataService.isLoaded(player)
@@ -31,7 +32,6 @@ type Gate = RollCore.Gate
 
 local rng = Random.new()
 local gates: { [Player]: Gate } = {}
-local lastGetStateAt: { [Player]: number } = {}
 
 local function getOrCreateEvent(name: string): RemoteEvent
 	local existing = ReplicatedStorage:FindFirstChild(name)
@@ -56,7 +56,7 @@ local function getOrCreateFunction(name: string): RemoteFunction
 end
 
 local stateSync = getOrCreateEvent(Remotes.StateSyncName)
-local getState = getOrCreateFunction(Remotes.GetStateName)
+getOrCreateFunction(Remotes.GetStateName)
 
 local function pushSync(player: Player)
 	PlayerStates.bumpRevision(player)
@@ -64,20 +64,6 @@ local function pushSync(player: Player)
 	if payload ~= nil then
 		stateSync:FireClient(player, payload)
 	end
-end
-
--- request: any is untrusted client input, validated before use.
-getState.OnServerInvoke = function(player: Player, request: any): any
-	local now = os.clock()
-	local last = lastGetStateAt[player]
-	if last ~= nil and now - last < 0.5 then
-		return nil
-	end
-	lastGetStateAt[player] = now
-	if not Types.isEmptyRequest(request) then
-		return nil
-	end
-	return PlayerStates.syncPayload(player, os.time())
 end
 
 -- True when no DataService is present (pre-T8) or the player's save
@@ -137,7 +123,6 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	-- Only this service's gate/rate-limit entries: registry removal is
 	-- owned by Economy/DataService.
 	gates[player] = nil
-	lastGetStateAt[player] = nil
 end)
 
 print("[Starforge] roll service ready")
