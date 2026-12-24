@@ -179,7 +179,10 @@ local Config = {
 	MaxFreeOrbitSlots = 12,
 	MaxOrbitSlotsWithPass = 14,
 	AutoRollUnlockLifetimeRolls = 250,
-	ForgeIncomeMultiplierPerLevel = 1.15,
+	-- Tuned 1.15 -> 1.12 by the #484 balance sim (appendix): with Index
+	-- luck included, shipped pacing beat the #406 targets (first prestige
+	-- 40.6m vs 48m); 1.12 + IndexMilestoneLuckPoints 1 lands at 48.3m.
+	ForgeIncomeMultiplierPerLevel = 1.12,
 
 	-- Luck (#406 section 3): multiplier = 2^(points/10), hard cap 40 points.
 	-- A tier at 0-based index i (Epic = 3) and above has its weight
@@ -189,7 +192,9 @@ local Config = {
 	LuckExponentTierOffset = 2,
 	LuckExponentDivisor = 4,
 	IndexMilestonePercents = { 25, 50, 75, 100 },
-	IndexMilestoneLuckPoints = 2,
+	-- +1 per milestone (was +2; #484 sim: Index luck was unmodeled in the
+	-- #406 appendix bot and sped rarity pacing ~2x at Mythic/Cosmic).
+	IndexMilestoneLuckPoints = 1,
 	PrestigeLuckPointsPerBigBang = 1,
 	PrestigeLuckPointsMax = 5,
 	SupernovaLuckPoints = 5,
