@@ -78,3 +78,18 @@
   GetState/StateSync are bound when the server creates them (handlers
   land in later tasks), stale revisions dropped; display only, the
   client never decides rarity/currency/ownership.
+- 2026-12-23 (T11, agent-board #417, muse-builder-2): HUD + roll UI —
+  `src/gui/Hud.luau` code-generated HUD (Stardust +/sec, shards/DM, pity
+  counters, base -> effective odds panel with mutation odds, reveal
+  line, roll button), wired in `src/gui/init.client.luau` (respawn
+  reuse kept): roll intent only via `StarforgeRoll`, reveal by tier
+  with mutation/new-discovery/duplicate/shard extras, cooldown
+  countdown from the server response. Pure display math in
+  `src/gui/HudMath.luau` (luck points from Telescope/Index/DM-tree/
+  prestiges, luck + soft/hard pity effective odds summing to 100,
+  income estimate, cooldown), pinned by `tests/hud.spec.luau`.
+  Reference: remotes bind when the server creates them (handlers land
+  in later tasks; button disabled with status until then), temporary
+  Supernova luck is excluded from displayed odds and the panel says
+  so, T3's shared Odds module should replace HudMath when it lands;
+  display only, the server decides every outcome.
