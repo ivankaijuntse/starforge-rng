@@ -3,6 +3,7 @@
 -- a failed assert exits nonzero and fails CI.
 
 local runConfigSpec = require("./config.spec")
+local runContractsSpec = require("./contracts.spec")
 
-local total = runConfigSpec()
+local total = runConfigSpec() + runContractsSpec()
 print(string.format("starforge tests: %d checks passed", total))
