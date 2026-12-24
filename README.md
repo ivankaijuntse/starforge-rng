@@ -33,9 +33,14 @@ luck, Forge income, orbit slots); the server computes every cost and
 effect from its own state. The Index panel shows collection completion
 (undiscovered bodies as "???" with their current effective odds) and
 the upgrade shop lists each track's level, effect, and next Stardust
-cost; buying sends the track name only. The client sends intent only
-and never decides rarity, currency, cost, or ownership. Remaining
-gameplay tasks build on this.
+cost; buying sends the track name only. Prestige (T9, Big Bang)
+unlocks at 100M Stardust earned in a run: a server preview shows the
+exact Dark Matter gain (floor of sqrt(run / 25M)) before a confirmed
+reset of Stardust, bodies, and upgrade levels, keeping the Index, pity
+counters, shards, and Dark Matter tree; unspent Dark Matter multiplies
+income by 1.2 each. The client sends intent only and never decides
+rarity, currency, cost, or ownership. Remaining gameplay tasks build
+on this.
 
 ## Layout
 
