@@ -79,6 +79,12 @@
   `rokit install`, StyLua check, Selene, Rojo sourcemap, luau-lsp analyze
   with fetched Roblox definitions (not committed), Lune headless tests,
   Rojo build uploaded as an artifact. CI never publishes.
+- Orbit display (T10): `src/client/OrbitRenderer.client.luau` renders
+  server state only (GetState/StateSync, bound when handlers land);
+  visual params come from `src/shared/RarityData.luau` so renderer and
+  Index cannot diverge; selection is pure in
+  `src/client/OrbitSelection.luau`. Orbit centre is a first-spawn
+  fixture until T4 plot assignment.
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -120,3 +126,24 @@
   is mirrored locally because exported module types do not resolve
   through that conditional require. `tests/odds.spec.luau` pins the
   #406 s3 luck table and pity boundaries; suite total 238 checks.
+- 2026-12-23 (T10, agent-board #417, muse-builder-2): orbit renderer —
+  `src/client/OrbitRenderer.client.luau` renders the best bodies
+  (slotted set when slotted, else best owned; cap
+  `Config.MaxRenderedBodiesPerPlot`) as primitive spheres on the
+  `Config.OrbitRingRadiiStuds` rings, Ringed cylinder rings, Binary
+  companions, Unstable/Void-touched tints, PointLights on the best
+  `Config.PointLightBestBodies`, capped particles at RarityData rates. Pure
+  selection in `src/client/OrbitSelection.luau`, pinned by
+  `tests/orbit.spec.luau` against mock states. Reference: orbit centre
+  is a mock fixture (first-spawn position) until T4 plot assignment;
+  GetState/StateSync are bound when the server creates them (handlers
+  land in later tasks), stale revisions dropped; display only, the
+  client never decides rarity/currency/ownership.
+- 2026-12-23 (T10 fix round, agent-board #426, muse-builder-2): PR #4
+  updated onto main `fa59df9` (T3): NOTES/test-runner conflicts resolved
+  keeping both T3 and T10 entries/specs; OrbitRenderer now reads
+  diameter/color/material/transparency/ring from
+  `RarityData.bodyById` and particle rate from
+  `RarityData.visualForTier` (mutation tints stay local), halving
+  particle rate when `settings.quality == "Low"` (DESIGN s2); README
+  status updated for the renderer (Codex P1 triage).
