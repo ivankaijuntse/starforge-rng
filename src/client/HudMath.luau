@@ -169,6 +169,25 @@ function HudMath.formatNumber(value: number): string
 	return string.format("%.2f%s", if value < 0 then -scaled else scaled, suffixes[index])
 end
 
+export type RevealOdds = {
+	displayPercent: number, -- exaggerated percent shown on the reveal
+	oneIn: number, -- 100 / displayPercent, for "1 in X" text
+}
+
+-- Reveal odds for Rare+ rolls (agent-board #497, owner dispatch):
+-- the displayed odds are exaggerated to look 10x rarer than the true
+-- base tier percent (presentation only -- true odds, luck, and pity
+-- are unchanged; disclosed in NOTES.md). Common/Uncommon reveals
+-- show no odds (nil). Pure so tests pin the exaggeration factor and
+-- the Rare threshold; the controller only formats the result.
+function HudMath.revealOdds(tierRank: number, trueTierPercent: number): RevealOdds?
+	if tierRank < 3 or trueTierPercent <= 0 then
+		return nil
+	end
+	local displayPercent = trueTierPercent / 10
+	return { displayPercent = displayPercent, oneIn = 100 / displayPercent }
+end
+
 export type RevealProfile = {
 	seconds: number, -- pop-in tween duration
 	fromSize: number,

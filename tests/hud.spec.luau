@@ -157,6 +157,23 @@ local function run(): number
 	check(HudMath.revealProfile(99, 1).toSize == horizon.toSize, "rank above 9 clamps to top band")
 	check(approx(HudMath.revealProfile(5, 2).seconds, 2.8), "reveal seconds scale with base")
 
+	-- Reveal odds (#497): no odds below Rare; Rare+ display is
+	-- exaggerated 10x rarer than the true base tier percent
+	-- (presentation only -- Odds/Config true odds untouched, pinned
+	-- above), oneIn is the reciprocal for "1 in X" text.
+	check(HudMath.revealOdds(1, 55) == nil, "common reveal shows no odds")
+	check(HudMath.revealOdds(2, 27) == nil, "uncommon reveal shows no odds")
+	check(HudMath.revealOdds(3, 0) == nil, "zero percent shows no odds")
+	local rareOdds = HudMath.revealOdds(3, Config.RarityTiers[3].weight / 10_000)
+	check(rareOdds ~= nil and approx(rareOdds.displayPercent, 1.2), "rare reveal odds exaggerated 12% -> 1.2%")
+	check(rareOdds ~= nil and approx(rareOdds.oneIn, 100 / 1.2), "rare reveal oneIn reciprocal")
+	local horizonOdds = HudMath.revealOdds(9, Config.RarityTiers[9].weight / 10_000)
+	check(
+		horizonOdds ~= nil and approx(horizonOdds.displayPercent, 0.00001) and approx(horizonOdds.oneIn, 10_000_000),
+		"event horizon reveal odds exaggerated 0.0001% -> 0.00001%"
+	)
+	check(approx(base[3].displayPercent, 12), "true rare odds unchanged by reveal exaggeration")
+
 	return checks
 end
 
