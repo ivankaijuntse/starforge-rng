@@ -109,6 +109,31 @@
   roll cooldown countdown is deadline-based
   (`HudMath.cooldownRemaining`), and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
+- Index + upgrade shop (agent-board #439): code-generated panels in
+  `src/client/Panels.luau` (INDEX/UPGRADES toggles, one panel open at a
+  time, rows created once and reused across StateSync pushes), pure
+  display math in `src/client/PanelMath.luau` (Config/state injected
+  like HudMath; `tests/panels.spec.luau` pins it). Index shows
+  completion % + progress bar + milestones, undiscovered bodies as
+  "???" with tier + current effective per-body odds (tier percent from
+  `Odds.effectiveOdds` split evenly across the tier's bodies;
+  `displayOddsPercent` allocates 4-decimal rounding residuals across
+  body entries by largest remainder, like `Odds` displayPercent, so
+  displayed per-body odds sum to exactly 100.0000% -- #471),
+  discovered rows add income/best mutation/times rolled, plus the
+  5-entry Mutation Index. Discovered = Index/mutation flag set or
+  currently owned (flags survive prestige). Shop rows show level/max,
+  current effect (OrbitSlots mirrors server `Upgrades.orbitSlotCount`
+  without the +2 pass: DM StartSlots8/SlotAndTelescopeStart starting
+  bonuses + purchased levels, capped at the 12 free cap -- #471), and
+  next cost via the same Config formula the server
+  charges (baseCost x costGrowth^level; explicit OrbitSlots list);
+  buying sends the track name only over `StarforgeUpgrade`, bound when
+  the remote appears (buttons inert until then / while a purchase is
+  in flight / when unaffordable or maxed), and the response state or
+  error code is surfaced on the HUD status line. Client never decides
+  currency, cost, or level. `PanelMath.StateLike` mirrors
+  `Types.Mutation` so a real PlayerState passes the luau-lsp pass.
 - Roll (T5): `src/server/RollService.server.luau` is the
   server-authoritative roll handler wiring; the pure core is
   `src/server/RollCore.luau` (ModuleScript, since a .server Script
@@ -394,6 +419,16 @@
   section 9, 12 to 14) instead of only raising the cap, with the
   pinned test updated; Upgrades.StateLike mirrors Types.DmTreeNode
   for the post-#424 CI luau-lsp pass over tests/.
+- 2026-12-23 (agent-board #439, muse-builder-2): client Index +
+  upgrade shop UI against the T2 contract — pure
+  `src/client/PanelMath.luau` (index entries/completion/milestones,
+  mutation index, upgrade rows with server-formula next costs and
+  affordability), code-generated `src/client/Panels.luau` (toggles,
+  completion progress bar, reused rows), wired in
+  `HudController.client.luau` (renders from the same state/effective
+  odds as the HUD; Upgrade remote bound when it appears, track-name-only
+  intent, response state/error surfaced). `tests/panels.spec.luau`
+  wired into the Lune runner. Reference section updated above.
 - 2026-12-23 (T9, agent-board #440, muse-builder-3): prestige Big Bang
   -- pure `src/server/Prestige.luau` (eligibility at 100M run Stardust,
   DM gain floor(sqrt(run/25M)) with locked/corrupt totals gaining 0,
@@ -415,6 +450,13 @@
   throttling with inclusive boundary, other-player isolation,
   no purchase/push on reject or throttle, NotLoaded/Insufficient
   pass-through, and forget-on-leave, wired into `tests/run.luau`.
+- 2026-12-23 (agent-board #471, muse-builder-2): PR #18 fix round for
+  review #468 -- PanelMath per-body Index odds now carry
+  `displayOddsPercent` (largest-remainder allocation across bodies,
+  displayed sum pinned at exactly 100.0000% fresh and at luck 10/40;
+  Panels renders it) and the shop OrbitSlots effect mirrors server
+  `Upgrades.orbitSlotCount` free-cap/DM starting-slot logic
+  (`StateLike.dmTree` / `ConfigLike.MaxFreeOrbitSlots` added).
 
 - 2026-12-23 (T5 fix round, agent-board #458, muse-builder-1): PR #11
   merged current main (T6/T7/T9; NOTES/README/run.luau append conflicts

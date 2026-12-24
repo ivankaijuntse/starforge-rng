@@ -32,7 +32,11 @@ updates over StateSync; rolls, income, and upgrades all operate on
 the one PlayerStates registry state. Upgrades (T7) are purchasable
 with Stardust over a validated, rate-limited remote (roll speed,
 Telescope luck, Forge income, orbit slots); the server computes every
-cost and effect from its own state. Prestige (T9, Big Bang) unlocks
+cost and effect from its own state. The Index panel shows collection
+completion (undiscovered bodies as "???" with their current effective
+odds) and the upgrade shop lists each track's level, effect, and next
+Stardust cost; buying sends the track name only. Prestige (T9, Big
+Bang) unlocks
 at 100M Stardust earned in a run: a server preview shows the exact
 Dark Matter gain (floor of sqrt(run / 25M)) before a confirmed reset
 of Stardust, bodies, and upgrade levels, keeping the Index, pity
@@ -41,7 +45,7 @@ multiplies income by 1.2 each. Until DataStore persistence (T8)
 lands, player state is a fresh default each session, so rejoining
 resets progress for now; the orbit centre is still a first-spawn
 fixture until wired to the assigned plot. The client sends roll
-intent only and never decides rarity, currency, or ownership.
+intent only and never decides rarity, currency, cost, or ownership.
 Remaining gameplay tasks build on this.
 
 ## Layout
