@@ -159,6 +159,10 @@ local function run(): number
 	check(approx(boosted.stardust, 13), "boosted tick credits balance")
 	local solo = stateWith({ "dust-comet" })
 	check(approx(Economy.tick(solo, Config, 10), 10), "tick without friend count is unboosted")
+	-- Casts to any: HudMath takes its own structural StateLike/ConfigLike
+	-- duplicates (client-side, union-typed tier/mutation/dmTree names),
+	-- which the strict checker will not accept Types.PlayerState and the
+	-- Config module as, even though every field read matches at runtime.
 	check(
 		approx(
 			Economy.incomePerSecond(boosted, Config) * Economy.friendBoostMultiplier(2, Config),
