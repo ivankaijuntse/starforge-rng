@@ -266,8 +266,15 @@ local function buildLeaderboards(model: Model, player: Player, center: { x: numb
 		panel.Parent = model
 		labels[board.key] = signLabel(panel, board.title .. "\n-", UDim2.fromOffset(300, 150), 0, board.accent)
 	end
+	-- Gate on destruction, not Parent: buildPlot parents the model only
+	-- after buildLeaderboards returns, so task.spawn resuming here would
+	-- see Parent == nil and exit before the first refresh (#531).
+	local destroyed = false
+	model.Destroying:Connect(function()
+		destroyed = true
+	end)
 	task.spawn(function()
-		while model.Parent ~= nil do
+		while not destroyed do
 			local state = PlayerStates.get(player)
 			if typeof(state) == "table" then
 				local bestName: string? = nil
