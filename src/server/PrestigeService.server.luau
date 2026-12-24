@@ -8,6 +8,9 @@
 -- Dark Matter gain, and the reset all come from the server's
 -- PlayerStates copy (AGENTS.md: never trust client amounts).
 -- Successful prestiges push StateSync so HUD/Index render server truth.
+-- Preview/confirm gate on DataService.isLoaded (T14, agent-board
+-- #483): a lock-lost session keeps its registry state until leave, and
+-- prestige must not reset/grant on a save it no longer owns.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +19,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 local Types = require(ReplicatedStorage:WaitForChild("Types"))
 
+local DataService = require(script.Parent:WaitForChild("DataService"))
 local HandlerCore = require(script.Parent:WaitForChild("HandlerCore"))
 local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
 local Prestige = require(script.Parent:WaitForChild("Prestige"))
@@ -53,6 +57,7 @@ local prestige = getOrCreateFunction(Remotes.PrestigeName)
 -- rate-limit the confirm after it.
 local previewHandler = HandlerCore.newPrestigePreviewHandler({
 	isEmptyRequest = Types.isEmptyRequest,
+	isLoaded = DataService.isLoaded,
 	getState = PlayerStates.get,
 	preview = function(state: any)
 		return Prestige.preview(state, Config)
@@ -61,6 +66,7 @@ local previewHandler = HandlerCore.newPrestigePreviewHandler({
 
 local prestigeHandler = HandlerCore.newPrestigeHandler({
 	isPrestigeRequest = Types.isPrestigeRequest,
+	isLoaded = DataService.isLoaded,
 	getState = PlayerStates.get,
 	applyPrestige = function(state: any)
 		return Prestige.applyPrestige(state, Config)

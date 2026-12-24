@@ -100,6 +100,11 @@ local RollCore = {
 }
 
 local function clampLevel(level: number, maxLevel: number): number
+	-- NaN level (corrupt state) clamps to 0, never a NaN cooldown that
+	-- remaining > 0 would wave through as no cooldown (#483).
+	if level ~= level then
+		return 0
+	end
 	return math.clamp(math.floor(level), 0, maxLevel)
 end
 

@@ -68,7 +68,7 @@ local Prestige = {}
 -- 2.5B -> 10. Below the unlock the gain is 0 (locked, whatever the bare
 -- formula would give), and corrupt totals (negative, NaN) gain nothing.
 function Prestige.darkMatterGainForRun(runStardust: number, config: ConfigLike): number
-	if runStardust ~= runStardust or runStardust < config.PrestigeUnlockRunStardust then
+	if runStardust ~= runStardust or runStardust == math.huge or runStardust < config.PrestigeUnlockRunStardust then
 		return 0
 	end
 	if config.PrestigeDarkMatterDivisor <= 0 then
@@ -78,7 +78,8 @@ function Prestige.darkMatterGainForRun(runStardust: number, config: ConfigLike):
 end
 
 function Prestige.canPrestige(state: StateLike, config: ConfigLike): boolean
-	return state.lifetime.stardustThisRun >= config.PrestigeUnlockRunStardust
+	local runStardust = state.lifetime.stardustThisRun
+	return runStardust == runStardust and runStardust ~= math.huge and runStardust >= config.PrestigeUnlockRunStardust
 end
 
 -- Exact preview the confirm dialog shows before the player commits
@@ -98,7 +99,12 @@ end
 -- same factor to ticked income; tests/prestige.spec.luau pins the two
 -- in agreement so the previewed bonus is the bonus actually paid.
 function Prestige.incomeMultiplier(state: StateLike, config: ConfigLike): number
-	return (1 + config.UnspentDarkMatterIncomeBonus) ^ math.max(state.darkMatter, 0)
+	-- Corrupt NaN/inf Dark Matter earns no bonus (#483).
+	local darkMatter = state.darkMatter
+	if darkMatter ~= darkMatter or darkMatter == math.huge then
+		darkMatter = 0
+	end
+	return (1 + config.UnspentDarkMatterIncomeBonus) ^ math.max(darkMatter, 0)
 end
 
 -- Big Bang. On success, resets (#406 section 8): Stardust, owned and

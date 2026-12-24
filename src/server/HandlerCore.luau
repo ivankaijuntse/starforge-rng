@@ -14,9 +14,11 @@
 -- agent-board #466) sits after validation and before any payload,
 -- state lookup, or purchase for GetState/Upgrade: a player whose save
 -- has not loaded (or whose lock was lost) gets nil / NotLoaded with no
--- mutation, never a pre-load default. Prestige handlers take no
--- isLoaded gate: DataService is the sole registrar, so PlayerStates.get
--- reads nil pre-load and they already return nil / NotLoaded.
+-- mutation, never a pre-load default. Prestige preview/confirm take
+-- the same gate (T14, agent-board #483): pre-load PlayerStates.get
+-- already reads nil, but a lock-lost session keeps its registry state
+-- until PlayerRemoving, so without the gate prestige could still
+-- reset/grant Dark Matter on a save this session no longer owns.
 --
 -- `any` below is deliberate: requests are untrusted client input
 -- (validators narrow them), keys are Player instances on the server
@@ -80,6 +82,7 @@ export type PrestigePreviewLike = {
 
 export type PrestigePreviewDeps = {
 	isEmptyRequest: (request: any) -> boolean,
+	isLoaded: (key: any) -> boolean,
 	getState: (key: any) -> any,
 	preview: (state: any) -> PrestigePreviewLike,
 }
@@ -92,6 +95,7 @@ export type PrestigeResultLike = {
 
 export type PrestigeDeps = {
 	isPrestigeRequest: (request: any) -> boolean,
+	isLoaded: (key: any) -> boolean,
 	getState: (key: any) -> any,
 	applyPrestige: (state: any) -> PrestigeResultLike,
 	-- Called only after a successful prestige (revision bump +
@@ -197,6 +201,9 @@ function HandlerCore.newPrestigePreviewHandler(deps: PrestigePreviewDeps): Prest
 		if not deps.isEmptyRequest(request) then
 			return nil
 		end
+		if not deps.isLoaded(key) then
+			return nil -- not loaded / lock lost; never preview a stale state
+		end
 		local state = deps.getState(key)
 		if state == nil then
 			return nil
@@ -223,6 +230,9 @@ function HandlerCore.newPrestigeHandler(deps: PrestigeDeps): PrestigeHandler
 		end
 		if not deps.isPrestigeRequest(request) then
 			return { ok = false, error = "InvalidRequest", serverTime = serverTime() }
+		end
+		if not deps.isLoaded(key) then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
 		end
 		local state = deps.getState(key)
 		if state == nil then

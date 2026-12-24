@@ -217,6 +217,9 @@ local function run(): number
 	local prestigeSuccessCalls = 0
 	local previewHandler = HandlerCore.newPrestigePreviewHandler({
 		isEmptyRequest = Types.isEmptyRequest,
+		isLoaded = function(_key: any)
+			return true
+		end,
 		getState = function(key: any)
 			return prestigeStates[key]
 		end,
@@ -227,6 +230,9 @@ local function run(): number
 	})
 	local prestigeHandler = HandlerCore.newPrestigeHandler({
 		isPrestigeRequest = Types.isPrestigeRequest,
+		isLoaded = function(_key: any)
+			return true
+		end,
 		getState = function(key: any)
 			return prestigeStates[key]
 		end,

@@ -121,13 +121,24 @@ function Economy.incomePerSecond(state: StateLike, config: ConfigLike): number
 			total += (tierIncome[body.tier] or 0) * body.incomeMultiplier * mutation
 		end
 	end
-	total *= config.ForgeIncomeMultiplierPerLevel ^ math.max(state.upgrades.forge, 0)
-	total *= (1 + config.UnspentDarkMatterIncomeBonus) ^ math.max(state.darkMatter, 0)
+	-- Corrupt NaN/inf levels/balances earn no multiplier (#483):
+	-- math.max(NaN, 0) is NaN and would poison the balance via tick.
+	local forge = state.upgrades.forge
+	if forge ~= forge or forge == math.huge then
+		forge = 0
+	end
+	local darkMatter = state.darkMatter
+	if darkMatter ~= darkMatter or darkMatter == math.huge then
+		darkMatter = 0
+	end
+	total *= config.ForgeIncomeMultiplierPerLevel ^ math.max(forge, 0)
+	total *= (1 + config.UnspentDarkMatterIncomeBonus) ^ math.max(darkMatter, 0)
 	return total
 end
 
 local function credit(state: StateLike, amount: number)
-	if amount <= 0 then
+	-- NaN amount: amount <= 0 is false, so guard explicitly (#483).
+	if amount ~= amount or amount == math.huge or amount <= 0 then
 		return
 	end
 	state.stardust += amount
@@ -139,10 +150,13 @@ end
 -- Stardust credited (fractional balances are kept; display rounds).
 -- Non-positive elapsed credits nothing.
 function Economy.tick(state: StateLike, config: ConfigLike, elapsedSeconds: number): number
-	if elapsedSeconds <= 0 then
+	if elapsedSeconds ~= elapsedSeconds or elapsedSeconds == math.huge or elapsedSeconds <= 0 then
 		return 0
 	end
 	local gained = Economy.incomePerSecond(state, config) * elapsedSeconds
+	if gained ~= gained or gained == math.huge then
+		return 0
+	end
 	credit(state, gained)
 	return gained
 end
