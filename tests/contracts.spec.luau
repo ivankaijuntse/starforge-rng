@@ -77,6 +77,8 @@ local function run(): number
 	check(Config.EpicSoftPityStartRoll == 30, "Epic soft pity starts at roll 30")
 	check(Config.EpicHardPityRolls == 50, "Epic hard pity at 50")
 	check(Config.LegendaryHardPityRolls == 300, "Legendary hard pity at 300")
+	check(Config.IndexMilestoneLuckPoints == 1, "Index milestones grant +1 luck each (#484 sim)")
+	check(approx(Config.ForgeIncomeMultiplierPerLevel, 1.12), "Forge income x1.12/level (#484 sim)")
 
 	-- Upgrade tracks: levels, formula inputs, explicit slot costs.
 	check(#Config.UpgradeTracks == 4, "four purchasable upgrade tracks")
