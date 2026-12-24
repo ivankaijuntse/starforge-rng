@@ -109,6 +109,43 @@
   roll cooldown countdown is deadline-based
   (`HudMath.cooldownRemaining`), and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
+- Roll (T5): `src/server/RollService.server.luau` is the
+  server-authoritative roll handler wiring; the pure core is
+  `src/server/RollCore.luau` (ModuleScript, since a .server Script
+  cannot be required by tests) with injected random01 +
+  clock, pinned by `tests/roll.spec.luau`): cooldown from RollSpeed
+  (1.00s - 0.075s/level, 0.25s floor, levels clamped), luck points
+  mirroring `HudMath.luckPoints` (Telescope + Index milestones on
+  known bodies + DM LuckPlus2 + Big Bangs, cap 40; Supernova luck not
+  applied yet), EpicPity40, slot capacity (6, DM start-slot nodes,
+  OrbitSlots, cap 12 free), mutation draw, auto-slot (free slot, else
+  replace weakest only when strictly beaten), duplicate salvage
+  (15x Common-Rare / 3x Epic+ body income x rolled mutation) + Epic+
+  Star Shards, better-mutation upgrade in place (never downgrade).
+  `attemptRoll` gates in order: loaded check, 20 invokes/sec rate
+  limit, request shape (`Types.isEmptyRequest`; client
+  rarities/amounts rejected), cooldown; rejections never mutate state
+  or consume the cooldown. Every rolled mutation (including None) is
+  recorded in `mutationDiscoveries`, so the Mutation Index can reach
+  5/5. Wiring (Roblox only; `script` is nil under Lune) creates only
+  `StarforgeRoll` and get-or-creates the shared `StarforgeGetState` +
+  `StarforgeStateSync` (EconomyService pattern: one instance each,
+  registry revision counter shared). State is the one `PlayerStates`
+  registry entry the economy tick and UpgradeService mutate:
+  `registerIfAbsent` default on join (including already-connected
+  players), `get`/`bumpRevision`/`syncPayload` for responses and
+  pushes, no private state/revision tables; on leave only this
+  service's gate/rate-limit entries clear (Economy/DataService own
+  registry removal). GetState handler ownership: EconomyService
+  solely owns it via `HandlerCore.newGetStateHandler` (1s throttle,
+  handlers.spec-pinned); RollService only get-or-creates the remote
+  and never assigns `OnServerInvoke` (board #467). NotLoaded
+  gate: when a `DataService` module is present beside the script
+  (dynamic `FindFirstChild` lookup, so this runs before T8 merges),
+  rolls gate on `DataService.isLoaded(player)` and return
+  ok=false/error=NotLoaded with no mutation and no cooldown or
+  rate-limit consumption. Player state is in-memory per session until
+  T8 DataService persistence: rejoin starts fresh.
 - Economy (T6): `src/server/Economy.luau` is the pure Stardust math
   (slotted-body income x mutation x Forge^level x (1.2)^unspent DM,
   tick crediting, offline 60% of rate with 5-minute minimum and
@@ -310,6 +347,17 @@
   `require("./<spec>")` with comments stripped (a comment mentioning a
   spec previously passed unwired). Negative tests for both guard fixes
   run locally; full suite in CI.
+- 2026-12-23 (T5, agent-board #436, muse-builder-2): roll system —
+  `src/server/RollService.server.luau` + `RollCore.luau` server-authoritative roll
+  (cooldown + speed upgrade, luck/pity via shared `Odds`, mutation
+  draw, discovery/ownership, duplicate salvage + shards, auto-slot,
+  reveal payload per T2 `RollOutcome`), gated by a 20/sec invoke rate
+  limit, exact-shape request validation, and the roll cooldown;
+  creates `StarforgeRoll`/`StarforgeGetState`/`StarforgeStateSync`
+  so the T11 HUD binds and rolls in-session. State is in-memory per
+  session until T8 DataStore (rejoin resets). Pure core pinned by
+  `tests/roll.spec.luau` wired into the Lune runner; README status
+  updated.
 - 2026-12-23 (T6, agent-board #437, muse-builder-3): stardust tick +
   offline gains — pure `src/server/Economy.luau` (slotted income with
   mutation/Forge/Dark Matter multipliers, corrupt-slotting guards,
@@ -367,3 +415,26 @@
   throttling with inclusive boundary, other-player isolation,
   no purchase/push on reject or throttle, NotLoaded/Insufficient
   pass-through, and forget-on-leave, wired into `tests/run.luau`.
+
+- 2026-12-23 (T5 fix round, agent-board #458, muse-builder-1): PR #11
+  merged current main (T6/T7/T9; NOTES/README/run.luau append conflicts
+  kept both sides) and integrated with the PlayerStates registry per
+  Tier B review #448: RollService has no private state/revision tables
+  (registerIfAbsent on join incl. already-connected, registry
+  get/bumpRevision/syncPayload, leave clears only gate/rate-limit),
+  GetState/StateSync are get-or-created shared remotes (StarforgeRoll
+  is the only new one; both GetState handlers return the registry
+  syncPayload so last-writer-wins is harmless), rolls gate on a
+  dynamically-found DataService.isLoaded (NotLoaded, no mutation or
+  cooldown consumption, pinned in RollCore.attemptRoll), and
+  mutationDiscoveries now records None so the Mutation Index can reach
+  5/5 (roll.spec check added).
+
+- 2026-12-23 (T5 fix round 2, agent-board #467, muse-builder-2): PR #11
+  merged main 70f7dfd (PR #17 handler specs; NOTES conflict kept both
+  entries, tests/run.luau wires both roll.spec and handlers.spec) and
+  dropped RollService's duplicate GetState OnServerInvoke handler per
+  Tier B re-review #465: RollService now only get-or-creates the
+  StarforgeGetState remote; EconomyService/HandlerCore solely owns
+  the handler (1s throttle, handlers.spec-pinned). Get-or-create
+  StateSync + registry pushSync unchanged.
