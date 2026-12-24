@@ -75,7 +75,13 @@ getState.OnServerInvoke = function(player: Player, request: any): any
 	return PlayerStates.syncPayload(player, os.time())
 end
 
-Players.PlayerAdded:Connect(function(player: Player)
+-- Join handler, also run below for players already connected before
+-- this script's WaitForChild yields finished (Studio solo / fast join):
+-- PlayerAdded alone would never fire for them, leaving GetState nil and
+-- the tick skipping them all session. Idempotent if run twice for one
+-- player: registerIfAbsent keeps the first state and applyOffline
+-- stamps lastSeenAt, so a second run credits a zero absence.
+local function onPlayerAdded(player: Player)
 	PlayerStates.registerIfAbsent(player, Types.defaultPlayerState())
 	local state = PlayerStates.get(player)
 	local quote = Economy.applyOffline(state, Config, os.time())
@@ -91,7 +97,12 @@ Players.PlayerAdded:Connect(function(player: Player)
 	end
 	PlayerStates.bumpRevision(player)
 	pushState(player)
-end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	local state = PlayerStates.get(player)

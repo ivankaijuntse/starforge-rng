@@ -286,3 +286,13 @@
   headline incomes, offline boundaries, registry behavior, and
   server/HUD income agreement. No persistence yet (T8): default state
   per session until DataStore registers loaded state.
+- 2026-12-23 (T6 fix round, agent-board #445, muse-builder-3): PR #10
+  rebased onto main `10368ad` (NOTES append conflict resolved keeping
+  both entries); EconomyService join handler extracted and also run
+  for `Players:GetPlayers()`, so players connected before the script's
+  WaitForChild yields finish (Studio solo) get state registered
+  instead of GetState nil / tick-skipped all session (mirrors
+  PlotService; registerIfAbsent + applyOffline keep it idempotent).
+  Economy.StateLike now mirrors Types.Mutation/DmTreeNode unions so
+  the post-#424 CI luau-lsp pass over tests/ accepts a real
+  PlayerState.

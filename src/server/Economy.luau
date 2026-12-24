@@ -55,13 +55,27 @@ export type ConfigLike = {
 	OfflineMinAbsenceSeconds: number,
 }
 
+-- Mirrors Types.Mutation / Types.DmTreeNode exactly (keep in sync):
+-- string indexers here would reject a real PlayerState under strict
+-- typechecking of tests/ (CI since board #424).
+export type MutationName = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouched"
+
+export type DmTreeNodeName =
+	"StartSlots8"
+	| "LuckPlus2"
+	| "AutoRollStart"
+	| "EpicPity40"
+	| "ForgeStart3"
+	| "OfflineCap16h"
+	| "SlotAndTelescopeStart"
+
 -- Structural subset of Types.PlayerState (schema v1) this module reads
 -- and mutates. The full state table is passed in and mutated in place.
 export type StateLike = {
 	stardust: number,
 	darkMatter: number,
-	dmTree: { [string]: number },
-	ownedBodies: { [string]: { bestMutation: string, timesRolled: number } },
+	dmTree: { [DmTreeNodeName]: number },
+	ownedBodies: { [string]: { bestMutation: MutationName, timesRolled: number } },
 	slottedBodyIds: { string },
 	upgrades: { rollSpeed: number, telescope: number, forge: number, orbitSlots: number },
 	lifetime: { rolls: number, stardustThisRun: number, stardustAllTime: number, prestiges: number },
