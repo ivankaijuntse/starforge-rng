@@ -277,20 +277,12 @@ function Panels.renderUpgrades(
 		else
 			costLine = string.format("Next: %s Stardust (not enough)", formatNumber(row.nextCost))
 		end
-		button.Text = string.format(
-			"%s  Lv %d/%d\n%s\n%s",
-			row.displayName,
-			row.level,
-			row.maxLevel,
-			row.effect,
-			costLine
-		)
+		button.Text =
+			string.format("%s  Lv %d/%d\n%s\n%s", row.displayName, row.level, row.maxLevel, row.effect, costLine)
 		local active = buyEnabled and row.affordable
 		button.Active = active
 		button.AutoButtonColor = active
-		button.BackgroundColor3 = if active
-			then Color3.fromRGB(45, 120, 80)
-			else Color3.fromRGB(50, 45, 110)
+		button.BackgroundColor3 = if active then Color3.fromRGB(45, 120, 80) else Color3.fromRGB(50, 45, 110)
 		button:SetAttribute("BuyTrack", row.track)
 	end
 	for index = #rows + 1, #refs.upgradeButtons do
