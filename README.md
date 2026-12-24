@@ -61,7 +61,9 @@ primitives only (agent-board #498): bright per-rarity accent colors, floating
 name/tier titles from Rare up, neon aura discs and circling orbs scaling with
 rarity, rising particles, an expanding rarity-colored reveal ring from Epic
 up, and forge aura discs/sparks with neon-capped corner pillars on each plot.
-The game version (`Config.Version`, bumped with every
+A NEXT-goal bar under the luck line always shows the nearest goal
+(next upgrade level, Index milestone, Big Bang or Auto-Roll unlock)
+with exact progress. The game version (`Config.Version`, bumped with every
 merged change) shows in the bottom-right corner. Remaining gameplay
 tasks build on this.
 

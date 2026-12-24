@@ -9,6 +9,8 @@ export type HudRefs = {
 	screenGui: ScreenGui,
 	stardustLabel: TextLabel,
 	luckLabel: TextLabel,
+	nextGoalLabel: TextLabel,
+	nextGoalFill: Frame,
 	oddsLabel: TextLabel,
 	revealLabel: TextLabel,
 	revealBackdrop: Frame,
@@ -77,8 +79,8 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	screenGui.Name = "StarforgeHud"
 	screenGui.ResetOnSpawn = false
 
-	backdrop(screenGui, "TopBackdrop", UDim2.fromScale(0.5, 0.015), UDim2.fromScale(0.64, 0.175), 0.35, true)
-	backdrop(screenGui, "OddsBackdrop", UDim2.fromScale(0.16, 0.195), UDim2.fromScale(0.32, 0.45), 0.35, true)
+	backdrop(screenGui, "TopBackdrop", UDim2.fromScale(0.5, 0.015), UDim2.fromScale(0.64, 0.225), 0.35, true)
+	backdrop(screenGui, "OddsBackdrop", UDim2.fromScale(0.16, 0.25), UDim2.fromScale(0.32, 0.4), 0.35, true)
 	local revealBackdrop =
 		backdrop(screenGui, "RevealBackdrop", UDim2.fromScale(0.5, 0.615), UDim2.fromScale(0.84, 0.09), 1, false)
 
@@ -114,7 +116,37 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	local luckLabel = label(screenGui, "Luck", UDim2.fromScale(0.5, 0.14), UDim2.fromScale(0.6, 0.04), 15)
 	luckLabel.Text = "Luck: -"
 
-	local oddsLabel = label(screenGui, "Odds", UDim2.fromScale(0.16, 0.2), UDim2.fromScale(0.3, 0.42), 14)
+	-- NEXT-goal bar (#522): nearest goal label + progress fill, always
+	-- visible under the luck line; controller sets text/fill/color.
+	local nextGoalLabel = label(screenGui, "NextGoal", UDim2.fromScale(0.5, 0.175), UDim2.fromScale(0.6, 0.035), 14)
+	nextGoalLabel.Text = "NEXT: -"
+	local nextGoalBar = Instance.new("Frame")
+	nextGoalBar.Name = "NextGoalBar"
+	nextGoalBar.AnchorPoint = Vector2.new(0.5, 0)
+	nextGoalBar.Position = UDim2.fromScale(0.5, 0.212)
+	nextGoalBar.Size = UDim2.fromScale(0.5, 0.016)
+	nextGoalBar.BackgroundColor3 = Color3.fromRGB(30, 36, 60)
+	nextGoalBar.BackgroundTransparency = 0.25
+	nextGoalBar.BorderSizePixel = 0
+	nextGoalBar.ZIndex = 2
+	nextGoalBar.Parent = screenGui
+	local barCorner = Instance.new("UICorner")
+	barCorner.CornerRadius = UDim.new(0.5, 0)
+	barCorner.Parent = nextGoalBar
+	local nextGoalFill = Instance.new("Frame")
+	nextGoalFill.Name = "NextGoalFill"
+	nextGoalFill.AnchorPoint = Vector2.new(0, 0.5)
+	nextGoalFill.Position = UDim2.fromScale(0, 0.5)
+	nextGoalFill.Size = UDim2.fromScale(0, 1)
+	nextGoalFill.BackgroundColor3 = Color3.fromRGB(90, 200, 255)
+	nextGoalFill.BorderSizePixel = 0
+	nextGoalFill.ZIndex = 3
+	nextGoalFill.Parent = nextGoalBar
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.CornerRadius = UDim.new(0.5, 0)
+	fillCorner.Parent = nextGoalFill
+
+	local oddsLabel = label(screenGui, "Odds", UDim2.fromScale(0.16, 0.255), UDim2.fromScale(0.3, 0.38), 14)
 	oddsLabel.AnchorPoint = Vector2.new(0.5, 0)
 	oddsLabel.Font = Enum.Font.Code
 	oddsLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -178,6 +210,8 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 		screenGui = screenGui,
 		stardustLabel = stardustLabel,
 		luckLabel = luckLabel,
+		nextGoalLabel = nextGoalLabel,
+		nextGoalFill = nextGoalFill,
 		oddsLabel = oddsLabel,
 		revealLabel = revealLabel,
 		revealBackdrop = revealBackdrop,
