@@ -158,6 +158,22 @@ local function run(): number
 	local payload = PlayerStates.syncPayload(key, now)
 	check(payload ~= nil and payload.state == second and payload.serverTime == now, "sync payload shape")
 	check(payload ~= nil and payload.revision == 1, "sync payload revision")
+	-- Welcome Back offline earnings (#525): absent until set, zero
+	-- amounts never recorded, payload carries amount + credited time.
+	check(payload ~= nil and payload.offlineEarnings == nil, "no offline earnings by default")
+	PlayerStates.setOfflineEarnings(key, 0, 3600)
+	local zeroPayload = PlayerStates.syncPayload(key, now)
+	check(zeroPayload ~= nil and zeroPayload.offlineEarnings == nil, "zero offline amount not recorded")
+	PlayerStates.setOfflineEarnings(key, 1234, 7200)
+	local welcomePayload = PlayerStates.syncPayload(key, now)
+	check(
+		welcomePayload ~= nil
+			and welcomePayload.offlineEarnings ~= nil
+			and welcomePayload.offlineEarnings.amount == 1234
+			and welcomePayload.offlineEarnings.creditedSeconds == 7200,
+		"offline earnings ride the sync payload"
+	)
+	PlayerStates.setOfflineEarnings({}, 99, 60) -- unknown key: no-op, no error
 	local visited = 0
 	PlayerStates.forEach(function(k, _state)
 		if k == key then
