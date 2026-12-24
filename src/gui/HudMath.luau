@@ -1,0 +1,213 @@
+--!strict
+-- Pure HUD display math (T11, agent-board #417): luck points, base vs
+-- effective odds (luck + pity, DESIGN.md sections 3-4), income/sec and
+-- roll cooldown estimates, number formatting. No DataModel dependencies
+-- so Lune tests pin it against mock states; Config data is passed in.
+-- Display/prediction only — the server decides every outcome, and T3's
+-- shared Odds module should replace this when it lands. Temporary
+-- Supernova luck is server-event state the client cannot see, so it is
+-- excluded here and the odds panel says so.
+
+export type TierName =
+	"Common"
+	| "Uncommon"
+	| "Rare"
+	| "Epic"
+	| "Legendary"
+	| "Mythic"
+	| "Cosmic"
+	| "Singularity"
+	| "EventHorizon"
+
+export type MutationName = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouched"
+
+export type DmTreeNodeName =
+	"StartSlots8"
+	| "LuckPlus2"
+	| "AutoRollStart"
+	| "EpicPity40"
+	| "ForgeStart3"
+	| "OfflineCap16h"
+	| "SlotAndTelescopeStart"
+
+export type TierLike = {
+	name: TierName,
+	displayName: string,
+	weight: number,
+	baseIncomePerSecond: number,
+}
+
+export type BodyLike = {
+	id: string,
+	name: string,
+	tier: TierName,
+	incomeMultiplier: number,
+}
+
+export type MutationLike = {
+	id: string,
+	incomeMultiplier: number,
+}
+
+export type ConfigLike = {
+	RarityTiers: { TierLike },
+	Bodies: { BodyLike },
+	Mutations: { MutationLike },
+	BaseRollCooldownSeconds: number,
+	RollCooldownReductionPerLevel: number,
+	MinRollCooldownSeconds: number,
+	ForgeIncomeMultiplierPerLevel: number,
+	MaxLuckPoints: number,
+	LuckPointsPerDoubling: number,
+	LuckExponentTierOffset: number,
+	LuckExponentDivisor: number,
+	IndexMilestonePercents: { number },
+	IndexMilestoneLuckPoints: number,
+	PrestigeLuckPointsPerBigBang: number,
+	PrestigeLuckPointsMax: number,
+	EpicSoftPityStartRoll: number,
+	EpicSoftPityWeightPerRoll: number,
+	EpicHardPityRolls: number,
+	LegendaryHardPityRolls: number,
+	UnspentDarkMatterIncomeBonus: number,
+}
+
+export type StateLike = {
+	darkMatter: number,
+	dmTree: { [DmTreeNodeName]: number },
+	ownedBodies: { [string]: { bestMutation: MutationName, timesRolled: number } },
+	slottedBodyIds: { string },
+	upgrades: { rollSpeed: number, telescope: number, forge: number, orbitSlots: number },
+	pity: { sinceEpic: number, sinceLegendary: number },
+	indexDiscoveries: { [string]: boolean },
+	lifetime: { rolls: number, stardustThisRun: number, stardustAllTime: number, prestiges: number },
+}
+
+export type TierOdds = {
+	name: string,
+	displayName: string,
+	basePercent: number,
+	effectivePercent: number,
+}
+
+local HudMath = {}
+
+-- Earned luck points visible in state (DESIGN.md section 3): Telescope
+-- levels, Index milestones, DM-tree LuckPlus2 ranks, Big Bangs. Capped.
+function HudMath.luckPoints(state: StateLike, config: ConfigLike): number
+	local points = state.upgrades.telescope
+	local discovered = 0
+	for _, found in pairs(state.indexDiscoveries) do
+		if found then
+			discovered += 1
+		end
+	end
+	local completion = if #config.Bodies > 0 then discovered / #config.Bodies * 100 else 0
+	for _, milestone in ipairs(config.IndexMilestonePercents) do
+		if completion >= milestone then
+			points += config.IndexMilestoneLuckPoints
+		end
+	end
+	points += (state.dmTree.LuckPlus2 or 0) * 2
+	points += math.min(state.lifetime.prestiges * config.PrestigeLuckPointsPerBigBang, config.PrestigeLuckPointsMax)
+	return math.min(points, config.MaxLuckPoints)
+end
+
+-- Base and effective % per tier, each summing to 100. Effective applies
+-- luck scaling (Epic+, index 3, and above), Epic soft pity, and the hard
+-- pity guarantees: at sinceLegendary = LegendaryHardPityRolls - 1 the
+-- next roll is Legendary-or-better, else at sinceEpic =
+-- EpicHardPityRolls - 1 it is Epic-or-better, drawn in proportion to
+-- current effective weights within the guaranteed band.
+function HudMath.tierOdds(state: StateLike, config: ConfigLike): { TierOdds }
+	local luckMultiplier = 2 ^ (HudMath.luckPoints(state, config) / config.LuckPointsPerDoubling)
+	local softPity = 1
+	if state.pity.sinceEpic >= config.EpicSoftPityStartRoll then
+		softPity = 1 + config.EpicSoftPityWeightPerRoll * (state.pity.sinceEpic - (config.EpicSoftPityStartRoll - 1))
+	end
+	local guaranteedFrom = 0 -- 1-based tier index floor, 0 = no guarantee
+	if state.pity.sinceLegendary >= config.LegendaryHardPityRolls - 1 then
+		guaranteedFrom = 5 -- Legendary
+	elseif state.pity.sinceEpic >= config.EpicHardPityRolls - 1 then
+		guaranteedFrom = 4 -- Epic
+	end
+
+	local baseTotal = 0
+	local effectiveWeights: { number } = {}
+	local effectiveTotal = 0
+	for index, tier in ipairs(config.RarityTiers) do
+		baseTotal += tier.weight
+		local weight = tier.weight
+		if index >= 4 then
+			weight *= luckMultiplier ^ (((index - 1) - config.LuckExponentTierOffset) / config.LuckExponentDivisor)
+			weight *= softPity
+		end
+		if guaranteedFrom > 0 and index < guaranteedFrom then
+			weight = 0
+		end
+		effectiveWeights[index] = weight
+		effectiveTotal += weight
+	end
+
+	local odds: { TierOdds } = {}
+	for index, tier in ipairs(config.RarityTiers) do
+		table.insert(odds, {
+			name = tier.name,
+			displayName = tier.displayName,
+			basePercent = tier.weight / baseTotal * 100,
+			effectivePercent = effectiveWeights[index] / effectiveTotal * 100,
+		})
+	end
+	return odds
+end
+
+-- Stardust/sec estimate from slotted bodies: tier base x body x mutation
+-- x Forge^level x (1 + DM bonus)^unspent DM. Server tick is authoritative.
+function HudMath.incomePerSecond(state: StateLike, config: ConfigLike): number
+	local tierIncome: { [TierName]: number } = {}
+	for _, tier in ipairs(config.RarityTiers) do
+		tierIncome[tier.name] = tier.baseIncomePerSecond
+	end
+	local bodyById: { [string]: BodyLike } = {}
+	for _, body in ipairs(config.Bodies) do
+		bodyById[body.id] = body
+	end
+	local mutationMultiplier: { [string]: number } = {}
+	for _, mutation in ipairs(config.Mutations) do
+		mutationMultiplier[mutation.id] = mutation.incomeMultiplier
+	end
+	local total = 0
+	for _, id in ipairs(state.slottedBodyIds) do
+		local body = bodyById[id]
+		local owned = state.ownedBodies[id]
+		if body ~= nil and owned ~= nil then
+			local mutation = mutationMultiplier[owned.bestMutation] or 1
+			total += (tierIncome[body.tier] or 0) * body.incomeMultiplier * mutation
+		end
+	end
+	total *= config.ForgeIncomeMultiplierPerLevel ^ state.upgrades.forge
+	total *= (1 + config.UnspentDarkMatterIncomeBonus) ^ state.darkMatter
+	return total
+end
+
+function HudMath.cooldownSeconds(state: StateLike, config: ConfigLike): number
+	local cooldown = config.BaseRollCooldownSeconds - state.upgrades.rollSpeed * config.RollCooldownReductionPerLevel
+	return math.max(cooldown, config.MinRollCooldownSeconds)
+end
+
+-- Compact display: 999, 1.25K, 3.40M, 1.00B, 1.00T.
+function HudMath.formatNumber(value: number): string
+	local suffixes = { "", "K", "M", "B", "T", "Qa", "Qi" }
+	local scaled = math.abs(value)
+	local index = 1
+	while scaled >= 1000 and index < #suffixes do
+		scaled /= 1000
+		index += 1
+	end
+	if index == 1 then
+		return string.format("%d", math.floor(value))
+	end
+	return string.format("%.2f%s", if value < 0 then -scaled else scaled, suffixes[index])
+end
+
+return HudMath
