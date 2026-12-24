@@ -18,17 +18,26 @@
 
 -- Roblox requires shared modules from ReplicatedStorage; Lune has no
 -- `script` global and requires by relative path. Same modules either way.
-local function requireShared(name: string): any
-	if script then
-		return require(game:GetService("ReplicatedStorage"):WaitForChild(name))
-	end
-	return require("../shared/" .. name)
-end
-
-local Config = requireShared("Config") :: typeof(require("../shared/Config"))
-local Odds = requireShared("Odds") :: typeof(require("../shared/Odds"))
-local RarityData = requireShared("RarityData") :: typeof(require("../shared/RarityData"))
-local Types = requireShared("Types") :: typeof(require("../shared/Types"))
+local Config = (
+	if script
+		then require(game:GetService("ReplicatedStorage"):WaitForChild("Config"))
+		else require("../shared/Config")
+) :: typeof(require("../shared/Config"))
+local Odds = (
+	if script
+		then require(game:GetService("ReplicatedStorage"):WaitForChild("Odds"))
+		else require("../shared/Odds")
+) :: typeof(require("../shared/Odds"))
+local RarityData = (
+	if script
+		then require(game:GetService("ReplicatedStorage"):WaitForChild("RarityData"))
+		else require("../shared/RarityData")
+) :: typeof(require("../shared/RarityData"))
+local Types = (
+	if script
+		then require(game:GetService("ReplicatedStorage"):WaitForChild("Types"))
+		else require("../shared/Types")
+) :: typeof(require("../shared/Types"))
 
 -- Mirrors Types.PlayerState / Types.RollOutcome (exported module types
 -- do not resolve through the conditional requires above; keep in sync).
@@ -370,11 +379,8 @@ if script then
 	roll.Name = Remotes.RollName
 	roll.OnServerInvoke = function(player: Player, request: any): any
 		local state = ensureState(player)
-		local gate = gates[player]
-		if gate == nil then
-			gate = {}
-			gates[player] = gate
-		end
+		local gate: Gate = gates[player] or {}
+		gates[player] = gate
 		local result = RollService.attemptRoll(state, gate, Types.isEmptyRequest(request), {
 			tier = rng:NextNumber(),
 			body = rng:NextNumber(),
