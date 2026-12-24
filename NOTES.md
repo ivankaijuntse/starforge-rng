@@ -839,3 +839,10 @@
   grants. Config.Version 0.3.0 -> 0.4.0 (minor, feature). Tier B
   (>300 lines, StateSync payload). Studio playtest for layout/feel
   still owed, no Studio in this environment.
+- 2026-12-24 (agent-board #531, muse-builder-3): PR #31 review fix --
+  leaderboard refresh loop in PlotService gated on a `Destroying` flag
+  instead of `model.Parent ~= nil`; buildPlot parents the model only
+  after buildLeaderboards returns and task.spawn resumes immediately,
+  so the old check exited before the first update and BEST PULL /
+  TOP MONEY stayed at "-". Loop still exits when the plot is
+  destroyed. No version bump beyond PR #31's 0.4.0.
