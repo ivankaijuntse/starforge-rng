@@ -12,6 +12,8 @@ export type HudRefs = {
 	oddsLabel: TextLabel,
 	revealLabel: TextLabel,
 	revealBackdrop: Frame,
+	revealFlash: Frame,
+	revealStroke: UIStroke,
 	statusLabel: TextLabel,
 	rollButton: TextButton,
 	autoRollButton: TextButton,
@@ -46,8 +48,8 @@ local function backdrop(
 	corner.Parent = frame
 	if withStroke then
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = Color3.fromRGB(120, 130, 180)
-		stroke.Transparency = 0.65
+		stroke.Color = Color3.fromRGB(90, 200, 255)
+		stroke.Transparency = 0.45
 		stroke.Thickness = 1
 		stroke.Parent = frame
 	end
@@ -80,8 +82,31 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	local revealBackdrop =
 		backdrop(screenGui, "RevealBackdrop", UDim2.fromScale(0.5, 0.615), UDim2.fromScale(0.84, 0.09), 1, false)
 
+	-- Expanding rarity-colored ring behind the reveal (#498): the genre
+	-- star-burst beat, as a smooth tweened circle (no flashing). The
+	-- controller sets color/size/transparency per roll; Epic+ only.
+	local revealFlash = Instance.new("Frame")
+	revealFlash.Name = "RevealFlash"
+	revealFlash.AnchorPoint = Vector2.new(0.5, 0.5)
+	revealFlash.Position = UDim2.fromScale(0.5, 0.66)
+	revealFlash.Size = UDim2.fromOffset(40, 40)
+	revealFlash.BackgroundTransparency = 1
+	revealFlash.BorderSizePixel = 0
+	revealFlash.ZIndex = 1
+	revealFlash.Parent = screenGui
+	local flashCorner = Instance.new("UICorner")
+	flashCorner.CornerRadius = UDim.new(0.5, 0)
+	flashCorner.Parent = revealFlash
+	local revealStroke = Instance.new("UIStroke")
+	revealStroke.Thickness = 3
+	revealStroke.Transparency = 1
+	revealStroke.Parent = revealFlash
+
 	local title = label(screenGui, "Title", UDim2.fromScale(0.5, 0.02), UDim2.fromScale(0.6, 0.06), 28)
 	title.Text = "Starforge RNG"
+	local titleGradient = Instance.new("UIGradient")
+	titleGradient.Color = ColorSequence.new(Color3.fromRGB(90, 240, 255), Color3.fromRGB(190, 110, 255))
+	titleGradient.Parent = title
 
 	local stardustLabel = label(screenGui, "Stardust", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.6, 0.05), 20)
 	stardustLabel.Text = "Stardust: -"
@@ -118,6 +143,16 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = rollButton
+	-- Neon genre button (#498): violet-to-cyan gradient + bright stroke.
+	local rollGradient = Instance.new("UIGradient")
+	rollGradient.Color = ColorSequence.new(Color3.fromRGB(120, 70, 220), Color3.fromRGB(40, 160, 220))
+	rollGradient.Rotation = 25
+	rollGradient.Parent = rollButton
+	local rollStroke = Instance.new("UIStroke")
+	rollStroke.Color = Color3.fromRGB(140, 230, 255)
+	rollStroke.Transparency = 0.25
+	rollStroke.Thickness = 2
+	rollStroke.Parent = rollButton
 
 	-- Auto-Roll toggle (#496), right of ROLL; the controller owns its
 	-- text/color (locked progress, AUTO: OFF/ON).
@@ -146,6 +181,8 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 		oddsLabel = oddsLabel,
 		revealLabel = revealLabel,
 		revealBackdrop = revealBackdrop,
+		revealFlash = revealFlash,
+		revealStroke = revealStroke,
 		statusLabel = statusLabel,
 		rollButton = rollButton,
 		autoRollButton = autoRollButton,

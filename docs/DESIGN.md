@@ -65,6 +65,13 @@ Event Horizon 6 studs), tier color palette, Neon for Epic+, Glass+transparency
 for Ice/Aurora/Void variants; Ringed Giant / Ringed mutation = flat Cylinder
 ring; coronas = ParticleEmitter (rate capped by tier, max 40/s/body, quality
 toggle halves it); PointLight only on the player's best 4 slotted bodies.
+Genre restyle (agent-board #498, original primitives only, no copied assets
+or flashing): each tier also has a bright accent color (rarity identity for
+titles/glow/HUD, readable even on near-black top-tier bodies), flat neon aura
+discs and circling orbs that grow with rarity (capped at 3 each), a floating
+name/tier title from Rare up, rising aura particles, an expanding
+rarity-colored reveal ring from Epic up, and plot dressing (forge aura discs
++ sparks, corner pillars with neon caps).
 Plot: 64×64 studs, forge at center, bodies orbit on 2 rings (radius 10/16
 studs, slow tween rotation). Max 14 rendered bodies per plot (12 free slots +
 2 paid, §9); unslotted bodies are Index-only.

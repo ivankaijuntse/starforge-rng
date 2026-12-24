@@ -51,7 +51,22 @@
   `visualForTier(tier)`, `bodyById(id)` (nil if unknown), and
   `bodiesInTier(tier)` (Config order; shared table, do not mutate).
   Each `BodyData` also carries its `tierIndex` and `incomePerSecond`
-  (tier base income × body multiplier). `validate()` returns
+  (tier base income × body multiplier). Genre restyle (#498): each
+  `TierVisual`/`BodyData` also carries a bright `accentColor` (rarity
+  identity for titles/glow/particles/lights/HUD, readable on near-black
+  Singularity/Event Horizon bodies; HudController builds its tier colors
+  from it, no second palette), `auraRings`/`orbCount` (0 Common/Uncommon
+  to 3 Cosmic+, monotonic, capped at 3), and `showFloatingTitle`
+  (Rare+); `validate()` pins monotonicity/caps/accent brightness/title
+  threshold and the 40/s particle cap. OrbitRenderer draws the aura
+  discs (breathing, under the body), circling orbs, floating
+  name/tier/mutation BillboardGui titles (MaxDistance 140), and rising
+  accent particles; Hud/HudController add a gradient+stroke ROLL button
+  and an expanding rarity ring flash on Epic+ reveals
+  (`HudMath.revealProfile.flashTransparency`, pinned in hud.spec);
+  PlotService adds forge aura discs/sparks and neon-capped corner
+  pillars. Original primitives only, no flashing. `Config.Version`
+  0.2.0. `validate()` returns
   `(boolean, string?)`, checking rarity weights sum to 1,000,000, 30
   unique bodies, every tier has bodies and a visual, and incomes are
   positive.
@@ -748,3 +763,20 @@
   every merged change (patch = fixes, minor = features);
   `tests/config.spec.luau` pins the semver shape. Studio playtest for
   corner placement still owed, no Studio in this environment.
+- 2026-12-24 (agent-board #498, muse-builder-3): model/graphics restyle
+  after the Roblox RNG genre (Sol's RNG etc. as language reference only;
+  no copied assets, original code-generated primitives, no flashing) --
+  RarityData gains per-tier bright `accentColor`, capped monotonic
+  `auraRings`/`orbCount`, and Rare+ `showFloatingTitle` (validate()
+  pins the invariants; odds.spec pins them per tier); OrbitRenderer
+  draws breathing neon aura discs, circling orbs, floating
+  name/tier/mutation titles, and rising accent particles, with lights
+  in the accent color; HUD gets a gradient/neon-stroke ROLL button,
+  gradient title, tier colors sourced from RarityData accents, and an
+  expanding rarity-colored reveal ring from Epic up
+  (`HudMath.revealProfile.flashTransparency`, hud.spec); PlotService
+  plots get forge aura discs + rising sparks and neon-capped corner
+  pillars on a darker base. Config.Version 0.1.0 -> 0.2.0 (minor,
+  feature). Tier B (>300 changed lines, visual system across
+  client/shared/server). Studio playtest for feel still owed, no
+  Studio in this environment.

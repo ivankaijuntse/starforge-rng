@@ -25,6 +25,9 @@ type Entry = {
 	ring: BasePart?,
 	companion: BasePart?,
 	companionSeparation: number,
+	diameter: number,
+	auraDiscs: { BasePart },
+	orbs: { BasePart },
 	radius: number,
 	height: number,
 	speed: number,
@@ -100,6 +103,10 @@ local function render(state: PlayerState)
 		local bodyData = RarityData.bodyById(item.body.id)
 		local visual = RarityData.visualForTier(item.body.tier)
 		local color = MUTATION_TINTS[item.mutation] or Color3.fromRGB(visual.color.r, visual.color.g, visual.color.b)
+		-- Bright rarity accent (#498) for glow/title/aura so near-black
+		-- top-tier bodies still read; mutation tint wins when present.
+		local accent = MUTATION_TINTS[item.mutation]
+			or Color3.fromRGB(visual.accentColor.r, visual.accentColor.g, visual.accentColor.b)
 		local diameter = if bodyData then bodyData.diameterStuds else visual.diameterStuds
 		local material = materialFor(if bodyData then bodyData.material else visual.material)
 		local part = makePart(item.body.id, Vector3.new(diameter, diameter, diameter), color, material)
@@ -110,20 +117,31 @@ local function render(state: PlayerState)
 			-- Rare tiers glow harder: range/brightness scale with tier
 			-- rank instead of every lit body looking the same (#485).
 			local light = Instance.new("PointLight")
-			light.Color = color
+			light.Color = accent
 			light.Range = 10 + item.tierRank
 			light.Brightness = 0.6 + item.tierRank * 0.1
 			light.Parent = part
 		end
 		if visual.particleRatePerSecond > 0 then
 			local particles = Instance.new("ParticleEmitter")
-			particles.Color = ColorSequence.new(color)
+			particles.Color = ColorSequence.new(accent)
 			-- DESIGN s2: the Low quality toggle halves particle rates.
 			local qualityScale = if state.settings.quality == "Low" then 0.5 else 1
 			particles.Rate = math.min(Config.ParticleRateCapPerBody, visual.particleRatePerSecond * qualityScale)
-			particles.Lifetime = NumberRange.new(0.6, 1.2)
-			particles.Speed = NumberRange.new(1, 2.5)
-			particles.Size = NumberSequence.new(0.25)
+			-- Rising aura sparks (#498): drift up, shrink, fade out.
+			particles.Lifetime = NumberRange.new(0.8, 1.6)
+			particles.Speed = NumberRange.new(1.5, 3)
+			particles.Acceleration = Vector3.new(0, 2, 0)
+			particles.SpreadAngle = Vector2.new(25, 25)
+			particles.LightEmission = 1
+			particles.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.35),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			particles.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.15),
+				NumberSequenceKeypoint.new(1, 1),
+			})
 			particles.Parent = part
 		end
 		local ring: BasePart? = nil
@@ -131,7 +149,7 @@ local function render(state: PlayerState)
 			ring = makePart(
 				item.body.id .. "-ring",
 				Vector3.new(0.12, diameter * 2, diameter * 2),
-				color,
+				accent,
 				Enum.Material.Glass
 			)
 			ring.Shape = Enum.PartType.Cylinder
@@ -149,6 +167,63 @@ local function render(state: PlayerState)
 			-- swallowed by large primaries (fixed offset hid it, #431).
 			companionSeparation = OrbitSelection.companionSeparation(diameter, small)
 		end
+		-- Aura discs + circling orbs + floating title (#498): the genre
+		-- aura language in code primitives, counts/caps from RarityData.
+		local auraDiscs: { BasePart } = {}
+		for discIndex = 1, visual.auraRings do
+			local discDiameter = diameter * (1.7 + 0.5 * (discIndex - 1))
+			local disc = makePart(
+				item.body.id .. "-aura" .. discIndex,
+				Vector3.new(0.08, discDiameter, discDiameter),
+				accent,
+				Enum.Material.Neon
+			)
+			disc.Shape = Enum.PartType.Cylinder
+			disc.Transparency = 0.55 + 0.12 * (discIndex - 1)
+			disc.Parent = folder
+			table.insert(auraDiscs, disc)
+		end
+		local orbs: { BasePart } = {}
+		for orbIndex = 1, visual.orbCount do
+			local orbSize = 0.35 + diameter * 0.05
+			local orb = makePart(
+				item.body.id .. "-orb" .. orbIndex,
+				Vector3.new(orbSize, orbSize, orbSize),
+				accent,
+				Enum.Material.Neon
+			)
+			orb.Shape = Enum.PartType.Ball
+			orb.Parent = folder
+			table.insert(orbs, orb)
+		end
+		if visual.showFloatingTitle then
+			local tierDisplay = item.body.tier
+			for _, tierEntry in ipairs(Config.RarityTiers) do
+				if tierEntry.name == item.body.tier then
+					tierDisplay = tierEntry.displayName
+				end
+			end
+			local titleText = item.body.name .. "\n" .. tierDisplay
+			if item.mutation ~= "None" then
+				titleText ..= " - " .. item.mutation
+			end
+			local billboard = Instance.new("BillboardGui")
+			billboard.Name = "FloatingTitle"
+			billboard.Size = UDim2.fromOffset(180, 48)
+			billboard.StudsOffset = Vector3.new(0, diameter / 2 + 1.4, 0)
+			billboard.MaxDistance = 140
+			billboard.AlwaysOnTop = false
+			local titleLabel = Instance.new("TextLabel")
+			titleLabel.Size = UDim2.fromScale(1, 1)
+			titleLabel.BackgroundTransparency = 1
+			titleLabel.Text = titleText
+			titleLabel.TextColor3 = accent
+			titleLabel.TextStrokeTransparency = 0.25
+			titleLabel.Font = Enum.Font.GothamBold
+			titleLabel.TextSize = 17
+			titleLabel.Parent = billboard
+			billboard.Parent = part
+		end
 		-- Ring/phase/speed/height from the pure layout (#485): even
 		-- spacing within each ring, outer rings slower and offset.
 		local slot = OrbitSelection.orbitSlot(index, #selected, radii)
@@ -157,6 +232,9 @@ local function render(state: PlayerState)
 			ring = ring,
 			companion = companion,
 			companionSeparation = companionSeparation,
+			diameter = diameter,
+			auraDiscs = auraDiscs,
+			orbs = orbs,
 			radius = slot.radius,
 			height = slot.height,
 			speed = slot.speed,
@@ -181,6 +259,27 @@ RunService.RenderStepped:Connect(function()
 		entry.part.CFrame = CFrame.new(position)
 		if entry.ring ~= nil then
 			entry.ring.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(75))
+		end
+		for discIndex, disc in ipairs(entry.auraDiscs) do
+			-- Aura discs hover under the body and breathe slowly (no
+			-- flashing); larger discs sit lower and pulse out of phase.
+			local pulse = 1 + math.sin(now * 1.6 + entry.phase + discIndex) * 0.05
+			local discDiameter = entry.diameter * (1.7 + 0.5 * (discIndex - 1)) * pulse
+			disc.Size = Vector3.new(0.08, discDiameter, discDiameter)
+			disc.CFrame = CFrame.new(position + Vector3.new(0, -entry.diameter * 0.7 - 0.18 * (discIndex - 1), 0))
+				* CFrame.Angles(0, 0, math.pi / 2)
+		end
+		for orbIndex, orb in ipairs(entry.orbs) do
+			local orbAngle = now * 1.8 + entry.phase + (orbIndex - 1) * (2 * math.pi / #entry.orbs)
+			local orbRadius = entry.diameter * 0.95
+			orb.CFrame = CFrame.new(
+				position
+					+ Vector3.new(
+						math.cos(orbAngle) * orbRadius,
+						math.sin(now * 2.2 + orbIndex) * entry.diameter * 0.22,
+						math.sin(orbAngle) * orbRadius
+					)
+			)
 		end
 		if entry.companion ~= nil then
 			local separation = entry.companionSeparation
