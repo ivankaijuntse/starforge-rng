@@ -111,7 +111,13 @@
   controller runs once from StarterPlayerScripts so its wiring
   survives respawn with the ResetOnSpawn = false HUD (#431); the
   roll cooldown countdown is deadline-based
-  (`HudMath.cooldownRemaining`), and Binary companion separation
+  (`HudMath.cooldownRemaining`); Auto-Roll (#496) is a HUD toggle
+  unlocked by `HudMath.autoRollUnlocked` (250 lifetime rolls or the
+  AutoRollStart DM node, locked button shows progress) whose loop
+  repeats the same empty roll intent via the shared `requestRoll`
+  path at the server-returned cooldown and stops on a failed roll
+  (generation counter prevents duplicate loops on rapid toggling;
+  no server/trust change), and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
 - Persistence (T8): `src/server/DataSchema.luau` is the pure save
   layer (envelope `{schemaVersion, sessionId, lockedAt, savedAt,
@@ -703,6 +709,21 @@
   NaN/inf paths; `tests/handlers.spec.luau` prestige handlers pass
   the new gate dep. Tier B (remote validation / prestige); Studio
   playtest still owed, no Studio in this environment.
+- 2026-12-24 (agent-board #496, muse-builder-2): Auto-Roll toggle
+  button beside ROLL in the code-generated HUD. Pure
+  `HudMath.autoRollUnlocked` (Config `AutoRollUnlockLifetimeRolls`
+  = 250 lifetime rolls, or AutoRollStart DM node from roll 1) pinned
+  in `tests/hud.spec.luau` (locked fresh/one-early, unlock at
+  threshold, node unlock); locked button shows `AUTO <rolls>/250`
+  and explains on click. Controller `requestRoll` extraction: manual
+  and auto share one intent+deadline-countdown path, auto loop waits
+  out a manual roll, stops on any failed/no-response roll (no spam
+  against a failing remote), rapid toggle cannot spawn duplicate
+  loops (generation counter), manual ROLL disabled while auto is on.
+  Client-only: same empty intent, server cooldown/rate/outcome
+  authority unchanged; AutoRollPass ownership is not in PlayerState
+  yet, so the pass does not unlock the button until that state
+  exists. No Studio playtest (no Studio here; owner feel gate).
 - 2026-12-24 (agent-board #495, muse-builder-3): version label --
   `Config.Version` (`"0.1.0"`) is the single version constant, shown as
   small `v<version>` text in the bottom-right corner by the new

@@ -46,6 +46,8 @@ local currentState: PlayerState? = nil
 local rollRemote: RemoteFunction? = nil
 local upgradeRemote: RemoteFunction? = nil
 local rolling = false
+local autoRolling = false
+local autoGeneration = 0
 local buying = false
 local revealTween: Tween? = nil
 local revealFadeTween: Tween? = nil
@@ -62,6 +64,25 @@ local TIER_COLORS: { [string]: Color3 } = {
 	Singularity = Color3.fromRGB(160, 140, 255),
 	EventHorizon = Color3.fromRGB(255, 255, 255),
 }
+
+-- Auto-Roll toggle (#496): locked shows lifetime progress, unlocked
+-- shows OFF/ON. Unlock is HudMath.autoRollUnlocked (250 lifetime
+-- rolls or the AutoRollStart DM node); the loop below only repeats
+-- the same empty roll intent at the server-returned cooldown.
+local function renderAutoButton()
+	local state = currentState
+	if state == nil or not HudMath.autoRollUnlocked(state, Config) then
+		local rolls = if state ~= nil then state.lifetime.rolls else 0
+		hud.autoRollButton.Text = string.format("AUTO %d/%d", rolls, Config.AutoRollUnlockLifetimeRolls)
+		hud.autoRollButton.BackgroundColor3 = Color3.fromRGB(45, 50, 80)
+	elseif autoRolling then
+		hud.autoRollButton.Text = "AUTO: ON"
+		hud.autoRollButton.BackgroundColor3 = Color3.fromRGB(40, 140, 80)
+	else
+		hud.autoRollButton.Text = "AUTO: OFF"
+		hud.autoRollButton.BackgroundColor3 = Color3.fromRGB(70, 60, 160)
+	end
+end
 
 -- Assigned below; renderState passes it to the upgrade panel buttons.
 local buyUpgrade: (PanelMath.TrackName) -> ()
@@ -130,6 +151,7 @@ local function renderState(state: PlayerState)
 		HudMath.formatNumber,
 		buyUpgrade
 	)
+	renderAutoButton()
 end
 
 -- Buy one upgrade level: send the track name only; the server computes
@@ -261,16 +283,18 @@ end
 setRollEnabled(false, "ROLL")
 renderState(Types.defaultPlayerState())
 
-hud.rollButton.Activated:Connect(function()
-	if rolling or rollRemote == nil then
-		return
-	end
+-- One roll intent + its cooldown countdown; yields until the
+-- cooldown deadline passes. Returns true only on a server-ok roll,
+-- so the auto loop stops instead of spamming a failing remote.
+-- Caller guarantees not rolling and rollRemote bound.
+local function requestRoll(): boolean
 	rolling = true
 	setRollEnabled(false, "...")
 	local remote = rollRemote :: RemoteFunction
 	local ok, response = pcall(function(): any
 		return remote:InvokeServer({})
 	end)
+	local succeeded = false
 	local cooldown = Config.BaseRollCooldownSeconds
 	if currentState ~= nil then
 		cooldown = HudMath.cooldownSeconds(currentState, Config)
@@ -280,6 +304,7 @@ hud.rollButton.Activated:Connect(function()
 			renderState(response.state :: PlayerState)
 		end
 		if response.ok and typeof(response.outcome) == "table" then
+			succeeded = true
 			showReveal(response.outcome)
 			hud.statusLabel.Text = ""
 		else
@@ -291,21 +316,85 @@ hud.rollButton.Activated:Connect(function()
 	else
 		hud.statusLabel.Text = "Roll failed: no response from server"
 	end
+	-- Deadline-based countdown: remaining time comes from elapsed
+	-- clock time, not fixed decrements, so short cooldowns (the
+	-- 0.25s minimum) are honored instead of quantized to ticks.
+	local deadline = os.clock() + cooldown
+	while true do
+		local remaining = HudMath.cooldownRemaining(deadline, os.clock())
+		if remaining <= 0 then
+			break
+		end
+		setRollEnabled(false, string.format("%.1fs", remaining))
+		task.wait(math.min(0.1, remaining))
+	end
+	rolling = false
+	setRollEnabled(rollRemote ~= nil and not autoRolling, "ROLL")
+	return succeeded
+end
+
+hud.rollButton.Activated:Connect(function()
+	if rolling or rollRemote == nil or autoRolling then
+		return
+	end
 	task.spawn(function()
-		-- Deadline-based countdown: remaining time comes from elapsed
-		-- clock time, not fixed decrements, so short cooldowns (the
-		-- 0.25s minimum) are honored instead of quantized to ticks.
-		local deadline = os.clock() + cooldown
-		while true do
-			local remaining = HudMath.cooldownRemaining(deadline, os.clock())
-			if remaining <= 0 then
+		requestRoll()
+	end)
+end)
+
+hud.autoRollButton.Activated:Connect(function()
+	local state = currentState
+	if state == nil or not HudMath.autoRollUnlocked(state, Config) then
+		local rolls = if state ~= nil then state.lifetime.rolls else 0
+		hud.statusLabel.Text = string.format(
+			"Auto-Roll unlocks at %d lifetime rolls (%d/%d)",
+			Config.AutoRollUnlockLifetimeRolls,
+			rolls,
+			Config.AutoRollUnlockLifetimeRolls
+		)
+		return
+	end
+	autoGeneration += 1
+	local generation = autoGeneration
+	if autoRolling then
+		autoRolling = false
+		renderAutoButton()
+		if not rolling then
+			setRollEnabled(rollRemote ~= nil, "ROLL")
+		end
+		return
+	end
+	if rollRemote == nil then
+		hud.statusLabel.Text = "Waiting for server..."
+		return
+	end
+	autoRolling = true
+	renderAutoButton()
+	if not rolling then
+		setRollEnabled(false, "ROLL")
+	end
+	task.spawn(function()
+		while autoRolling and generation == autoGeneration do
+			local current = currentState
+			if rollRemote == nil or current == nil or not HudMath.autoRollUnlocked(current, Config) then
 				break
 			end
-			setRollEnabled(false, string.format("%.1fs", remaining))
-			task.wait(math.min(0.1, remaining))
+			if rolling then
+				-- A manual roll is in flight; take over after it.
+				task.wait(0.05)
+			elseif not requestRoll() then
+				break
+			end
 		end
-		rolling = false
-		setRollEnabled(rollRemote ~= nil, "ROLL")
+		if generation == autoGeneration and autoRolling then
+			-- Stopped on its own (failed roll / locked / no remote),
+			-- not by the toggle: reflect that in the button.
+			autoRolling = false
+			renderAutoButton()
+			if not rolling then
+				setRollEnabled(rollRemote ~= nil, "ROLL")
+			end
+		end
 	end)
 end)
 
@@ -331,7 +420,8 @@ task.spawn(function()
 				applySync(response)
 			end
 			hud.statusLabel.Text = ""
-			setRollEnabled(not rolling, "ROLL")
+			setRollEnabled(not rolling and not autoRolling, "ROLL")
+			renderAutoButton()
 			return
 		end
 		task.wait(1)
