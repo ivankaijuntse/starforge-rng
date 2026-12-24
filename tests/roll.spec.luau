@@ -211,8 +211,9 @@ local function run(): number
 	check(result.ok and result.cooldownSeconds == 0.25, "max speed cooldown 0.25s")
 	result = RollCore.attemptRoll(state, gate2, true, LOWEST, 200.24)
 	check(not result.ok and result.error == "Cooldown", "0.24s at max speed still cooling down")
-	result = RollCore.attemptRoll(state, gate2, true, LOWEST, 200.25)
-	check(result.ok, "0.25s at max speed rolls")
+	-- 200.30, not 200.25: the 200.24 invoke is inside the rate window.
+	result = RollCore.attemptRoll(state, gate2, true, LOWEST, 200.3)
+	check(result.ok, "past 0.25s cooldown at max speed rolls")
 
 	return checks
 end
