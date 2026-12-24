@@ -43,7 +43,7 @@ local function run(): number
 		check(Config.tierByName(body.tier) ~= nil, "body tier exists for " .. body.id)
 		check(body.incomeMultiplier > 0, "positive income multiplier for " .. body.id)
 	end
-	local expectedPerTier = {
+	local expectedPerTier: { [string]: number } = {
 		Common = 4,
 		Uncommon = 4,
 		Rare = 4,
@@ -97,8 +97,8 @@ local function run(): number
 	-- Shards / crafting: Event Horizon is neither shard source nor craftable.
 	check(Config.ShardsByTier.Epic == 1 and Config.ShardsByTier.Singularity == 250, "shard grants")
 	check(Config.CraftCostByTier.Legendary == 60 and Config.CraftCostByTier.Singularity == 5_000, "craft costs")
-	local shardsTable: { [string]: number } = Config.ShardsByTier
-	local craftTable: { [string]: number } = Config.CraftCostByTier
+	local shardsTable = Config.ShardsByTier :: { [string]: number }
+	local craftTable = Config.CraftCostByTier :: { [string]: number }
 	check(shardsTable.EventHorizon == nil, "Event Horizon grants no shards")
 	check(craftTable.EventHorizon == nil, "Event Horizon is not craftable")
 
