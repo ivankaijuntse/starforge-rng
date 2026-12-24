@@ -12,12 +12,16 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
 
 Scaffold (T1) plus shared contracts (T2: state schema, remotes contract,
 tuning config) and rarity/odds math (T3: body/tier data with visual
-params, luck/pity/effective odds summing to exactly 100.0000%). The orbit
-renderer (T10) draws your best bodies as primitives orbiting your plot,
-using the shared rarity visual params; until plot assignment (T4) and the
-server state handlers land, its orbit centre is a first-spawn fixture and
-it renders only state the server sends — the client never decides
-rarity, currency, or ownership. Remaining gameplay tasks build on this.
+params, luck/pity/effective odds summing to exactly 100.0000%). On join
+the server assigns you a plot (T4): a code-built 64x64 base with a forge,
+owner nameplate, orbit rings, and a spawn pad, placed on a shared grid
+(lowest free slot, reused when a player leaves); you spawn and respawn at
+your own plot. The orbit renderer (T10) draws your best bodies as
+primitives orbiting your plot, using the shared rarity visual params;
+until it is wired to the assigned plot and the server state handlers
+land, its orbit centre is a first-spawn fixture and it renders only state
+the server sends — the client never decides rarity, currency, or
+ownership. Remaining gameplay tasks build on this.
 
 ## Layout
 
@@ -31,7 +35,8 @@ default.project.json   Rojo tree (see below)
 rokit.toml             pinned toolchain
 src/server/            -> ServerScriptService/Server (authoritative logic)
 src/client/            -> StarterPlayerScripts/Client (input/UI, untrusted)
-src/shared/            -> ReplicatedStorage (Config, Remotes contract, Types)
+src/shared/            -> ReplicatedStorage (Config, Remotes, Types, Odds,
+                          RarityData, PlotLayout)
 src/gui/               -> StarterGui/Gui (code-generated UI only)
 tests/                 pure-logic specs, headless via Lune
 docs/DESIGN.md         game design + balance numbers

@@ -239,9 +239,19 @@ local Config = {
 	DailyLoginShards = 5,
 	WeeklyConstellationShards = 25,
 
-	-- Plot / visuals caps (#406 section 2)
+	-- Plot / visuals caps (#406 section 2). PlotLayout reads these via
+	-- Config; do not restate plot tuning in layout/service code.
 	PlotSizeStuds = 64,
 	OrbitRingRadiiStuds = { 10, 16 },
+	-- Gap between neighbouring plot edges; pitch is size + gap.
+	PlotGapStuds = 16,
+	-- Plots fill rows of this many columns, then extend in +Z unbounded.
+	PlotColumns = 4,
+	-- Height of the plot base top surface; orbit rings float above it.
+	PlotBaseTopYStuds = 1,
+	PlotOrbitHeightStuds = 6,
+	-- Spawn pad inset from the plot's south edge.
+	PlotSpawnEdgeInsetStuds = 4,
 	MaxRenderedBodiesPerPlot = 14,
 	PointLightBestBodies = 4,
 	ParticleRateCapPerBody = 40,
