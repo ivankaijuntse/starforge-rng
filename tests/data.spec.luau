@@ -87,6 +87,42 @@ local function run(): number
 	-- than saving defaults over good data.
 	check(DataSchema.buildEnvelope(nil :: any, "session-a", 0, true) == nil, "corrupt state builds no envelope")
 
+	-- Late-game balances above the old 1e15 cap round-trip intact
+	-- (agent-board #478): ~1e15 stardust/sec is reachable late-game,
+	-- so the currency cap must not truncate a legitimately earned
+	-- balance or lifetime total on save/load. Counts keep the 1e15
+	-- cap, and corrupt currency values still sanitize.
+	local lateGame = DataSchema.defaultState()
+	lateGame.stardust = 2.5e18
+	lateGame.lifetime.stardustThisRun = 3e18
+	lateGame.lifetime.stardustAllTime = 9e18
+	local lateEnvelope = DataSchema.buildEnvelope(lateGame, "session-a", 1_700_000_200, true)
+	check(lateEnvelope ~= nil, "late-game envelope builds")
+	if lateEnvelope ~= nil then
+		local lateLoaded, lateStatus = DataSchema.parseSave(lateEnvelope)
+		check(lateStatus == "loaded", "late-game envelope parses as loaded")
+		check(lateLoaded ~= nil and lateLoaded.stardust == 2.5e18, "above-1e15 stardust round-trips untruncated")
+		check(
+			lateLoaded ~= nil and lateLoaded.lifetime.stardustThisRun == 3e18,
+			"above-1e15 run total round-trips untruncated"
+		)
+		check(
+			lateLoaded ~= nil and lateLoaded.lifetime.stardustAllTime == 9e18,
+			"above-1e15 all-time total round-trips untruncated"
+		)
+	end
+	local capped = DataSchema.sanitizeState({
+		stardust = 1e200,
+		shards = 1e30,
+		darkMatter = 1e30,
+		lifetime = { stardustThisRun = math.huge, stardustAllTime = 0 / 0 },
+	})
+	check(capped ~= nil and capped.stardust == 1e100, "corrupt huge stardust clamps to the currency cap")
+	check(capped ~= nil and capped.shards == 1e15, "shards keep the 1e15 count cap")
+	check(capped ~= nil and capped.darkMatter == 1e15, "dark matter keeps the 1e15 count cap")
+	check(capped ~= nil and capped.lifetime.stardustThisRun == 0, "infinite run total defaults")
+	check(capped ~= nil and capped.lifetime.stardustAllTime == 0, "NaN all-time total defaults")
+
 	-- Old-save fixture: a bare pre-envelope (v0) state with fields that
 	-- did not exist yet missing entirely. Present fields survive,
 	-- missing ones default, version migrates to current.
