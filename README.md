@@ -54,8 +54,9 @@ by x1.12 (was x1.15), bringing simulated first-prestige pacing in line
 with the design target; no mechanics changed. The
 orbit centre is still a first-spawn fixture until wired to the
 assigned plot. The client sends roll intent only and never decides
-rarity, currency, cost, or ownership. Remaining gameplay tasks build
-on this.
+rarity, currency, cost, or ownership. The game version (`Config.Version`, bumped with every
+merged change) shows in the bottom-right corner. Remaining gameplay
+tasks build on this.
 
 ## Layout
 
