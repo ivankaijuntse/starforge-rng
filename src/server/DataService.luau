@@ -197,10 +197,7 @@ end
 -- One UpdateAsync attempt at taking the lock and loading. Returns
 -- (state, status, offlineQuote) on success, or (nil, reason, nil)
 -- where reason is "locked" / "future-version" / "corrupt" / "error".
-local function tryLoad(
-	player: Player,
-	sessionId: string
-): (DataSchema.PlayerStateLike?, string, Economy.OfflineQuote?)
+local function tryLoad(player: Player, sessionId: string): (DataSchema.PlayerStateLike?, string, Economy.OfflineQuote?)
 	local key = keyFor(player)
 	local outcomeState: DataSchema.PlayerStateLike? = nil
 	local outcomeReason = "error"
