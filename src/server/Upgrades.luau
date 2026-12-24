@@ -90,7 +90,13 @@ function Upgrades.levelOf(state: StateLike, track: TrackName): number
 	if field == nil then
 		return 0
 	end
-	return math.max((state.upgrades :: any)[field] or 0, 0)
+	local level = (state.upgrades :: any)[field] or 0
+	-- NaN level (corrupt state) reads as 0: math.max(NaN, 0) is NaN in
+	-- Luau, which would poison cost/cooldown math downstream (#483).
+	if level ~= level then
+		return 0
+	end
+	return math.max(level, 0)
 end
 
 function Upgrades.maxLevel(config: ConfigLike, track: TrackName): number?
@@ -130,7 +136,9 @@ function Upgrades.purchase(state: StateLike, config: ConfigLike, track: TrackNam
 	if cost == nil then
 		return { ok = false, error = "MaxLevel" }
 	end
-	if state.stardust < cost then
+	-- Non-finite balance/cost never purchases: NaN < cost is false, so
+	-- a NaN balance would otherwise buy for free (#483).
+	if state.stardust ~= state.stardust or state.stardust == math.huge or cost ~= cost or state.stardust < cost then
 		return { ok = false, error = "InsufficientStardust" }
 	end
 	state.stardust -= cost
