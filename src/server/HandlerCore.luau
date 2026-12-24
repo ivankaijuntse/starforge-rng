@@ -1,14 +1,16 @@
 --!strict
--- Pure remote-handler cores for GetState (EconomyService) and
--- StarforgeUpgrade (UpgradeService), extracted for agent-board #449 so
--- Lune can pin the reject/throttle paths headless: the .server.luau
--- scripts are DataModel-bound and not Lune-loadable. No behavior
--- change from the inline handlers -- validation order, rate limits,
--- and response shapes are identical; the services still own the
--- RemoteFunction instances, the clocks (os.clock/os.time), and the
--- StateSync push. Dependencies (validators, state lookup, purchase)
--- are injected so tests drive the real Types validators and
--- Upgrades.purchase against a fake clock and registry.
+-- Pure remote-handler cores for GetState (EconomyService),
+-- StarforgeUpgrade (UpgradeService), and StarforgePrestigePreview /
+-- StarforgePrestige (PrestigeService, agent-board #461), extracted for
+-- agent-board #449 so Lune can pin the reject/throttle paths headless:
+-- the .server.luau scripts are DataModel-bound and not Lune-loadable.
+-- No behavior change from the inline handlers -- validation order,
+-- rate limits, and response shapes are identical; the services still
+-- own the RemoteFunction instances, the clocks (os.clock/os.time), and
+-- the StateSync push. Dependencies (validators, state lookup,
+-- purchase / prestige) are injected so tests drive the real Types
+-- validators, Upgrades.purchase, and Prestige preview/apply against a
+-- fake clock and registry.
 --
 -- `any` below is deliberate: requests are untrusted client input
 -- (validators narrow them), keys are Player instances on the server
@@ -21,6 +23,13 @@ local GET_STATE_MIN_INTERVAL_SECONDS = 1
 -- Purchases are click-driven; 5 accepted invokes/second/player leaves
 -- room for fast clicking while bounding remote spam.
 local UPGRADE_MIN_INTERVAL_SECONDS = 0.2
+-- Preview is a dialog open/refresh pull (1/s/player, like GetState);
+-- prestige itself is a rare, destructive confirm, so 1/s/player still
+-- leaves the preview-then-confirm flow unthrottled while bounding
+-- spam. Separate clocks: a preview must never rate-limit the confirm
+-- after it (each handler gets its own throttle instance below).
+local PRESTIGE_PREVIEW_MIN_INTERVAL_SECONDS = 1
+local PRESTIGE_MIN_INTERVAL_SECONDS = 1
 
 export type GetStateDeps = {
 	isEmptyRequest: (request: any) -> boolean,
@@ -53,12 +62,48 @@ export type UpgradeHandler = {
 	forget: (key: any) -> (),
 }
 
+-- Prestige.preview minus serverTime (the handler stamps that).
+export type PrestigePreviewLike = {
+	canPrestige: boolean,
+	darkMatterGain: number,
+	requiredRunStardust: number,
+	runStardust: number,
+}
+
+export type PrestigePreviewDeps = {
+	isEmptyRequest: (request: any) -> boolean,
+	getState: (key: any) -> any,
+	preview: (state: any) -> PrestigePreviewLike,
+}
+
+export type PrestigeResultLike = {
+	ok: boolean,
+	error: string?,
+	darkMatterGain: number?,
+}
+
+export type PrestigeDeps = {
+	isPrestigeRequest: (request: any) -> boolean,
+	getState: (key: any) -> any,
+	applyPrestige: (state: any) -> PrestigeResultLike,
+	-- Called only after a successful prestige (revision bump +
+	-- StateSync push in PrestigeService).
+	onSuccess: (key: any) -> (),
+}
+
+export type PrestigeHandler = {
+	invoke: (key: any, request: any, now: number, serverTime: () -> number) -> any,
+	forget: (key: any) -> (),
+}
+
 local HandlerCore = {
 	GetStateMinIntervalSeconds = GET_STATE_MIN_INTERVAL_SECONDS,
 	UpgradeMinIntervalSeconds = UPGRADE_MIN_INTERVAL_SECONDS,
+	PrestigePreviewMinIntervalSeconds = PRESTIGE_PREVIEW_MIN_INTERVAL_SECONDS,
+	PrestigeMinIntervalSeconds = PRESTIGE_MIN_INTERVAL_SECONDS,
 }
 
--- Per-key throttle shared by both handlers: true when the call is
+-- Per-key throttle shared by every handler: true when the call is
 -- inside the interval since the key's last stamped call. The stamp is
 -- written before validation (as the inline handlers did), so a
 -- malformed request still consumes the caller's slot; other keys are
@@ -119,6 +164,64 @@ function HandlerCore.newUpgradeHandler(deps: UpgradeDeps): UpgradeHandler
 			track = request.track,
 			newLevel = result.newLevel,
 			costPaid = result.costPaid,
+			state = state,
+			serverTime = serverTime(),
+		}
+	end
+	return { invoke = invoke, forget = forget }
+end
+
+function HandlerCore.newPrestigePreviewHandler(deps: PrestigePreviewDeps): PrestigeHandler
+	local throttled, forget = newThrottle(PRESTIGE_PREVIEW_MIN_INTERVAL_SECONDS)
+	-- Types.PrestigePreview has no error field, so throttled /
+	-- malformed / not-loaded previews return nil (same reject shape
+	-- as GetState).
+	local function invoke(key: any, request: any, now: number, serverTime: () -> number): any
+		if throttled(key, now) then
+			return nil
+		end
+		if not deps.isEmptyRequest(request) then
+			return nil
+		end
+		local state = deps.getState(key)
+		if state == nil then
+			return nil
+		end
+		local preview = deps.preview(state)
+		return {
+			canPrestige = preview.canPrestige,
+			darkMatterGain = preview.darkMatterGain,
+			requiredRunStardust = preview.requiredRunStardust,
+			runStardust = preview.runStardust,
+			serverTime = serverTime(),
+		}
+	end
+	return { invoke = invoke, forget = forget }
+end
+
+function HandlerCore.newPrestigeHandler(deps: PrestigeDeps): PrestigeHandler
+	local throttled, forget = newThrottle(PRESTIGE_MIN_INTERVAL_SECONDS)
+	-- Its own throttle instance, separate from the preview handler's:
+	-- a preview must never rate-limit the confirm after it.
+	local function invoke(key: any, request: any, now: number, serverTime: () -> number): any
+		if throttled(key, now) then
+			return { ok = false, error = "RateLimited", serverTime = serverTime() }
+		end
+		if not deps.isPrestigeRequest(request) then
+			return { ok = false, error = "InvalidRequest", serverTime = serverTime() }
+		end
+		local state = deps.getState(key)
+		if state == nil then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
+		end
+		local result = deps.applyPrestige(state)
+		if result.ok then
+			deps.onSuccess(key)
+		end
+		return {
+			ok = result.ok,
+			error = result.error,
+			darkMatterGain = result.darkMatterGain,
 			state = state,
 			serverTime = serverTime(),
 		}
