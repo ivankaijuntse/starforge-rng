@@ -17,13 +17,9 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 local Types = require(ReplicatedStorage:WaitForChild("Types"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local HandlerCore = require(script.Parent:WaitForChild("HandlerCore"))
 local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
 local Upgrades = require(script.Parent:WaitForChild("Upgrades"))
-
--- Purchases are click-driven; 5 accepted invokes/second/player leaves
--- room for fast clicking while bounding remote spam.
-local UPGRADE_MIN_INTERVAL_SECONDS = 0.2
-local lastUpgradeAt: { [Player]: number } = {}
 
 local function getOrCreateEvent(name: string): RemoteEvent
 	local existing = ReplicatedStorage:FindFirstChild(name)
@@ -50,44 +46,35 @@ end
 local stateSync = getOrCreateEvent(Remotes.StateSyncName)
 local upgrade = getOrCreateFunction(Remotes.UpgradeName)
 
-upgrade.OnServerInvoke = function(player: Player, request: any): any
-	local now = os.clock()
-	local last = lastUpgradeAt[player]
-	if last ~= nil and now - last < UPGRADE_MIN_INTERVAL_SECONDS then
-		return { ok = false, error = "RateLimited", serverTime = os.time() }
-	end
-	lastUpgradeAt[player] = now
-	if not Types.isUpgradeRequest(request) then
-		return { ok = false, error = "InvalidRequest", serverTime = os.time() }
-	end
-	if not DataService.isLoaded(player) then
-		return { ok = false, error = "NotLoaded", serverTime = os.time() }
-	end
-	local state = PlayerStates.get(player)
-	if state == nil then
-		return { ok = false, error = "NotLoaded", serverTime = os.time() }
-	end
-	local result = Upgrades.purchase(state, Config, request.track)
-	if result.ok then
+-- Reject/throttle logic is pure in HandlerCore (board #449) so Lune
+-- specs pin it; this script supplies the server clocks, the
+-- DataService.isLoaded gate (NotLoaded before any state lookup or
+-- purchase, agent-board #466), and the StateSync push on success.
+local upgradeHandler = HandlerCore.newUpgradeHandler({
+	isUpgradeRequest = Types.isUpgradeRequest,
+	isLoaded = DataService.isLoaded,
+	getState = PlayerStates.get,
+	purchase = function(state: any, track: string)
+		-- Validator already narrowed track to a known track name.
+		return Upgrades.purchase(state, Config, track :: any)
+	end,
+	onSuccess = function(player: Player)
 		PlayerStates.bumpRevision(player)
 		local payload = PlayerStates.syncPayload(player, os.time())
 		if payload ~= nil then
 			stateSync:FireClient(player, payload)
 		end
-	end
-	return {
-		ok = result.ok,
-		error = result.error,
-		track = request.track,
-		newLevel = result.newLevel,
-		costPaid = result.costPaid,
-		state = state,
-		serverTime = os.time(),
-	}
+	end,
+})
+
+upgrade.OnServerInvoke = function(player: Player, request: any): any
+	return upgradeHandler.invoke(player, request, os.clock(), function()
+		return os.time()
+	end)
 end
 
 Players.PlayerRemoving:Connect(function(player: Player)
-	lastUpgradeAt[player] = nil
+	upgradeHandler.forget(player)
 end)
 
 print("[Starforge] upgrade service ready")

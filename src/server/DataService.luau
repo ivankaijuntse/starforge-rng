@@ -9,10 +9,17 @@
 -- save is loaded under a session lock via UpdateAsync; the loaded state
 -- is registered into PlayerStates (T6 seam, agent-board #437) -- no
 -- service registers a pre-load default, so nothing progresses on a
--- state the load would replace -- and offline gains are credited
--- against the loaded state (Economy.applyOffline, idempotent).
--- Autosave refreshes the lock every minute; leaving and BindToClose
--- save and release the lock.
+-- state the load would replace -- offline gains are credited
+-- against the loaded state (Economy.applyOffline, idempotent), and an
+-- initial StateSync is pushed so a client whose GetState pull raced
+-- the load (and a zero-income player the tick never pushes to) still
+-- receives the saved state (agent-board #466). Autosave refreshes
+-- the lock every minute; leaving and BindToClose save and release
+-- the lock. The lock identity is unique per player connection and
+-- retained on the record for that connection's saves (#466): a
+-- same-server rejoin never shares ownership with the previous
+-- connection, so its pending final save can neither overwrite nor
+-- unlock the new session.
 --
 -- Never overwrite good data with defaults:
 -- - A player whose save is locked by another live session, corrupt, or
@@ -36,6 +43,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 
 local DataSchema = require(script.Parent:WaitForChild("DataSchema"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -51,6 +59,9 @@ type Record = {
 	status: DataSchema.LoadStatus,
 	loaded: boolean,
 	saving: boolean,
+	-- Per-connection lock identity (see header); every save this
+	-- connection makes -- autosave, final, BindToClose -- uses it.
+	sessionId: string,
 }
 
 local records: { [Player]: Record } = {}
@@ -104,8 +115,12 @@ local function playerStates(): any
 	return if ok then registry else nil
 end
 
-local function sessionIdFor(player: Player): string
-	return serverSessionId .. ":" .. tostring(player.UserId)
+-- Fresh lock identity for one join. Generated once per loadPlayer
+-- call and retained across its load retries (a retry after an
+-- ambiguous UpdateAsync error must still recognize its own lock)
+-- and on the record for that connection's saves.
+local function newConnectionSessionId(player: Player): string
+	return DataSchema.sessionIdFor(serverSessionId, player.UserId, HttpService:GenerateGUID(false))
 end
 
 -- Studio simulated players have negative UserIds; only the mock store
@@ -146,12 +161,40 @@ function DataService.getState(player: Player): DataSchema.PlayerStateLike?
 	return liveState(player, record)
 end
 
+-- Initial StateSync once loading finishes (agent-board #466): the
+-- client's one GetState pull can race the async load and return nil,
+-- and neither client retries, while the economy tick only pushes on
+-- positive income -- a zero-income player would never see their
+-- saved state. Push the registered payload (post offline credit,
+-- revision already bumped) directly; a client that binds after this
+-- push still covers itself with its GetState pull, which by then
+-- returns the loaded payload.
+local function pushInitialStateSync(player: Player, state: DataSchema.PlayerStateLike, registry: any)
+	if player.Parent == nil then
+		return
+	end
+	local existing = ReplicatedStorage:FindFirstChild(Remotes.StateSyncName)
+	local stateSync: RemoteEvent
+	if existing ~= nil then
+		stateSync = existing :: RemoteEvent
+	else
+		local event = Instance.new("RemoteEvent")
+		event.Name = Remotes.StateSyncName
+		event.Parent = ReplicatedStorage
+		stateSync = event
+	end
+	local payload = if registry ~= nil then registry.syncPayload(player, os.time()) else nil
+	if payload == nil then
+		payload = { state = state, serverTime = os.time(), revision = 0 }
+	end
+	stateSync:FireClient(player, payload)
+end
+
 -- One UpdateAsync attempt at taking the lock and loading. Returns
 -- (state, status) on success, or (nil, reason) where reason is
 -- "locked" / "future-version" / "corrupt" / "error".
-local function tryLoad(player: Player): (DataSchema.PlayerStateLike?, string)
+local function tryLoad(player: Player, sessionId: string): (DataSchema.PlayerStateLike?, string)
 	local key = keyFor(player)
-	local sessionId = sessionIdFor(player)
 	local outcomeState: DataSchema.PlayerStateLike? = nil
 	local outcomeReason = "error"
 	local ok, err = pcall(function()
@@ -191,17 +234,19 @@ local function tryLoad(player: Player): (DataSchema.PlayerStateLike?, string)
 end
 
 local function loadPlayer(player: Player)
+	local sessionId = newConnectionSessionId(player)
 	for attempt = 1, MAX_LOAD_ATTEMPTS do
 		if player.Parent == nil then
 			return -- left while loading; nothing was registered
 		end
-		local state, reason = tryLoad(player)
+		local state, reason = tryLoad(player, sessionId)
 		if state ~= nil then
 			local record: Record = {
 				state = state,
 				status = if reason == "new" then "new" else "loaded",
 				loaded = true,
 				saving = false,
+				sessionId = sessionId,
 			}
 			records[player] = record
 			if player.Parent == nil then
@@ -234,6 +279,7 @@ local function loadPlayer(player: Player)
 			if registry ~= nil then
 				registry.bumpRevision(player)
 			end
+			pushInitialStateSync(player, state, registry)
 			print(string.format("[Starforge] loaded save for %s (%s)", player.Name, reason))
 			return
 		end
@@ -265,7 +311,7 @@ function DataService.savePlayer(player: Player, releaseLock: boolean): boolean
 	end
 	record.saving = true
 	local key = keyFor(player)
-	local sessionId = sessionIdFor(player)
+	local sessionId = record.sessionId
 	local saved = false
 	local lockLost = false
 	for attempt = 1, MAX_SAVE_ATTEMPTS do

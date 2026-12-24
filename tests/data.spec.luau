@@ -250,6 +250,34 @@ local function run(): number
 		"empty session id never owns a save"
 	)
 
+	-- Per-connection lock identity (#466): same server + same player,
+	-- different join => different lock owner. The previous
+	-- connection's pending final save must neither overwrite nor
+	-- release the new session's lock, and the new connection must
+	-- not treat the old connection's fresh lock as its own.
+	local oldConnection = DataSchema.sessionIdFor("server-a", 12345, "connection-1")
+	local newConnection = DataSchema.sessionIdFor("server-a", 12345, "connection-2")
+	check(oldConnection ~= newConnection, "rejoin on same server gets a distinct lock identity")
+	check(
+		DataSchema.sessionIdFor("server-a", 12345, "connection-1") == oldConnection,
+		"one connection keeps one lock identity across its saves"
+	)
+	check(
+		DataSchema.sessionIdFor("server-b", 12345, "connection-1") ~= oldConnection,
+		"lock identity is scoped to the server session too"
+	)
+	local oldEnvelope = { sessionId = oldConnection, lockedAt = now, savedAt = now, state = {} }
+	check(
+		DataSchema.lockDecision(oldEnvelope, newConnection, now) == "locked",
+		"new connection waits on previous connection's fresh lock"
+	)
+	local newEnvelope = { sessionId = newConnection, lockedAt = now, savedAt = now, state = {} }
+	check(
+		DataSchema.saveDecision(newEnvelope, oldConnection) == "lock-lost",
+		"previous connection's late save cannot overwrite or release the new session"
+	)
+	check(DataSchema.saveDecision(newEnvelope, newConnection) == "save", "new connection saves under its own identity")
+
 	-- Retry backoff: 1/2/4/8/16 then capped at 30.
 	local expectedBackoff = { 1, 2, 4, 8, 16, 30, 30 }
 	for attempt, expected in ipairs(expectedBackoff) do

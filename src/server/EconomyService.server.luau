@@ -22,13 +22,10 @@ local Types = require(ReplicatedStorage:WaitForChild("Types"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local HandlerCore = require(script.Parent:WaitForChild("HandlerCore"))
 local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
 
 local TICK_SECONDS = 1
--- GetState is a join/reconnect pull; one accepted call per second per
--- player is plenty (same bound as the scaffold ping).
-local GET_STATE_MIN_INTERVAL_SECONDS = 1
-local lastGetStateAt: { [Player]: number } = {}
 
 local function getOrCreateEvent(name: string): RemoteEvent
 	local existing = ReplicatedStorage:FindFirstChild(name)
@@ -62,28 +59,27 @@ local function pushState(player: Player)
 	end
 end
 
+-- Reject/throttle logic is pure in HandlerCore (board #449) so Lune
+-- specs pin it; this script supplies the server clocks only.
+local getStateHandler = HandlerCore.newGetStateHandler({
+	isEmptyRequest = Types.isEmptyRequest,
+	isLoaded = DataService.isLoaded,
+	syncPayload = PlayerStates.syncPayload,
+})
+
 getState.OnServerInvoke = function(player: Player, request: any): any
-	local now = os.clock()
-	local last = lastGetStateAt[player]
-	if last ~= nil and now - last < GET_STATE_MIN_INTERVAL_SECONDS then
-		return nil
-	end
-	lastGetStateAt[player] = now
-	if not Types.isEmptyRequest(request) then
-		return nil
-	end
-	if not DataService.isLoaded(player) then
-		return nil -- save not loaded yet; never serve a pre-load default
-	end
-	return PlayerStates.syncPayload(player, os.time())
+	return getStateHandler.invoke(player, request, os.clock(), function()
+		return os.time()
+	end)
 end
 
 -- Join handler, also run below for players already connected before
 -- this script's WaitForChild yields finished (Studio solo / fast
 -- join). It registers nothing: DataService loads the save, registers
--- it, and credits offline gains. If that already finished before
--- this script started, push the loaded state once; otherwise the
--- client's GetState pull after load covers it.
+-- it, credits offline gains, and pushes the initial StateSync when
+-- loading finishes (agent-board #466). If that already finished
+-- before this script started, push the loaded state once here too;
+-- a duplicate push carries the same revision and is harmless.
 local function onPlayerAdded(player: Player)
 	if DataService.isLoaded(player) then
 		pushState(player)
@@ -101,7 +97,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 		state.lastSeenAt = os.time()
 	end
 	PlayerStates.remove(player)
-	lastGetStateAt[player] = nil
+	getStateHandler.forget(player)
 end)
 
 -- 1s income tick over server elapsed time (drift-corrected: dt is

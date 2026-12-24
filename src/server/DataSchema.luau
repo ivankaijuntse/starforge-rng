@@ -135,6 +135,21 @@ local DataSchema = {
 	StoreName = "StarforgePlayerData_v1",
 }
 
+-- Lock identity for one player connection (agent-board #466). The
+-- connectionId must be unique per join (DataService generates a GUID
+-- per load and retains it on the record for every save that
+-- connection makes): server + UserId alone would let a same-server
+-- rejoin share ownership with the previous connection, whose pending
+-- final save could then overwrite -- or release the lock of -- the
+-- new session. With a per-connection id the old connection's late
+-- save fails exact ownership (saveDecision) and the new connection
+-- waits out / is refused by the old lock (lockDecision) instead.
+function DataSchema.sessionIdFor(serverSessionId: string, userId: number, connectionId: string): string
+	assert(serverSessionId ~= "", "serverSessionId must not be empty")
+	assert(connectionId ~= "", "connectionId must not be empty")
+	return serverSessionId .. ":" .. tostring(userId) .. ":" .. connectionId
+end
+
 function DataSchema.keyForUserId(userId: number): string
 	assert(userId > 0 and userId % 1 == 0, "userId must be a positive integer")
 	return "player_" .. tostring(userId)
