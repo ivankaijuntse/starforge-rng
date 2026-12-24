@@ -53,6 +53,7 @@ local buying = false
 local revealTween: Tween? = nil
 local revealFadeTween: Tween? = nil
 local revealFlashTween: Tween? = nil
+local revealStrokeTween: Tween? = nil
 local revealGeneration = 0
 
 -- Rarity identity colors come from RarityData accentColor (#498), the
@@ -250,6 +251,9 @@ local function showReveal(outcome: any)
 	if revealFlashTween ~= nil then
 		revealFlashTween:Cancel()
 	end
+	if revealStrokeTween ~= nil then
+		revealStrokeTween:Cancel()
+	end
 	hud.revealFlash.Size = UDim2.fromOffset(40, 40)
 	hud.revealStroke.Color = tierColor
 	hud.revealStroke.Transparency = profile.flashTransparency
@@ -260,11 +264,13 @@ local function showReveal(outcome: any)
 	)
 	revealFlashTween = flashTween
 	flashTween:Play()
-	TweenService:Create(
+	local strokeTween = TweenService:Create(
 		hud.revealStroke,
 		TweenInfo.new(profile.seconds + profile.holdSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		{ Transparency = 1 }
-	):Play()
+	)
+	revealStrokeTween = strokeTween
+	strokeTween:Play()
 	if revealTween ~= nil then
 		revealTween:Cancel()
 	end

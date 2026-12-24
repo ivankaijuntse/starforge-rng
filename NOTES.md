@@ -780,3 +780,9 @@
   feature). Tier B (>300 changed lines, visual system across
   client/shared/server). Studio playtest for feel still owed, no
   Studio in this environment.
+- 2026-12-24 (agent-board #519, muse-builder-3): PR #27 review fix --
+  the reveal ring stroke fade tween in `HudController.showReveal` is
+  now tracked (`revealStrokeTween`) and cancelled alongside the flash
+  size tween before size/transparency reset, so a new roll inside the
+  flash window no longer leaves a stale fade writing transparency
+  (visible ring on below-Epic rolls / competing fades on Epic+).
