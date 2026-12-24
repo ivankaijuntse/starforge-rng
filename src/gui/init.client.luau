@@ -15,6 +15,7 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local Hud = require(script:WaitForChild("Hud"))
 local HudMath = require(script:WaitForChild("HudMath"))
+local Odds = require(ReplicatedStorage:WaitForChild("Odds"))
 
 type PlayerState = Types.PlayerState
 
@@ -67,17 +68,29 @@ local function renderState(state: PlayerState)
 		HudMath.formatNumber(state.shards),
 		HudMath.formatNumber(state.darkMatter)
 	)
+	local epicHardPity = HudMath.epicHardPityRolls(state, Config)
 	hud.pityLabel.Text = string.format(
 		"Epic pity: %d/%d   Legendary pity: %d/%d   Luck: %d pts",
 		state.pity.sinceEpic,
-		Config.EpicHardPityRolls,
+		epicHardPity,
 		state.pity.sinceLegendary,
 		Config.LegendaryHardPityRolls,
 		HudMath.luckPoints(state, Config)
 	)
+	-- Disclosed odds come from the shared Odds module (the same math the
+	-- server rolls with); displayPercent sums to exactly 100.0000.
+	local baseOdds = Odds.effectiveOdds(0, { sinceEpic = 0, sinceLegendary = 0 })
+	local effectiveOdds = Odds.effectiveOdds(HudMath.luckPoints(state, Config), state.pity, {
+		epicHardPityRolls = epicHardPity,
+	})
 	local lines = { "Odds (base -> effective)" }
-	for _, odds in ipairs(HudMath.tierOdds(state, Config)) do
-		local line = string.format("%s %.4f%% -> %.4f%%", odds.displayName, odds.basePercent, odds.effectivePercent)
+	for index, odds in ipairs(effectiveOdds) do
+		local line = string.format(
+			"%s %.4f%% -> %.4f%%",
+			Config.RarityTiers[index].displayName,
+			baseOdds[index].displayPercent,
+			odds.displayPercent
+		)
 		table.insert(lines, line)
 	end
 	local mutations = {}

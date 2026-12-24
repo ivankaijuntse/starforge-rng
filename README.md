@@ -10,9 +10,18 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
 
 ## Status
 
-Scaffold (T1): Rojo layout, pinned toolchain, CI, and an empty-but-running
-loop (server heartbeat, one ping remote round-trip, placeholder HUD, one
-headless test). Gameplay tasks (T2 contracts onward) build on this.
+Scaffold (T1) plus shared contracts (T2: state schema, remotes contract,
+tuning config) and rarity/odds math (T3: body/tier data with visual
+params, luck/pity/effective odds summing to exactly 100.0000%). The orbit
+renderer (T10) draws your best bodies as primitives orbiting your plot,
+using the shared rarity visual params, and the HUD (T11) shows Stardust,
+pity counters, base -> effective odds (from the shared odds math, summing
+to exactly 100.0000%), and a roll button with reveal. Until plot
+assignment (T4) and the server roll/state handlers land, the orbit centre
+is a first-spawn fixture, the roll button stays disabled, and everything
+renders only state the server sends — the client sends roll intent only
+and never decides rarity, currency, or ownership. Remaining gameplay
+tasks build on this.
 
 ## Layout
 

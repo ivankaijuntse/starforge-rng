@@ -1,12 +1,13 @@
 --!strict
--- Pure HUD display math (T11, agent-board #417): luck points, base vs
--- effective odds (luck + pity, DESIGN.md sections 3-4), income/sec and
--- roll cooldown estimates, number formatting. No DataModel dependencies
--- so Lune tests pin it against mock states; Config data is passed in.
--- Display/prediction only — the server decides every outcome, and T3's
--- shared Odds module should replace this when it lands. Temporary
+-- Pure HUD display math (T11, agent-board #417; odds moved to the shared
+-- Odds module in the #426 fix round): luck points, Epic hard-pity
+-- denominator, income/sec and roll cooldown estimates, number
+-- formatting. No DataModel dependencies so Lune tests pin it against
+-- mock states; Config data is passed in. Display/prediction only — the
+-- server decides every outcome, and disclosed odds come from
+-- Odds.effectiveOdds so they match the odds actually rolled. Temporary
 -- Supernova luck is server-event state the client cannot see, so it is
--- excluded here and the odds panel says so.
+-- excluded from displayed odds and the odds panel says so.
 
 export type TierName =
 	"Common"
@@ -60,17 +61,11 @@ export type ConfigLike = {
 	MinRollCooldownSeconds: number,
 	ForgeIncomeMultiplierPerLevel: number,
 	MaxLuckPoints: number,
-	LuckPointsPerDoubling: number,
-	LuckExponentTierOffset: number,
-	LuckExponentDivisor: number,
 	IndexMilestonePercents: { number },
 	IndexMilestoneLuckPoints: number,
 	PrestigeLuckPointsPerBigBang: number,
 	PrestigeLuckPointsMax: number,
-	EpicSoftPityStartRoll: number,
-	EpicSoftPityWeightPerRoll: number,
 	EpicHardPityRolls: number,
-	LegendaryHardPityRolls: number,
 	UnspentDarkMatterIncomeBonus: number,
 }
 
@@ -83,13 +78,6 @@ export type StateLike = {
 	pity: { sinceEpic: number, sinceLegendary: number },
 	indexDiscoveries: { [string]: boolean },
 	lifetime: { rolls: number, stardustThisRun: number, stardustAllTime: number, prestiges: number },
-}
-
-export type TierOdds = {
-	name: string,
-	displayName: string,
-	basePercent: number,
-	effectivePercent: number,
 }
 
 local HudMath = {}
@@ -115,52 +103,13 @@ function HudMath.luckPoints(state: StateLike, config: ConfigLike): number
 	return math.min(points, config.MaxLuckPoints)
 end
 
--- Base and effective % per tier, each summing to 100. Effective applies
--- luck scaling (Epic+, index 3, and above), Epic soft pity, and the hard
--- pity guarantees: at sinceLegendary = LegendaryHardPityRolls - 1 the
--- next roll is Legendary-or-better, else at sinceEpic =
--- EpicHardPityRolls - 1 it is Epic-or-better, drawn in proportion to
--- current effective weights within the guaranteed band.
-function HudMath.tierOdds(state: StateLike, config: ConfigLike): { TierOdds }
-	local luckMultiplier = 2 ^ (HudMath.luckPoints(state, config) / config.LuckPointsPerDoubling)
-	local softPity = 1
-	if state.pity.sinceEpic >= config.EpicSoftPityStartRoll then
-		softPity = 1 + config.EpicSoftPityWeightPerRoll * (state.pity.sinceEpic - (config.EpicSoftPityStartRoll - 1))
+-- Epic hard-pity denominator for the pity label and the Odds option:
+-- the EpicPity40 Dark Matter node lowers it 50 -> 40 (DESIGN s8).
+function HudMath.epicHardPityRolls(state: StateLike, config: ConfigLike): number
+	if (state.dmTree.EpicPity40 or 0) > 0 then
+		return 40
 	end
-	local guaranteedFrom = 0 -- 1-based tier index floor, 0 = no guarantee
-	if state.pity.sinceLegendary >= config.LegendaryHardPityRolls - 1 then
-		guaranteedFrom = 5 -- Legendary
-	elseif state.pity.sinceEpic >= config.EpicHardPityRolls - 1 then
-		guaranteedFrom = 4 -- Epic
-	end
-
-	local baseTotal = 0
-	local effectiveWeights: { number } = {}
-	local effectiveTotal = 0
-	for index, tier in ipairs(config.RarityTiers) do
-		baseTotal += tier.weight
-		local weight = tier.weight
-		if index >= 4 then
-			weight *= luckMultiplier ^ (((index - 1) - config.LuckExponentTierOffset) / config.LuckExponentDivisor)
-			weight *= softPity
-		end
-		if guaranteedFrom > 0 and index < guaranteedFrom then
-			weight = 0
-		end
-		effectiveWeights[index] = weight
-		effectiveTotal += weight
-	end
-
-	local odds: { TierOdds } = {}
-	for index, tier in ipairs(config.RarityTiers) do
-		table.insert(odds, {
-			name = tier.name,
-			displayName = tier.displayName,
-			basePercent = tier.weight / baseTotal * 100,
-			effectivePercent = effectiveWeights[index] / effectiveTotal * 100,
-		})
-	end
-	return odds
+	return config.EpicHardPityRolls
 end
 
 -- Stardust/sec estimate from slotted bodies: tier base x body x mutation

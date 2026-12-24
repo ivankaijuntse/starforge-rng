@@ -1,17 +1,36 @@
 --!strict
--- Pure-logic spec for HUD display math (T11, agent-board #417): mock
--- states only. Pins odds disclosure (base = effective at no luck/pity,
--- sums to 100, luck/soft-pity/hard-pity shifts), luck points, income,
--- cooldown floor, and number formatting.
+-- Pure-logic spec for HUD display math (T11, agent-board #417; odds via
+-- shared Odds since #426): mock states only. Pins odds disclosure
+-- agreement with Odds.effectiveOdds (displayPercent and the formatted
+-- panel sum to exactly 100.0000, EpicPity40 option + denominator, soft
+-- pity from the next roll), luck points, income, cooldown floor, and
+-- number formatting.
 
 local Config = require("../src/shared/Config")
 local Types = require("../src/shared/Types")
 local HudMath = require("../src/gui/HudMath")
+local Odds = require("../src/shared/Odds")
 
-local function sumEffective(odds: { HudMath.TierOdds }): number
+-- Effective odds exactly as the HUD panel computes them.
+local function panelOdds(state: Types.PlayerState): { Odds.TierOdds }
+	return Odds.effectiveOdds(HudMath.luckPoints(state, Config), state.pity, {
+		epicHardPityRolls = HudMath.epicHardPityRolls(state, Config),
+	})
+end
+
+local function sumDisplay(odds: { Odds.TierOdds }): number
 	local total = 0
 	for _, tier in ipairs(odds) do
-		total += tier.effectivePercent
+		total += tier.displayPercent
+	end
+	return total
+end
+
+-- Sum of the %.4f strings the player actually sees.
+local function sumFormatted(odds: { Odds.TierOdds }): number
+	local total = 0
+	for _, tier in ipairs(odds) do
+		total += tonumber(string.format("%.4f", tier.displayPercent)) or 0
 	end
 	return total
 end
@@ -28,11 +47,14 @@ local function run(): number
 
 	-- Fresh state: effective odds equal base odds and sum to 100.
 	local state = Types.defaultPlayerState()
-	local odds = HudMath.tierOdds(state, Config)
+	local odds = panelOdds(state)
+	local base = Odds.effectiveOdds(0, { sinceEpic = 0, sinceLegendary = 0 })
 	check(#odds == 9, "nine tiers in odds panel")
-	check(approx(sumEffective(odds), 100), "effective odds sum to 100")
-	check(approx(odds[1].basePercent, 55) and approx(odds[1].effectivePercent, 55), "Common 55% at base")
-	check(approx(odds[9].effectivePercent, 0.0001), "Event Horizon 0.0001% at base")
+	check(approx(sumDisplay(odds), 100), "display odds sum to exactly 100.0000")
+	check(approx(sumFormatted(odds), 100), "formatted odds sum to exactly 100.0000")
+	check(approx(base[1].displayPercent, 55) and approx(odds[1].displayPercent, 55), "Common 55% at base")
+	check(approx(odds[9].displayPercent, 0.0001), "Event Horizon 0.0001% at base")
+	check(HudMath.epicHardPityRolls(state, Config) == Config.EpicHardPityRolls, "Epic pity denominator 50 by default")
 	check(HudMath.luckPoints(state, Config) == 0, "no luck points fresh")
 	check(HudMath.incomePerSecond(state, Config) == 0, "no income with nothing slotted")
 	check(HudMath.cooldownSeconds(state, Config) == 1, "base cooldown 1s")
@@ -41,31 +63,53 @@ local function run(): number
 	-- Common share falls after renormalization, sum stays 100.
 	state.upgrades.telescope = 10
 	check(HudMath.luckPoints(state, Config) == 10, "telescope levels are luck points")
-	local lucky = HudMath.tierOdds(state, Config)
-	check(approx(sumEffective(lucky), 100), "lucky odds sum to 100")
-	check(lucky[4].effectivePercent > lucky[4].basePercent, "Epic effective above base with luck")
-	check(lucky[1].effectivePercent < lucky[1].basePercent, "Common renormalized down with luck")
+	local lucky = panelOdds(state)
+	check(approx(sumDisplay(lucky), 100), "lucky display odds sum to exactly 100.0000")
+	check(approx(sumFormatted(lucky), 100), "Telescope 10 formatted odds sum to exactly 100.0000")
+	check(lucky[4].percent > base[4].percent, "Epic effective above base with luck")
+	check(lucky[1].percent < base[1].percent, "Common renormalized down with luck")
+	state.upgrades.telescope = 20
+	check(approx(sumFormatted(panelOdds(state)), 100), "Telescope 20 formatted odds sum to exactly 100.0000")
+	state.upgrades.telescope = 10
 	state.upgrades.telescope = 20
 	state.lifetime.prestiges = 99
 	check(HudMath.luckPoints(state, Config) == 25, "prestige luck capped at +5")
 	state.dmTree.LuckPlus2 = 2
 	check(HudMath.luckPoints(state, Config) == 29, "DM tree LuckPlus2 ranks add 2 each")
 
-	-- Soft pity from roll 30, hard pity guarantees at 49 / 299.
+	-- Soft pity applies to the next roll: at sinceEpic = 29 the next roll
+	-- is roll 30, so Epic weights already carry the 1.25x factor.
 	local pity = Types.defaultPlayerState()
-	pity.pity.sinceEpic = 30
-	local soft = HudMath.tierOdds(pity, Config)
-	check(soft[4].effectivePercent > soft[4].basePercent, "soft pity lifts Epic")
+	pity.pity.sinceEpic = 28
+	local beforeSoft = Odds.effectiveWeights(0, pity.pity)
+	pity.pity.sinceEpic = 29
+	local atSoft = Odds.effectiveWeights(0, pity.pity)
+	check(approx(atSoft[4] / beforeSoft[4], 1.25), "soft pity 1.25x from next roll 30")
+	local soft = panelOdds(pity)
+	check(soft[4].percent > base[4].percent, "soft pity lifts Epic")
+	check(approx(sumFormatted(soft), 100), "soft pity formatted odds sum to exactly 100.0000")
 	pity.pity.sinceEpic = Config.EpicHardPityRolls - 1
-	local hardEpic = HudMath.tierOdds(pity, Config)
-	check(approx(hardEpic[1].effectivePercent, 0), "hard pity zeroes Common")
-	check(approx(hardEpic[3].effectivePercent, 0), "hard pity zeroes Rare")
-	check(hardEpic[4].effectivePercent > 0 and approx(sumEffective(hardEpic), 100), "hard pity Epic+ sums to 100")
+	local hardEpic = panelOdds(pity)
+	check(approx(hardEpic[1].percent, 0), "hard pity zeroes Common")
+	check(approx(hardEpic[3].percent, 0), "hard pity zeroes Rare")
+	check(hardEpic[4].percent > 0 and approx(sumDisplay(hardEpic), 100), "hard pity Epic+ sums to 100.0000")
 	pity.pity.sinceLegendary = Config.LegendaryHardPityRolls - 1
-	local hardLegendary = HudMath.tierOdds(pity, Config)
-	check(approx(hardLegendary[4].effectivePercent, 0), "legendary guarantee zeroes Epic")
-	check(hardLegendary[5].effectivePercent > 0, "Legendary guaranteed band nonzero")
-	check(approx(sumEffective(hardLegendary), 100), "Legendary+ sums to 100")
+	local hardLegendary = panelOdds(pity)
+	check(approx(hardLegendary[4].percent, 0), "legendary guarantee zeroes Epic")
+	check(hardLegendary[5].percent > 0, "Legendary guaranteed band nonzero")
+	check(approx(sumDisplay(hardLegendary), 100), "Legendary+ sums to 100.0000")
+
+	-- EpicPity40 DM node: denominator 40 and the guarantee lands at
+	-- sinceEpic = 39 through the Odds option the panel passes.
+	local dm = Types.defaultPlayerState()
+	dm.dmTree.EpicPity40 = 1
+	check(HudMath.epicHardPityRolls(dm, Config) == 40, "EpicPity40 denominator is 40")
+	dm.pity.sinceEpic = 39
+	local dmOdds = panelOdds(dm)
+	check(approx(dmOdds[1].percent, 0) and dmOdds[4].percent > 0, "EpicPity40 guarantees Epic+ at roll 40")
+	check(approx(sumFormatted(dmOdds), 100), "EpicPity40 formatted odds sum to exactly 100.0000")
+	dm.dmTree.EpicPity40 = 0
+	check(panelOdds(dm)[1].percent > 0, "without EpicPity40 roll 40 is not guaranteed")
 
 	-- Income: slotted pulsar (120 x 1.25) Ringed (x2), Forge 0, DM 0.
 	local earner = Types.defaultPlayerState()

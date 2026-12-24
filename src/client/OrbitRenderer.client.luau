@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local RarityData = require(ReplicatedStorage:WaitForChild("RarityData"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local OrbitSelection = require(script.Parent:WaitForChild("OrbitSelection"))
@@ -29,17 +30,6 @@ type Entry = {
 	phase: number,
 }
 
-local TIER_COLORS: { [string]: Color3 } = {
-	Common = Color3.fromRGB(170, 170, 180),
-	Uncommon = Color3.fromRGB(110, 220, 130),
-	Rare = Color3.fromRGB(80, 160, 255),
-	Epic = Color3.fromRGB(180, 90, 255),
-	Legendary = Color3.fromRGB(255, 190, 60),
-	Mythic = Color3.fromRGB(255, 90, 160),
-	Cosmic = Color3.fromRGB(90, 240, 255),
-	Singularity = Color3.fromRGB(40, 30, 70),
-	EventHorizon = Color3.fromRGB(10, 10, 16),
-}
 local MUTATION_TINTS: { [string]: Color3 } = {
 	Unstable = Color3.fromRGB(255, 120, 40),
 	VoidTouched = Color3.fromRGB(140, 60, 255),
@@ -70,6 +60,17 @@ local function plotCentre(): Vector3?
 	return centre
 end
 
+-- RarityData material names are plain strings (pure module); map the
+-- ones it can emit to Enum values, defaulting to SmoothPlastic.
+local function materialFor(name: string): Enum.Material
+	if name == "Neon" then
+		return Enum.Material.Neon
+	elseif name == "Glass" then
+		return Enum.Material.Glass
+	end
+	return Enum.Material.SmoothPlastic
+end
+
 local function makePart(name: string, size: Vector3, color: Color3, material: Enum.Material): Part
 	local part = Instance.new("Part")
 	part.Name = name
@@ -93,11 +94,17 @@ local function render(state: PlayerState)
 	local selected = OrbitSelection.select(state, Config.Bodies, Config.RarityTiers, Config.MaxRenderedBodiesPerPlot)
 	local radii = Config.OrbitRingRadiiStuds
 	for index, item in ipairs(selected) do
-		local color = MUTATION_TINTS[item.mutation] or TIER_COLORS[item.body.tier] or Color3.new(1, 1, 1)
-		local diameter = 1.1 + item.tierRank * 0.35
-		local material = if item.tierRank >= 4 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		-- Visual params come from RarityData (T3) so the renderer and the
+		-- Index UI cannot diverge; only mutation tints stay local.
+		local bodyData = RarityData.bodyById(item.body.id)
+		local visual = RarityData.visualForTier(item.body.tier)
+		local color = MUTATION_TINTS[item.mutation]
+			or Color3.fromRGB(visual.color.r, visual.color.g, visual.color.b)
+		local diameter = if bodyData then bodyData.diameterStuds else visual.diameterStuds
+		local material = materialFor(if bodyData then bodyData.material else visual.material)
 		local part = makePart(item.body.id, Vector3.new(diameter, diameter, diameter), color, material)
 		part.Shape = Enum.PartType.Ball
+		part.Transparency = if bodyData then bodyData.transparency else visual.transparency
 		part.Parent = folder
 		if index <= Config.PointLightBestBodies then
 			local light = Instance.new("PointLight")
@@ -106,17 +113,19 @@ local function render(state: PlayerState)
 			light.Brightness = 1
 			light.Parent = part
 		end
-		if item.tierRank >= 4 then
+		if visual.particleRatePerSecond > 0 then
 			local particles = Instance.new("ParticleEmitter")
 			particles.Color = ColorSequence.new(color)
-			particles.Rate = math.min(Config.ParticleRateCapPerBody, 6 + item.tierRank * 4)
+			-- DESIGN s2: the Low quality toggle halves particle rates.
+			local qualityScale = if state.settings.quality == "Low" then 0.5 else 1
+			particles.Rate = math.min(Config.ParticleRateCapPerBody, visual.particleRatePerSecond * qualityScale)
 			particles.Lifetime = NumberRange.new(0.6, 1.2)
 			particles.Speed = NumberRange.new(1, 2.5)
 			particles.Size = NumberSequence.new(0.25)
 			particles.Parent = part
 		end
 		local ring: BasePart? = nil
-		if item.mutation == "Ringed" then
+		if item.mutation == "Ringed" or (bodyData ~= nil and bodyData.hasRing) then
 			ring = makePart(
 				item.body.id .. "-ring",
 				Vector3.new(0.12, diameter * 2, diameter * 2),
