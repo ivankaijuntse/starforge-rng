@@ -107,9 +107,13 @@ local function run(): number
 
 	local slots = Types.defaultPlayerState()
 	check(Upgrades.orbitSlotCount(slots, Config) == 6, "starting orbit slots 6")
+	check(Upgrades.orbitSlotCount(slots, Config, true) == 8, "+2 slots pass adds two slots at start")
 	slots.upgrades.orbitSlots = 6
 	check(Upgrades.orbitSlotCount(slots, Config) == 12, "purchased slots reach free cap 12")
-	check(Upgrades.orbitSlotCount(slots, Config, true) == 12, "pass alone does not add slots")
+	check(
+		Upgrades.orbitSlotCount(slots, Config, true) == 14,
+		"+2 slots pass takes a maxed player 12 to 14 without DM bonuses"
+	)
 	local dmSlots = Types.defaultPlayerState()
 	dmSlots.dmTree.StartSlots8 = 1
 	check(Upgrades.orbitSlotCount(dmSlots, Config) == 8, "StartSlots8 node starts at 8 slots")

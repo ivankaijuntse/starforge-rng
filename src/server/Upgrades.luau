@@ -32,12 +32,24 @@ export type ConfigLike = {
 	MaxOrbitSlotsWithPass: number,
 }
 
+-- Mirrors Types.DmTreeNode exactly (keep in sync): a string indexer
+-- here would reject a real PlayerState under strict typechecking of
+-- tests/ (CI since board #424).
+export type DmTreeNodeName =
+	"StartSlots8"
+	| "LuckPlus2"
+	| "AutoRollStart"
+	| "EpicPity40"
+	| "ForgeStart3"
+	| "OfflineCap16h"
+	| "SlotAndTelescopeStart"
+
 -- Structural subset of Types.PlayerState (schema v1) this module reads
 -- and mutates. The full state table is passed in and mutated in place,
 -- and only on a successful purchase.
 export type StateLike = {
 	stardust: number,
-	dmTree: { [string]: number },
+	dmTree: { [DmTreeNodeName]: number },
 	upgrades: { rollSpeed: number, telescope: number, forge: number, orbitSlots: number },
 }
 
@@ -147,12 +159,14 @@ end
 
 -- Orbit slot count: starting slots (8 with the StartSlots8 Dark Matter
 -- node instead of 6, +1 with SlotAndTelescopeStart, #406 section 8)
--- plus purchased OrbitSlots levels, capped at the free cap (12) or the
--- +2-slots pass cap (14). Pass ownership is checked by the caller
--- (monetization lands later). Note the cap means late slot purchases
--- add nothing once DM starting bonuses fill the free cap; whether
--- those purchases should then be blocked is a T9/T15 balance call --
--- purchase() still allows them up to the track max.
+-- plus purchased OrbitSlots levels, capped at the free cap (12). The
+-- +2 Orbit Slots pass (#406 section 9: 12 to 14) adds its two slots
+-- before the pass cap (14), so a maxed player reaches 14 with the pass
+-- even without DM starting-slot bonuses. Pass ownership is checked by
+-- the caller (monetization lands later). Note the cap means late slot
+-- purchases add nothing once DM starting bonuses fill the free cap;
+-- whether those purchases should then be blocked is a T9/T15 balance
+-- call -- purchase() still allows them up to the track max.
 function Upgrades.orbitSlotCount(state: StateLike, config: ConfigLike, hasPlusTwoSlotsPass: boolean?): number
 	local slots = config.StartingOrbitSlots
 	if (state.dmTree.StartSlots8 or 0) > 0 then
@@ -162,8 +176,11 @@ function Upgrades.orbitSlotCount(state: StateLike, config: ConfigLike, hasPlusTw
 		slots += 1
 	end
 	slots += Upgrades.levelOf(state, "OrbitSlots")
-	local cap = if hasPlusTwoSlotsPass then config.MaxOrbitSlotsWithPass else config.MaxFreeOrbitSlots
-	return math.min(slots, cap)
+	if hasPlusTwoSlotsPass then
+		slots += 2
+		return math.min(slots, config.MaxOrbitSlotsWithPass)
+	end
+	return math.min(slots, config.MaxFreeOrbitSlots)
 end
 
 return Upgrades

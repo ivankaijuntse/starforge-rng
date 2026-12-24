@@ -132,8 +132,10 @@
   / InvalidRequest otherwise), rollCooldownSeconds (1s - 0.075/level,
   0.25s floor; T5 enforces, HUD mirrors), telescopeLuckPoints (+1/level,
   40 cap applied where sources sum), orbitSlotCount (6 start, 8 with
-  StartSlots8, +1 SlotAndTelescopeStart, +purchased, capped 12 free /
-  14 pass -- late slot purchases past the cap are a T9/T15 balance
+  StartSlots8, +1 SlotAndTelescopeStart, +purchased, capped 12 free;
+  the +2 Orbit Slots pass adds its two slots before the 14 cap, so a
+  maxed player reaches 14 with the pass even without DM starting
+  bonuses -- late slot purchases past the cap are a T9/T15 balance
   call). `src/server/UpgradeService.server.luau` wires
   StarforgeUpgrade: Types.isUpgradeRequest validation, 5/s/player rate
   limit, NotLoaded when no state is registered, StateSync push on
@@ -319,3 +321,9 @@
   push on success). `tests/upgrades.spec.luau` pins costs, buyout
   totals, failure paths, and server/HUD cooldown agreement. Stacked
   on the T6 economy PR per the packet's split-if-large rule.
+- 2026-12-23 (T7 fix round, agent-board #445, muse-builder-3): PR #12
+  restacked on the rebased PR #10; Upgrades.orbitSlotCount now adds
+  the +2 Orbit Slots pass's two slots before the 14 cap (DESIGN.md
+  section 9, 12 to 14) instead of only raising the cap, with the
+  pinned test updated; Upgrades.StateLike mirrors Types.DmTreeNode
+  for the post-#424 CI luau-lsp pass over tests/.
