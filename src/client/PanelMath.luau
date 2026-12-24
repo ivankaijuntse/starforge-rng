@@ -64,12 +64,16 @@ export type ConfigLike = {
 	IndexMilestonePercents: { number },
 }
 
+-- Mirrors Types.Mutation so a real PlayerState satisfies StateLike
+-- under the CI luau-lsp pass (same pattern as HudMath/Economy).
+export type MutationName = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouched"
+
 export type StateLike = {
 	stardust: number,
-	ownedBodies: { [string]: { bestMutation: string, timesRolled: number } },
+	ownedBodies: { [string]: { bestMutation: MutationName, timesRolled: number } },
 	upgrades: { rollSpeed: number, telescope: number, forge: number, orbitSlots: number },
 	indexDiscoveries: { [string]: boolean },
-	mutationDiscoveries: { [string]: boolean },
+	mutationDiscoveries: { [MutationName]: boolean },
 }
 
 export type IndexEntry = {
@@ -197,7 +201,7 @@ end
 function PanelMath.mutationEntries(state: StateLike, config: ConfigLike): { MutationEntry }
 	local entries: { MutationEntry } = {}
 	for _, mutation in ipairs(config.Mutations) do
-		local discovered = state.mutationDiscoveries[mutation.id] == true
+		local discovered = state.mutationDiscoveries[mutation.id :: MutationName] == true
 		if not discovered then
 			for _, owned in pairs(state.ownedBodies) do
 				if owned.bestMutation == mutation.id then
