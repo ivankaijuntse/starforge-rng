@@ -125,12 +125,13 @@ local function showReveal(outcome: any)
 		revealTween:Cancel()
 	end
 	hud.revealLabel.TextSize = 16
-	revealTween = TweenService:Create(
+	local tween = TweenService:Create(
 		hud.revealLabel,
 		TweenInfo.new(Config.RevealSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 		{ TextSize = 34 }
 	)
-	revealTween:Play()
+	revealTween = tween
+	tween:Play()
 end
 
 local function setRollEnabled(enabled: boolean, text: string)
