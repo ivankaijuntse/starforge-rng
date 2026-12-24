@@ -4,7 +4,7 @@
 -- random01 values and clock times pin tier/body/mutation draws, the
 -- cooldown/rate-limit gate, and duplicate handling headless.
 
-local RollService = require("../src/server/RollService.server")
+local RollCore = require("../src/server/RollCore")
 local Types = require("../src/shared/Types")
 
 local function freshState()
@@ -30,23 +30,23 @@ local function run(): number
 	-- Cooldown (#406 section 6): 1.00s, -0.075s/level, 0.25s floor,
 	-- levels clamped so corrupt state cannot roll faster.
 	local state = freshState()
-	check(RollService.cooldownSeconds(state) == 1, "base cooldown 1s")
+	check(RollCore.cooldownSeconds(state) == 1, "base cooldown 1s")
 	state.upgrades.rollSpeed = 5
-	check(approx(RollService.cooldownSeconds(state), 0.625), "roll speed 5 cooldown 0.625s")
+	check(approx(RollCore.cooldownSeconds(state), 0.625), "roll speed 5 cooldown 0.625s")
 	state.upgrades.rollSpeed = 10
-	check(RollService.cooldownSeconds(state) == 0.25, "roll speed 10 cooldown 0.25s")
+	check(RollCore.cooldownSeconds(state) == 0.25, "roll speed 10 cooldown 0.25s")
 	state.upgrades.rollSpeed = 99
-	check(RollService.cooldownSeconds(state) == 0.25, "roll speed clamps at max level")
+	check(RollCore.cooldownSeconds(state) == 0.25, "roll speed clamps at max level")
 	state.upgrades.rollSpeed = -3
-	check(RollService.cooldownSeconds(state) == 1, "negative roll speed clamps to base")
+	check(RollCore.cooldownSeconds(state) == 1, "negative roll speed clamps to base")
 
 	-- Luck points (#406 section 3): Telescope + Index milestones +
 	-- DM LuckPlus2 + Big Bangs, capped at 40; unknown discoveries and
 	-- over-max ranks do not count.
 	state = freshState()
-	check(RollService.luckPoints(state) == 0, "fresh luck 0")
+	check(RollCore.luckPoints(state) == 0, "fresh luck 0")
 	state.upgrades.telescope = 10
-	check(RollService.luckPoints(state) == 10, "telescope 10 luck 10")
+	check(RollCore.luckPoints(state) == 10, "telescope 10 luck 10")
 	for _, bodyId in ipairs({
 		"pebble-asteroid",
 		"dust-comet",
@@ -60,39 +60,39 @@ local function run(): number
 	}) do
 		state.indexDiscoveries[bodyId] = true
 	end
-	check(RollService.luckPoints(state) == 12, "8/30 discovered adds 25% milestone +2, unknown ignored")
+	check(RollCore.luckPoints(state) == 12, "8/30 discovered adds 25% milestone +2, unknown ignored")
 	state.dmTree.LuckPlus2 = 2
 	state.lifetime.prestiges = 9
-	check(RollService.luckPoints(state) == 21, "DM +4 and prestige luck capped at +5")
+	check(RollCore.luckPoints(state) == 21, "DM +4 and prestige luck capped at +5")
 	state.upgrades.telescope = 20
 	state.dmTree.LuckPlus2 = 99
-	check(RollService.luckPoints(state) == 31, "over-max telescope/DM ranks clamp (20+2+4+5)")
+	check(RollCore.luckPoints(state) == 31, "over-max telescope/DM ranks clamp (20+2+4+5)")
 
 	-- Epic hard pity denominator and slot capacity.
 	state = freshState()
-	check(RollService.epicHardPityRolls(state) == 50, "epic hard pity 50")
+	check(RollCore.epicHardPityRolls(state) == 50, "epic hard pity 50")
 	state.dmTree.EpicPity40 = 1
-	check(RollService.epicHardPityRolls(state) == 40, "EpicPity40 node lowers to 40")
-	check(RollService.slotCapacity(state) == 6, "starting slots 6")
+	check(RollCore.epicHardPityRolls(state) == 40, "EpicPity40 node lowers to 40")
+	check(RollCore.slotCapacity(state) == 6, "starting slots 6")
 	state.upgrades.orbitSlots = 6
-	check(RollService.slotCapacity(state) == 12, "orbit slots max 12 free")
+	check(RollCore.slotCapacity(state) == 12, "orbit slots max 12 free")
 	state.dmTree.StartSlots8 = 1
 	state.dmTree.SlotAndTelescopeStart = 1
-	check(RollService.slotCapacity(state) == 12, "DM start slots still cap at 12 free")
+	check(RollCore.slotCapacity(state) == 12, "DM start slots still cap at 12 free")
 	state.upgrades.orbitSlots = 0
-	check(RollService.slotCapacity(state) == 9, "DM start slots 8 + 1")
+	check(RollCore.slotCapacity(state) == 9, "DM start slots 8 + 1")
 
 	-- Mutation draw boundaries (#406 section 5).
-	check(RollService.mutationFor(0) == "None", "mutation 0 is None")
-	check(RollService.mutationFor(0.8999) == "None", "mutation under 90% is None")
-	check(RollService.mutationFor(0.9) == "Ringed", "mutation at 90% is Ringed")
-	check(RollService.mutationFor(0.95) == "Binary", "mutation at 95% is Binary")
-	check(RollService.mutationFor(0.98) == "Unstable", "mutation at 98% is Unstable")
-	check(RollService.mutationFor(0.995) == "VoidTouched", "mutation at 99.5% is VoidTouched")
+	check(RollCore.mutationFor(0) == "None", "mutation 0 is None")
+	check(RollCore.mutationFor(0.8999) == "None", "mutation under 90% is None")
+	check(RollCore.mutationFor(0.9) == "Ringed", "mutation at 90% is Ringed")
+	check(RollCore.mutationFor(0.95) == "Binary", "mutation at 95% is Binary")
+	check(RollCore.mutationFor(0.98) == "Unstable", "mutation at 98% is Unstable")
+	check(RollCore.mutationFor(0.995) == "VoidTouched", "mutation at 99.5% is VoidTouched")
 
 	-- New body: discovery, ownership, auto-slot, pity/lifetime update.
 	state = freshState()
-	local outcome = RollService.performRoll(state, LOWEST)
+	local outcome = RollCore.performRoll(state, LOWEST)
 	check(outcome.bodyId == "pebble-asteroid" and outcome.tier == "Common", "lowest draw is Pebble Asteroid")
 	check(outcome.isNewDiscovery and outcome.slotted, "new body discovered and slotted")
 	check(outcome.duplicateStardust == 0 and outcome.shardsGained == 0, "new body pays no salvage/shards")
@@ -101,7 +101,7 @@ local function run(): number
 	check(state.lifetime.rolls == 1, "lifetime rolls 1")
 
 	-- Duplicate Common: salvage 15x body income (0.8/s) x mutation.
-	outcome = RollService.performRoll(state, LOWEST)
+	outcome = RollCore.performRoll(state, LOWEST)
 	check(not outcome.isNewDiscovery and not outcome.isMutationUpgrade, "duplicate is not discovery/upgrade")
 	check(approx(outcome.duplicateStardust, 12), "Common duplicate salvage 12 stardust")
 	check(approx(state.stardust, 12) and approx(state.lifetime.stardustThisRun, 12), "salvage credited")
@@ -109,17 +109,17 @@ local function run(): number
 
 	-- Better mutation upgrades in place (no salvage); worse never
 	-- downgrades and salvages at the rolled mutation multiplier.
-	outcome = RollService.performRoll(state, { tier = 0, body = 0, mutation = 0.92 })
+	outcome = RollCore.performRoll(state, { tier = 0, body = 0, mutation = 0.92 })
 	check(outcome.isMutationUpgrade and outcome.mutation == "Ringed", "Ringed upgrades owned Pebble")
 	check(outcome.duplicateStardust == 0, "mutation upgrade pays no salvage")
 	check(state.ownedBodies["pebble-asteroid"].bestMutation == "Ringed", "best mutation kept")
 	check(state.mutationDiscoveries.Ringed == true, "mutation discovery recorded")
-	outcome = RollService.performRoll(state, { tier = 0, body = 0, mutation = 0.96 })
+	outcome = RollCore.performRoll(state, { tier = 0, body = 0, mutation = 0.96 })
 	check(
 		outcome.isMutationUpgrade and state.ownedBodies["pebble-asteroid"].bestMutation == "Binary",
 		"Binary upgrades"
 	)
-	outcome = RollService.performRoll(state, LOWEST)
+	outcome = RollCore.performRoll(state, LOWEST)
 	check(not outcome.isMutationUpgrade, "None duplicate does not downgrade Binary")
 	check(state.ownedBodies["pebble-asteroid"].bestMutation == "Binary", "best mutation survives duplicate")
 
@@ -127,15 +127,15 @@ local function run(): number
 	-- Epic duplicate salvage 3x income + 1 shard (#406 section 5).
 	state = freshState()
 	state.pity = { sinceEpic = 49, sinceLegendary = 49 }
-	outcome = RollService.performRoll(state, LOWEST)
+	outcome = RollCore.performRoll(state, LOWEST)
 	check(outcome.tier == "Epic" and outcome.bodyId == "solar-flare-star", "roll 50 guarantees Epic")
 	check(state.pity.sinceEpic == 0 and state.pity.sinceLegendary == 50, "Epic resets Epic pity only")
 	state.pity = { sinceEpic = 49, sinceLegendary = 50 }
-	outcome = RollService.performRoll(state, LOWEST)
+	outcome = RollCore.performRoll(state, LOWEST)
 	check(approx(outcome.duplicateStardust, 84), "Epic duplicate salvage 3x28=84")
 	check(outcome.shardsGained == 1 and state.shards == 1, "Epic duplicate grants 1 shard")
 	state.pity = { sinceEpic = 0, sinceLegendary = 299 }
-	outcome = RollService.performRoll(state, LOWEST)
+	outcome = RollCore.performRoll(state, LOWEST)
 	check(outcome.tier == "Legendary" and outcome.bodyId == "crimson-supergiant", "roll 300 guarantees Legendary")
 	check(state.pity.sinceEpic == 0 and state.pity.sinceLegendary == 0, "Legendary resets both pity counters")
 
@@ -153,11 +153,11 @@ local function run(): number
 		table.insert(state.slottedBodyIds, bodyId)
 	end
 	state.pity = { sinceEpic = 49, sinceLegendary = 0 }
-	outcome = RollService.performRoll(state, LOWEST)
+	outcome = RollCore.performRoll(state, LOWEST)
 	check(outcome.slotted and #state.slottedBodyIds == 6, "Epic auto-slots into full slots")
 	check(state.slottedBodyIds[1] == "solar-flare-star", "weakest slotted body replaced")
 	state.pity = { sinceEpic = 0, sinceLegendary = 0 }
-	outcome = RollService.performRoll(state, { tier = 0, body = 0.3, mutation = 0 })
+	outcome = RollCore.performRoll(state, { tier = 0, body = 0.3, mutation = 0 })
 	check(outcome.bodyId == "dust-comet" and outcome.slotted, "already-slotted body stays slotted")
 	local strong = freshState()
 	for _, bodyId in ipairs({
@@ -171,35 +171,35 @@ local function run(): number
 		strong.ownedBodies[bodyId] = { bestMutation = "None", timesRolled = 1 }
 		table.insert(strong.slottedBodyIds, bodyId)
 	end
-	outcome = RollService.performRoll(strong, LOWEST)
+	outcome = RollCore.performRoll(strong, LOWEST)
 	check(not outcome.slotted and #strong.slottedBodyIds == 6, "weak new body does not displace stronger slotted")
 
 	-- Attempt gate: invalid shape (client-supplied rarity) rejected
 	-- without mutating state or consuming the cooldown.
 	state = freshState()
-	local gate: RollService.Gate = {}
-	local result = RollService.attemptRoll(state, gate, false, LOWEST, 100)
+	local gate: RollCore.Gate = {}
+	local result = RollCore.attemptRoll(state, gate, false, LOWEST, 100)
 	check(not result.ok and result.error == "InvalidRequest", "invalid request rejected")
 	check(state.lifetime.rolls == 0 and gate.lastRollAt == nil, "invalid request mutates nothing")
-	result = RollService.attemptRoll(state, gate, true, LOWEST, 100.1)
+	result = RollCore.attemptRoll(state, gate, true, LOWEST, 100.1)
 	check(result.ok and result.outcome ~= nil and result.cooldownSeconds == 1, "valid roll after invalid succeeds")
 
 	-- Cooldown: early invoke reports remaining, on-time succeeds.
-	result = RollService.attemptRoll(state, gate, true, LOWEST, 100.6)
+	result = RollCore.attemptRoll(state, gate, true, LOWEST, 100.6)
 	check(not result.ok and result.error == "Cooldown", "early roll is Cooldown")
 	check(approx(result.cooldownSeconds, 0.5), "cooldown remaining 0.5s")
 	check(state.lifetime.rolls == 1, "cooldown attempt does not roll")
-	result = RollService.attemptRoll(state, gate, true, LOWEST, 101.1)
+	result = RollCore.attemptRoll(state, gate, true, LOWEST, 101.1)
 	check(result.ok and state.lifetime.rolls == 2, "roll at cooldown boundary succeeds")
 
 	-- Rate limit: invokes inside 0.05s are RateLimited even when the
 	-- request is invalid; the window recovers from the last accepted
 	-- invoke, and spam never rolls.
-	result = RollService.attemptRoll(state, gate, true, LOWEST, 101.12)
+	result = RollCore.attemptRoll(state, gate, true, LOWEST, 101.12)
 	check(not result.ok and result.error == "RateLimited", "invoke inside 0.05s is RateLimited")
-	result = RollService.attemptRoll(state, gate, false, LOWEST, 101.13)
+	result = RollCore.attemptRoll(state, gate, false, LOWEST, 101.13)
 	check(not result.ok and result.error == "RateLimited", "invalid spam is rate-limited first")
-	result = RollService.attemptRoll(state, gate, true, LOWEST, 101.2)
+	result = RollCore.attemptRoll(state, gate, true, LOWEST, 101.2)
 	check(not result.ok and result.error == "Cooldown", "after rate window, cooldown applies")
 	check(state.lifetime.rolls == 2, "rate-limited spam never rolls")
 
@@ -207,11 +207,11 @@ local function run(): number
 	state = freshState()
 	state.upgrades.rollSpeed = 10
 	gate = {}
-	result = RollService.attemptRoll(state, gate, true, LOWEST, 200)
+	result = RollCore.attemptRoll(state, gate, true, LOWEST, 200)
 	check(result.ok and result.cooldownSeconds == 0.25, "max speed cooldown 0.25s")
-	result = RollService.attemptRoll(state, gate, true, LOWEST, 200.24)
+	result = RollCore.attemptRoll(state, gate, true, LOWEST, 200.24)
 	check(not result.ok and result.error == "Cooldown", "0.24s at max speed still cooling down")
-	result = RollService.attemptRoll(state, gate, true, LOWEST, 200.25)
+	result = RollCore.attemptRoll(state, gate, true, LOWEST, 200.25)
 	check(result.ok, "0.25s at max speed rolls")
 
 	return checks

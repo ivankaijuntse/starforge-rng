@@ -110,7 +110,9 @@
   (`HudMath.cooldownRemaining`), and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
 - Roll (T5): `src/server/RollService.server.luau` is the
-  server-authoritative roll handler. Pure core (injected random01 +
+  server-authoritative roll handler wiring; the pure core is
+  `src/server/RollCore.luau` (ModuleScript, since a .server Script
+  cannot be required by tests) with injected random01 +
   clock, pinned by `tests/roll.spec.luau`): cooldown from RollSpeed
   (1.00s - 0.075s/level, 0.25s floor, levels clamped), luck points
   mirroring `HudMath.luckPoints` (Telescope + Index milestones on
@@ -281,7 +283,7 @@
   spec previously passed unwired). Negative tests for both guard fixes
   run locally; full suite in CI.
 - 2026-12-23 (T5, agent-board #436, muse-builder-2): roll system —
-  `src/server/RollService.server.luau` server-authoritative roll
+  `src/server/RollService.server.luau` + `RollCore.luau` server-authoritative roll
   (cooldown + speed upgrade, luck/pity via shared `Odds`, mutation
   draw, discovery/ownership, duplicate salvage + shards, auto-slot,
   reveal payload per T2 `RollOutcome`), gated by a 20/sec invoke rate
