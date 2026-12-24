@@ -31,6 +31,13 @@ local function run(): number
 
 	check(DataSchema.keyForUserId(12345) == "player_12345", "DataStore key is player_<userId>")
 
+	-- Studio simulated players (negative UserIds) key only the mock
+	-- store; production key validation stays strict.
+	check(DataSchema.mockKeyForUserId(-2) == "mock_player_-2", "mock key accepts simulated negative id")
+	check(DataSchema.mockKeyForUserId(12345) == "mock_player_12345", "mock key accepts a real id in Studio")
+	check(not pcall(DataSchema.keyForUserId, -2), "production key refuses a negative id")
+	check(not pcall(DataSchema.mockKeyForUserId, 0), "mock key refuses zero")
+
 	-- Missing save = new player on fresh, independent defaults.
 	local newState, newStatus = DataSchema.parseSave(nil)
 	check(newStatus == "new", "nil save is a new player")
@@ -112,6 +119,29 @@ local function run(): number
 	local negativeState, negativeStatus = DataSchema.parseSave({ schemaVersion = -1, state = {} })
 	check(negativeState == nil and negativeStatus == "corrupt", "negative schema version is corrupt")
 
+	-- Malformed envelopes are corrupt, never a bare v0 state sanitized
+	-- into defaults that would overwrite the stored record.
+	local malformed: { any } = {
+		{ schemaVersion = DataSchema.CurrentSchemaVersion },
+		{ schemaVersion = DataSchema.CurrentSchemaVersion, state = "not-a-table" },
+		{ schemaVersion = "1", state = {} },
+		{ state = 42 },
+		{ sessionId = "session-a", lockedAt = 1_700_000_000, savedAt = 1_700_000_000 },
+		{ savedAt = 1_700_000_000, stardust = 500 },
+	}
+	for index, raw in ipairs(malformed) do
+		local state, status = DataSchema.parseSave(raw)
+		check(state == nil and status == "corrupt", "malformed envelope " .. index .. " is corrupt")
+		check(not DataSchema.canOverwrite(status), "malformed envelope " .. index .. " may not be overwritten")
+	end
+	-- A future envelope stays future-version even with no state to read.
+	local futureBareState, futureBareStatus =
+		DataSchema.parseSave({ schemaVersion = DataSchema.CurrentSchemaVersion + 1 })
+	check(futureBareState == nil and futureBareStatus == "future-version", "future envelope without state is refused")
+	-- A genuine bare v0 state (no envelope fields) still migrates.
+	local bareState, bareStatus = DataSchema.parseSave({ version = 0, stardust = 250 })
+	check(bareStatus == "loaded" and bareState ~= nil and bareState.stardust == 250, "bare v0 state still loads")
+
 	-- Field-level sanitize: bad fields default, good fields survive.
 	local sanitized = DataSchema.sanitizeState({
 		stardust = -50,
@@ -136,7 +166,9 @@ local function run(): number
 		check(sanitized.shards == 3, "fractional shards floor")
 		check(sanitized.darkMatter == 0, "infinite dark matter defaults")
 		check(sanitized.dmTree["LuckPlus2"] == 2, "known DM node kept")
-		check(sanitized.dmTree["NotANode"] == nil, "unknown DM node dropped")
+		-- any: probing an unknown node name the DmTreeNodeLike union
+		-- rightly refuses at typecheck time.
+		check((sanitized.dmTree :: any)["NotANode"] == nil, "unknown DM node dropped")
 		check(sanitized.ownedBodies["ice-chunk"].bestMutation == "None", "unknown mutation defaults to None")
 		check(sanitized.ownedBodies["ice-chunk"].timesRolled == 0, "negative timesRolled clamps")
 		check(sanitized.ownedBodies["bad"] == nil, "non-table owned body dropped")
@@ -189,6 +221,36 @@ local function run(): number
 	check(
 		DataSchema.lockDecision({ sessionId = "", lockedAt = now }, "session-a", now) == "acquire-new",
 		"empty lock owner means no lock"
+	)
+
+	-- Save decisions: exact lock ownership only. A session that stalled
+	-- past the timeout must not overwrite the takeover session's save,
+	-- whether that session still holds the lock, holds a stale one, or
+	-- already released it.
+	check(
+		DataSchema.saveDecision({ sessionId = "session-a", lockedAt = now, state = {} }, "session-a") == "save",
+		"lock owner may save"
+	)
+	check(
+		DataSchema.saveDecision({ sessionId = "session-b", lockedAt = now, state = {} }, "session-a") == "lock-lost",
+		"fresh foreign lock blocks save"
+	)
+	check(
+		DataSchema.saveDecision(
+			{ sessionId = "session-b", lockedAt = now - DataSchema.LockTimeoutSeconds - 1, state = {} },
+			"session-a"
+		) == "lock-lost",
+		"stale foreign lock still blocks save (no stealing on save)"
+	)
+	check(
+		DataSchema.saveDecision({ state = {} }, "session-a") == "lock-lost",
+		"unlocked stored value blocks save"
+	)
+	check(DataSchema.saveDecision(nil, "session-a") == "lock-lost", "missing stored value blocks save")
+	check(DataSchema.saveDecision({ stardust = 5 }, "session-a") == "lock-lost", "bare stored value blocks save")
+	check(
+		DataSchema.saveDecision({ sessionId = "", state = {} }, "") == "lock-lost",
+		"empty session id never owns a save"
 	)
 
 	-- Retry backoff: 1/2/4/8/16 then capped at 30.

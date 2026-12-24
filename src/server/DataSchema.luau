@@ -22,6 +22,18 @@
 -- pattern).
 export type MutationLike = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouched"
 
+-- Mirrors Types.DmTreeNode exactly (keep in sync), like Economy.luau:
+-- a string indexer here would reject a real PlayerState (and this
+-- state in Economy.applyOffline) under strict typechecking.
+export type DmTreeNodeLike =
+	"StartSlots8"
+	| "LuckPlus2"
+	| "AutoRollStart"
+	| "EpicPity40"
+	| "ForgeStart3"
+	| "OfflineCap16h"
+	| "SlotAndTelescopeStart"
+
 export type OwnedBodyLike = {
 	bestMutation: MutationLike,
 	timesRolled: number,
@@ -32,7 +44,7 @@ export type PlayerStateLike = {
 	stardust: number,
 	shards: number,
 	darkMatter: number,
-	dmTree: { [string]: number },
+	dmTree: { [DmTreeNodeLike]: number },
 	ownedBodies: { [string]: OwnedBodyLike },
 	slottedBodyIds: { string },
 	upgrades: {
@@ -83,6 +95,14 @@ export type LoadStatus = "new" | "loaded" | "future-version" | "corrupt"
 -- server presumably died). "locked": a live other session holds it.
 export type LockDecision = "acquire-new" | "acquire-ours" | "steal-stale" | "locked"
 
+-- Saving an already-loaded record is stricter than acquiring: only
+-- exact lock ownership may write. An unlocked, foreign-locked (fresh
+-- or stale), missing, or bare stored value means this session no
+-- longer owns the save (e.g. it stalled past the lock timeout and
+-- another session took over, then released) -- writing would
+-- overwrite that session's newer progress.
+export type SaveDecision = "save" | "lock-lost"
+
 local VALID_MUTATIONS: { [string]: boolean } = {
 	None = true,
 	Ringed = true,
@@ -118,6 +138,15 @@ local DataSchema = {
 function DataSchema.keyForUserId(userId: number): string
 	assert(userId > 0 and userId % 1 == 0, "userId must be a positive integer")
 	return "player_" .. tostring(userId)
+end
+
+-- Studio simulated (multiplayer test) players have negative UserIds.
+-- The in-memory mock store keys them separately so the mock path
+-- works in Studio while production key validation above stays strict:
+-- a negative id can never reach a real DataStore key.
+function DataSchema.mockKeyForUserId(userId: number): string
+	assert(userId ~= 0 and userId % 1 == 0, "userId must be a nonzero integer")
+	return "mock_player_" .. tostring(userId)
 end
 
 -- Fresh schema-v1 state; mirrors Types.defaultPlayerState().
@@ -194,7 +223,7 @@ function DataSchema.sanitizeState(raw: any): PlayerStateLike?
 
 	for node, rank in pairs(tableOrEmpty(raw.dmTree)) do
 		if typeof(node) == "string" and VALID_DM_NODES[node] then
-			state.dmTree[node] = nonNegativeInt(rank, 0)
+			state.dmTree[node :: DmTreeNodeLike] = nonNegativeInt(rank, 0)
 		end
 	end
 
@@ -284,8 +313,30 @@ function DataSchema.parseSave(raw: any): (PlayerStateLike?, LoadStatus)
 		return nil, "corrupt"
 	end
 	-- Envelope shape carries the state; a bare table is a pre-envelope
-	-- (v0) state saved directly.
-	local rawState = if typeof(raw.state) == "table" then raw.state else raw
+	-- (v0) state saved directly. Any envelope field marks the value as
+	-- envelope-shaped: a malformed envelope (schemaVersion present but
+	-- state missing/not a table, a non-number schemaVersion, lock
+	-- fields with no state) is corrupt, never a bare v0 state to
+	-- sanitize into defaults that would overwrite the stored record.
+	-- A genuine v0 state has none of these fields.
+	local envelopeShaped = raw.schemaVersion ~= nil
+		or raw.state ~= nil
+		or raw.sessionId ~= nil
+		or raw.savedAt ~= nil
+	local rawState: any = raw
+	if envelopeShaped then
+		if raw.schemaVersion ~= nil and not isFiniteNumber(raw.schemaVersion) then
+			return nil, "corrupt"
+		end
+		local envelopeVersion = schemaVersionOf(raw, raw.state)
+		if envelopeVersion > DataSchema.CurrentSchemaVersion then
+			return nil, "future-version"
+		end
+		if typeof(raw.state) ~= "table" then
+			return nil, "corrupt"
+		end
+		rawState = raw.state
+	end
 	local version = schemaVersionOf(raw, rawState)
 	if version > DataSchema.CurrentSchemaVersion then
 		return nil, "future-version"
@@ -333,6 +384,16 @@ function DataSchema.lockDecision(raw: any, sessionId: string, now: number): Lock
 		return "steal-stale"
 	end
 	return "locked"
+end
+
+-- Decide whether this session may save over a stored value it already
+-- loaded. See SaveDecision: exact lock ownership only, no stealing
+-- and no writing an unlocked value.
+function DataSchema.saveDecision(raw: any, sessionId: string): SaveDecision
+	if typeof(raw) == "table" and raw.sessionId == sessionId and sessionId ~= "" then
+		return "save"
+	end
+	return "lock-lost"
 end
 
 -- Build the envelope to store. The state is sanitized into a fresh

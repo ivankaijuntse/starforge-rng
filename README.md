@@ -23,11 +23,22 @@ the shared odds math, summing to exactly 100.0000%), and a roll button with
 reveal. Until the renderer is wired to the assigned plot and the server
 roll/state handlers land, the orbit centre is a first-spawn fixture, the
 roll button stays disabled, and everything renders only state the server
-sends — the client sends roll intent only and never decides rarity,
-currency, or ownership. Player state persists server-side (T8):
-session-locked DataStore saves with autosave and save-on-leave; in
-Studio an in-memory mock store stands in (session-only). Remaining
-gameplay tasks build on this.
+sends. The server economy (T6) ticks Stardust/sec from slotted bodies
+(mutation/Forge/Dark Matter multipliers), credits capped offline gains
+against the loaded save from server timestamps, and pushes balance
+updates over StateSync. Player state persists server-side (T8):
+session-locked DataStore saves with autosave and save-on-leave, and no
+progress is made before the save loads; in Studio an in-memory mock
+store stands in (session-only). Upgrades (T7) are purchasable with
+Stardust over a validated, rate-limited remote (roll speed, Telescope
+luck, Forge income, orbit slots); the server computes every cost and
+effect from its own state. Prestige (T9, Big Bang) unlocks at 100M
+Stardust earned in a run: a server preview shows the exact Dark Matter
+gain (floor of sqrt(run / 25M)) before a confirmed reset of Stardust,
+bodies, and upgrade levels, keeping the Index, pity counters, shards,
+and Dark Matter tree; unspent Dark Matter multiplies income by 1.2
+each. The client sends roll intent only and never decides rarity,
+currency, or ownership. Remaining gameplay tasks build on this.
 
 ## Layout
 

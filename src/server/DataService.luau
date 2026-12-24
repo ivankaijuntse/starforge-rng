@@ -7,10 +7,12 @@
 --
 -- Lifecycle: Persistence.server.luau calls start() once. On join the
 -- save is loaded under a session lock via UpdateAsync; the loaded state
--- is registered into PlayerStates when that module is present (T6 seam,
--- agent-board #437), replacing any fresh default another service
--- registered first. Autosave refreshes the lock every minute; leaving
--- and BindToClose save and release the lock.
+-- is registered into PlayerStates (T6 seam, agent-board #437) -- no
+-- service registers a pre-load default, so nothing progresses on a
+-- state the load would replace -- and offline gains are credited
+-- against the loaded state (Economy.applyOffline, idempotent).
+-- Autosave refreshes the lock every minute; leaving and BindToClose
+-- save and release the lock.
 --
 -- Never overwrite good data with defaults:
 -- - A player whose save is locked by another live session, corrupt, or
@@ -30,9 +32,13 @@
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage:WaitForChild("Config"))
+
 local DataSchema = require(script.Parent:WaitForChild("DataSchema"))
+local Economy = require(script.Parent:WaitForChild("Economy"))
 
 local AUTOSAVE_SECONDS = 60
 local MAX_LOAD_ATTEMPTS = 5
@@ -51,6 +57,7 @@ local records: { [Player]: Record } = {}
 -- any: the real DataStore and the Studio mock share the UpdateAsync
 -- shape but no common Luau type.
 local store: any = nil
+local usingMockStore = false
 local serverSessionId = ""
 local started = false
 
@@ -101,6 +108,16 @@ local function sessionIdFor(player: Player): string
 	return serverSessionId .. ":" .. tostring(player.UserId)
 end
 
+-- Studio simulated players have negative UserIds; only the mock store
+-- accepts them (DataSchema.mockKeyForUserId). Real DataStore keys keep
+-- the strict positive-id validation.
+local function keyFor(player: Player): string
+	if usingMockStore then
+		return DataSchema.mockKeyForUserId(player.UserId)
+	end
+	return DataSchema.keyForUserId(player.UserId)
+end
+
 -- The live state to save: the registry's table when present (services
 -- may have replaced it), else the table this module loaded. Both point
 -- at the same table in the normal flow, so in-place mutation by other
@@ -133,12 +150,19 @@ end
 -- (state, status) on success, or (nil, reason) where reason is
 -- "locked" / "future-version" / "corrupt" / "error".
 local function tryLoad(player: Player): (DataSchema.PlayerStateLike?, string)
-	local key = DataSchema.keyForUserId(player.UserId)
+	local key = keyFor(player)
 	local sessionId = sessionIdFor(player)
 	local outcomeState: DataSchema.PlayerStateLike? = nil
 	local outcomeReason = "error"
 	local ok, err = pcall(function()
 		store:UpdateAsync(key, function(old: any): any
+			-- UpdateAsync may re-run the transform; only the final
+			-- invocation's outcome describes the committed (or
+			-- cancelled) update. Reset first so an earlier run that
+			-- acquired cannot mark the player loaded when a later
+			-- re-run cancels on another session's lock.
+			outcomeState = nil
+			outcomeReason = "error"
 			local now = os.time()
 			if DataSchema.lockDecision(old, sessionId, now) == "locked" then
 				outcomeReason = "locked"
@@ -149,9 +173,14 @@ local function tryLoad(player: Player): (DataSchema.PlayerStateLike?, string)
 				outcomeReason = status
 				return nil -- cancel: never overwrite unreadable/newer data
 			end
+			local envelope = DataSchema.buildEnvelope(state, sessionId, now, true)
+			if envelope == nil then
+				outcomeReason = "corrupt"
+				return nil -- cancel: refuse to publish an unbuilt save
+			end
 			outcomeState = state
 			outcomeReason = status
-			return DataSchema.buildEnvelope(state, sessionId, now, true)
+			return envelope
 		end)
 	end)
 	if not ok then
@@ -186,6 +215,25 @@ local function loadPlayer(player: Player)
 			if registry ~= nil then
 				registry.register(player, state)
 			end
+			-- Offline gains credit the loaded state only, never a
+			-- pre-load default. applyOffline stamps lastSeenAt, so a
+			-- repeat call for this join credits a zero absence. (The
+			-- lock envelope's snapshot already stamped its own copy;
+			-- the live state's lastSeenAt is the real absence start.)
+			local quote = Economy.applyOffline(state, Config, os.time())
+			if quote.amount > 0 then
+				print(
+					string.format(
+						"[Starforge] %s offline gains %.0f stardust (%.0fs credited)",
+						player.Name,
+						quote.amount,
+						quote.creditedSeconds
+					)
+				)
+			end
+			if registry ~= nil then
+				registry.bumpRevision(player)
+			end
 			print(string.format("[Starforge] loaded save for %s (%s)", player.Name, reason))
 			return
 		end
@@ -216,7 +264,7 @@ function DataService.savePlayer(player: Player, releaseLock: boolean): boolean
 		task.wait(0.1)
 	end
 	record.saving = true
-	local key = DataSchema.keyForUserId(player.UserId)
+	local key = keyFor(player)
 	local sessionId = sessionIdFor(player)
 	local saved = false
 	local lockLost = false
@@ -224,11 +272,20 @@ function DataService.savePlayer(player: Player, releaseLock: boolean): boolean
 		local aborted = false
 		local ok, err = pcall(function()
 			store:UpdateAsync(key, function(old: any): any
+				-- Reset per transform re-run (see tryLoad): only the
+				-- final invocation decides whether the write landed
+				-- or the lock was lost.
+				aborted = false
+				lockLost = false
 				local now = os.time()
-				if DataSchema.lockDecision(old, sessionId, now) == "locked" then
+				if DataSchema.saveDecision(old, sessionId) ~= "save" then
+					-- Exact ownership only: an unlocked or
+					-- foreign-locked (even stale) value means another
+					-- session took over after our lock timed out;
+					-- writing now would overwrite its newer save.
 					aborted = true
 					lockLost = true
-					return nil -- cancel: another session owns the save now
+					return nil -- cancel: this session no longer owns the save
 				end
 				local _, status = DataSchema.parseSave(old)
 				if not DataSchema.canOverwrite(status) then
@@ -271,6 +328,7 @@ function DataService.start()
 	started = true
 	serverSessionId = HttpService:GenerateGUID(false)
 	if RunService:IsStudio() then
+		usingMockStore = true
 		store = mockStore()
 		print("[Starforge] Studio: DataService using in-memory mock store (no real persistence)")
 	else

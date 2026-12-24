@@ -113,23 +113,74 @@
   layer (envelope `{schemaVersion, sessionId, lockedAt, savedAt,
   state}` in DataStore `StarforgePlayerData_v1`, key `player_<userId>`;
   field-by-field sanitize, v0 bare-state migration stub, future-schema
-  refusal, lock decisions, retry backoff) pinned by
+  refusal, malformed-envelope corruption, lock + exact-ownership save
+  decisions, retry backoff) pinned by
   `tests/data.spec.luau`. `src/server/DataService.luau` owns the
   DataStore calls: `UpdateAsync` session lock on join (180s stale-lock
   timeout), 60s autosave refreshing the lock, save + lock release on
   leave and `BindToClose`, backoff retries. A locked/corrupt/future
   save kicks the player for a rejoin instead of playing on defaults,
-  so defaults never overwrite real data; a stolen lock aborts the
-  write and kicks. Loaded state registers into `PlayerStates` when
-  that module is present (T6 seam) and saves read the registry table
-  when present, else DataService's own record; services must mutate
-  state in place or re-register replacements before leave. Studio uses
-  an in-memory mock store (announced in output, session-only).
-  `src/server/Persistence.server.luau` starts it. Integration still
-  owed when T5/T6/T7 land: gate roll/upgrade handlers on
-  `DataService.isLoaded` (ErrorCode `NotLoaded`) so no progress is
-  made on a pre-load default that the loaded state then replaces, and
-  drop EconomyService's default registration.
+  so defaults never overwrite real data; saving requires exact lock
+  ownership (`DataSchema.saveDecision`), so a stolen/released lock
+  aborts the write and kicks instead of overwriting the takeover
+  session. Transform outcomes reset on every `UpdateAsync` re-run, so
+  only the committed invocation marks a player loaded. Loaded state
+  registers into `PlayerStates` (T6 seam), offline gains credit the
+  loaded state there (`Economy.applyOffline`, idempotent), and saves
+  read the registry table when present, else DataService's own
+  record; services must mutate state in place or re-register
+  replacements before leave. No service registers a pre-load
+  default: EconomyService's tick/GetState and UpgradeService
+  purchases gate on `DataService.isLoaded` (`NotLoaded`, no
+  mutation); roll-handler gating rides the PR #11 fix round. Studio
+  uses an in-memory mock store (announced in output, session-only;
+  simulated negative UserIds key it via `mockKeyForUserId`, real
+  DataStore keys stay positive-only).
+  `src/server/Persistence.server.luau` starts it. Studio playtest
+  still owed: join/leave/rejoin intact, locked second session.
+- Economy (T6): `src/server/Economy.luau` is the pure Stardust math
+  (slotted-body income x mutation x Forge^level x (1.2)^unspent DM,
+  tick crediting, offline 60% of rate with 5-minute minimum and
+  8h/16h-tree/24h-pass caps, server timestamps only; Config/state
+  injected like HudMath, and `tests/economy.spec.luau` pins agreement
+  with the HUD estimate). `src/server/PlayerStates.luau` is the
+  in-memory state registry seam (registerIfAbsent for join defaults,
+  register replaces on DataStore load, per-player monotonic revision,
+  StateSync payloads). `src/server/EconomyService.server.luau` owns the
+  1s drift-corrected tick, GetState (empty-request validated,
+  1/s/player) and StateSync pushes, and lastSeenAt stamp on leave.
+  Since T8 it registers no join default: DataService registers the
+  loaded state and credits offline gains against it, and the
+  tick/GetState only touch `DataService.isLoaded` players.
+- Upgrades (T7): `src/server/Upgrades.luau` is the pure purchase/effect
+  logic for the four Stardust tracks in the Types contract (RollSpeed,
+  Telescope, Forge, OrbitSlots; Auto-Roll is a milestone/pass, not a
+  track): Config cost curves (formula + explicit slot costs),
+  purchase() mutating only on success (MaxLevel / InsufficientStardust
+  / InvalidRequest otherwise), rollCooldownSeconds (1s - 0.075/level,
+  0.25s floor; T5 enforces, HUD mirrors), telescopeLuckPoints (+1/level,
+  40 cap applied where sources sum), orbitSlotCount (6 start, 8 with
+  StartSlots8, +1 SlotAndTelescopeStart, +purchased, capped 12 free;
+  the +2 Orbit Slots pass adds its two slots before the 14 cap, so a
+  maxed player reaches 14 with the pass even without DM starting
+  bonuses -- late slot purchases past the cap are a T9/T15 balance
+  call). `src/server/UpgradeService.server.luau` wires
+  StarforgeUpgrade: Types.isUpgradeRequest validation, 5/s/player rate
+  limit, NotLoaded (no mutation) until `DataService.isLoaded`,
+  StateSync push on
+  success, response always carries server state/time.
+- Prestige (T9): `src/server/Prestige.luau` is the pure Big Bang logic
+  (unlock at 100M run Stardust, DM gain floor(sqrt(run/25M)), preview,
+  reset of Stardust/bodies/slotted/all four upgrade tracks with DM-tree
+  starting levels Forge 3 / Telescope 5, keeps Index + mutation
+  discoveries, pity, shards, DM + tree, lifetime rolls/all-time;
+  prestiges +1, run Stardust restarts at 0 so an immediate repeat is
+  PrestigeLocked; unspent-DM x1.2^DM multiplier pinned in agreement
+  with Economy). `src/server/PrestigeService.server.luau` wires
+  StarforgePrestigePreview (empty-request validated, 1/s/player, nil on
+  reject) and StarforgePrestige (confirm validated, 1/s/player on a
+  separate clock, StateSync push on success). DM tree purchases
+  themselves are not wired yet; nodes are read, never granted, here.
 - Merge partition: `muse-integrator-2` (games) merges; builders open PRs.
   Owner gates: G0 setup (done 2026-12-23), G1 scaffold Studio sync after
   T1 merges, G2 vertical-slice feel, G3 first-playable acceptance.
@@ -292,3 +343,64 @@
   second review owed; handler `NotLoaded` gating owed at T5/T6/T7
   integration. No Studio playtest (no Studio in this environment);
   Lune/StyLua/Selene locally, full suite in CI.
+- 2026-12-23 (T6, agent-board #437, muse-builder-3): stardust tick +
+  offline gains — pure `src/server/Economy.luau` (slotted income with
+  mutation/Forge/Dark Matter multipliers, corrupt-slotting guards,
+  tick + lifetime crediting, offline quote/apply at 60% with
+  5-minute minimum and 8/16/24h caps), `src/server/PlayerStates.luau`
+  registry seam for T5/T7/T8, and `EconomyService.server.luau` (1s
+  tick, GetState/StateSync remotes created if absent, offline credit
+  on join, lastSeenAt on leave). `tests/economy.spec.luau` pins
+  headline incomes, offline boundaries, registry behavior, and
+  server/HUD income agreement. No persistence yet (T8): default state
+  per session until DataStore registers loaded state.
+- 2026-12-23 (T6 fix round, agent-board #445, muse-builder-3): PR #10
+  rebased onto main `10368ad` (NOTES append conflict resolved keeping
+  both entries); EconomyService join handler extracted and also run
+  for `Players:GetPlayers()`, so players connected before the script's
+  WaitForChild yields finish (Studio solo) get state registered
+  instead of GetState nil / tick-skipped all session (mirrors
+  PlotService; registerIfAbsent + applyOffline keep it idempotent).
+  Economy.StateLike now mirrors Types.Mutation/DmTreeNode unions so
+  the post-#424 CI luau-lsp pass over tests/ accepts a real
+  PlayerState.
+- 2026-12-23 (T7, agent-board #437, muse-builder-3): upgrades logic --
+  pure `src/server/Upgrades.luau` (four-track Config cost curves,
+  purchase with no mutation on failure, cooldown/Telescope-luck/
+  orbit-slot effects incl. DM starting-slot nodes and 12/14 caps) and
+  `UpgradeService.server.luau` (validated + rate-limited
+  StarforgeUpgrade remote over the PlayerStates registry, StateSync
+  push on success). `tests/upgrades.spec.luau` pins costs, buyout
+  totals, failure paths, and server/HUD cooldown agreement. Stacked
+  on the T6 economy PR per the packet's split-if-large rule.
+- 2026-12-23 (T7 fix round, agent-board #445, muse-builder-3): PR #12
+  restacked on the rebased PR #10; Upgrades.orbitSlotCount now adds
+  the +2 Orbit Slots pass's two slots before the 14 cap (DESIGN.md
+  section 9, 12 to 14) instead of only raising the cap, with the
+  pinned test updated; Upgrades.StateLike mirrors Types.DmTreeNode
+  for the post-#424 CI luau-lsp pass over tests/.
+- 2026-12-23 (T9, agent-board #440, muse-builder-3): prestige Big Bang
+  -- pure `src/server/Prestige.luau` (eligibility at 100M run Stardust,
+  DM gain floor(sqrt(run/25M)) with locked/corrupt totals gaining 0,
+  exact preview, Tier B reset preserving Index/prestige count/pity/
+  shards/DM tree, DM starting levels on reset, x1.2^DM multiplier
+  pinned against Economy income) and `PrestigeService.server.luau`
+  (validated + rate-limited preview/confirm remotes, StateSync push).
+  `tests/prestige.spec.luau` pins the gain curve, locked no-mutation,
+  reset/keep split, and multiplier agreement. No DM tree purchase
+  remote yet.
+- 2026-12-23 (T8 fix round, agent-board #459, muse-builder-1): PR #15
+  merged up to current main (T6/T7/T9 landed since it branched;
+  NOTES/README/tests/run.luau conflicts resolved keeping both sides)
+  and the board #447 Codex findings fixed -- transform outcomes reset
+  per `UpdateAsync` re-run in load and save, saving requires exact
+  lock ownership (`DataSchema.saveDecision`, no stale-steal or
+  unlocked overwrite), malformed envelopes parse as corrupt instead
+  of bare-v0 defaults, and Studio simulated negative UserIds key the
+  mock store only. T6/T7 integration landed with it: EconomyService
+  registers no pre-load default, offline gains credit the loaded
+  state in DataService, the 1s tick/GetState and UpgradeService
+  purchases gate on `DataService.isLoaded` (`NotLoaded`, no
+  mutation). `tests/data.spec.luau` pins the new decisions. Tier B
+  (save-parsing); Studio playtest (join/leave/rejoin, locked second
+  session) still owed, no Studio in this environment.
