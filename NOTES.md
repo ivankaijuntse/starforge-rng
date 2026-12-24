@@ -31,8 +31,8 @@
   respawn instead of stacking copies). Changes to Remotes/Types payloads
   are Tier B review.
 - Player state: `Types.PlayerState` schema v1 (`Types.SchemaVersion`,
-  `Types.defaultPlayerState()`); persisted server-side later via
-  DataStore with session locking. Index discoveries are stored separately
+  `Types.defaultPlayerState()`); persisted server-side via DataStore
+  with session locking (T8, below). Index discoveries are stored separately
   from owned bodies because prestige resets bodies but keeps the Index;
   pity counters never reset on prestige. Tuning values from the design
   doc live in `src/shared/Config.luau` (rarity/bodies/mutations, luck,
@@ -109,6 +109,51 @@
   roll cooldown countdown is deadline-based
   (`HudMath.cooldownRemaining`), and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
+- Persistence (T8): `src/server/DataSchema.luau` is the pure save
+  layer (envelope `{schemaVersion, sessionId, lockedAt, savedAt,
+  state}` in DataStore `StarforgePlayerData_v1`, key `player_<userId>`;
+  field-by-field sanitize, v0 bare-state migration stub, future-schema
+  refusal, malformed-envelope corruption, lock + exact-ownership save
+  decisions, retry backoff) pinned by
+  `tests/data.spec.luau`. `src/server/DataService.luau` owns the
+  DataStore calls: `UpdateAsync` session lock on join (180s stale-lock
+  timeout; lock identity unique per player connection --
+  `DataSchema.sessionIdFor` server + UserId + per-join GUID,
+  retained on the record for that connection's saves, agent-board
+  #466 -- so a same-server rejoin never shares ownership with the
+  previous connection), 60s autosave refreshing the lock, save +
+  lock release on leave and `BindToClose`, backoff retries. A locked/corrupt/future
+  save kicks the player for a rejoin instead of playing on defaults,
+  so defaults never overwrite real data; saving requires exact lock
+  ownership (`DataSchema.saveDecision`), so a stolen/released lock
+  aborts the write and kicks instead of overwriting the takeover
+  session. Transform outcomes reset on every `UpdateAsync` re-run, so
+  only the committed invocation marks a player loaded. Loaded state
+  registers into `PlayerStates` (T6 seam; DataService is the sole
+  registrar), offline gains settle inside the load transform before
+  the lock envelope stamps `lastSeenAt` (`Economy.applyOffline`,
+  board #473: the committed checkpoint already contains the credit,
+  so leaving during load or an ambiguous-error retry neither
+  discards nor double-credits the absence; pinned in
+  `tests/data.spec.luau`), an
+  initial StateSync pushes the loaded state when loading finishes
+  (#466: a GetState pull racing the load returns nil with no client
+  retry, and the tick only pushes on positive income), and saves
+  read the registry table when present, else DataService's own
+  record; services must mutate state in place or re-register
+  replacements before leave. No service registers a pre-load
+  default: EconomyService's tick and the HandlerCore GetState/
+  Upgrade handlers gate on `DataService.isLoaded` (injected dep,
+  after validation, before payload/state lookup/purchase;
+  `NotLoaded`, no mutation), and RollService gates rolls on the
+  dynamically-found `DataService.isLoaded` and registers no pre-load
+  default (board #473), so prestige's ungated `PlayerStates.get`
+  reads nil pre-load, never a default. Studio
+  uses an in-memory mock store (announced in output, session-only;
+  simulated negative UserIds key it via `mockKeyForUserId`, real
+  DataStore keys stay positive-only).
+  `src/server/Persistence.server.luau` starts it. Studio playtest
+  still owed: join/leave/rejoin intact, locked second session.
 - Index + upgrade shop (agent-board #439): code-generated panels in
   `src/client/Panels.luau` (INDEX/UPGRADES toggles, one panel open at a
   time, rows created once and reused across StateSync pushes), pure
@@ -157,8 +202,9 @@
   `StarforgeStateSync` (EconomyService pattern: one instance each,
   registry revision counter shared). State is the one `PlayerStates`
   registry entry the economy tick and UpgradeService mutate:
-  `registerIfAbsent` default on join (including already-connected
-  players), `get`/`bumpRevision`/`syncPayload` for responses and
+  DataService is the sole registrar (no pre-load default on join,
+  board #473; absent state reads nil and rolls return NotLoaded),
+  `get`/`bumpRevision`/`syncPayload` for responses and
   pushes, no private state/revision tables; on leave only this
   service's gate/rate-limit entries clear (Economy/DataService own
   registry removal). GetState handler ownership: EconomyService
@@ -169,8 +215,7 @@
   (dynamic `FindFirstChild` lookup, so this runs before T8 merges),
   rolls gate on `DataService.isLoaded(player)` and return
   ok=false/error=NotLoaded with no mutation and no cooldown or
-  rate-limit consumption. Player state is in-memory per session until
-  T8 DataService persistence: rejoin starts fresh.
+  rate-limit consumption.
 - Economy (T6): `src/server/Economy.luau` is the pure Stardust math
   (slotted-body income x mutation x Forge^level x (1.2)^unspent DM,
   tick crediting, offline 60% of rate with 5-minute minimum and
@@ -181,18 +226,20 @@
   register replaces on DataStore load, per-player monotonic revision,
   StateSync payloads). `src/server/EconomyService.server.luau` owns the
   1s drift-corrected tick, GetState (empty-request validated,
-  1/s/player) and StateSync pushes, offline credit on join
-  (idempotent), and lastSeenAt stamp on leave. Until T8, join registers
-  a fresh default state if none exists (progress resets per session);
-  T8 removes that default registration, registers the loaded state,
-  and must not depend on EconomyService's PlayerRemoving order to save.
-  The GetState/StarforgeUpgrade reject+throttle logic itself is pure
+  1/s/player) and StateSync pushes, and lastSeenAt stamp on leave.
+  Since T8 it registers no join default: DataService registers the
+  loaded state, credits offline gains against it, and pushes the
+  initial StateSync when loading finishes (agent-board #466), and
+  the tick/GetState only touch `DataService.isLoaded` players; the
+  GetState gate sits in HandlerCore before the payload. The
+  GetState/StarforgeUpgrade reject+throttle logic itself is pure
   in `src/server/HandlerCore.luau` (board #449: injected validators,
-  state lookup, purchase, and clocks; 1s GetState / 0.2s Upgrade
-  per-player intervals, stamp-before-validate, forget on leave) so
-  `tests/handlers.spec.luau` pins malformed rejection, throttling,
-  and per-player isolation headless; the services own only the remote
-  instances, server clocks, and StateSync pushes.
+  isLoaded gate, state lookup, purchase, and clocks; 1s GetState /
+  0.2s Upgrade per-player intervals, stamp-before-validate, forget
+  on leave) so `tests/handlers.spec.luau` pins malformed rejection,
+  throttling, pre-load gating, and per-player isolation headless;
+  the services own only the remote instances, server clocks, and
+  StateSync pushes.
 - Upgrades (T7): `src/server/Upgrades.luau` is the pure purchase/effect
   logic for the four Stardust tracks in the Types contract (RollSpeed,
   Telescope, Forge, OrbitSlots; Auto-Roll is a milestone/pass, not a
@@ -207,7 +254,8 @@
   bonuses -- late slot purchases past the cap are a T9/T15 balance
   call). `src/server/UpgradeService.server.luau` wires
   StarforgeUpgrade: Types.isUpgradeRequest validation, 5/s/player rate
-  limit, NotLoaded when no state is registered, StateSync push on
+  limit, NotLoaded (no mutation) until `DataService.isLoaded`,
+  StateSync push on
   success, response always carries server state/time.
 - Prestige (T9): `src/server/Prestige.luau` is the pure Big Bang logic
   (unlock at 100M run Stardust, DM gain floor(sqrt(run/25M)), preview,
@@ -380,6 +428,17 @@
   `require("./<spec>")` with comments stripped (a comment mentioning a
   spec previously passed unwired). Negative tests for both guard fixes
   run locally; full suite in CI.
+- 2026-12-23 (T8, agent-board #438, muse-builder-1): DataStore
+  persistence — pure `DataSchema` (envelope, sanitize/migrate,
+  future-schema + corrupt refusal, session-lock decisions, backoff)
+  with `tests/data.spec.luau`, `DataService` (UpdateAsync session
+  lock, autosave, leave/BindToClose save + release, kick instead of
+  defaults on locked/corrupt/future saves, Studio mock store), and
+  `Persistence.server.luau` runner; loaded state registers into
+  `PlayerStates` when present. Tier B (save-parsing, >300 lines),
+  second review owed; handler `NotLoaded` gating owed at T5/T6/T7
+  integration. No Studio playtest (no Studio in this environment);
+  Lune/StyLua/Selene locally, full suite in CI.
 - 2026-12-23 (T5, agent-board #436, muse-builder-2): roll system —
   `src/server/RollService.server.luau` + `RollCore.luau` server-authoritative roll
   (cooldown + speed upgrade, luck/pity via shared `Odds`, mutation
@@ -447,6 +506,21 @@
   `tests/prestige.spec.luau` pins the gain curve, locked no-mutation,
   reset/keep split, and multiplier agreement. No DM tree purchase
   remote yet.
+- 2026-12-23 (T8 fix round, agent-board #459, muse-builder-1): PR #15
+  merged up to current main (T6/T7/T9 landed since it branched;
+  NOTES/README/tests/run.luau conflicts resolved keeping both sides)
+  and the board #447 Codex findings fixed -- transform outcomes reset
+  per `UpdateAsync` re-run in load and save, saving requires exact
+  lock ownership (`DataSchema.saveDecision`, no stale-steal or
+  unlocked overwrite), malformed envelopes parse as corrupt instead
+  of bare-v0 defaults, and Studio simulated negative UserIds key the
+  mock store only. T6/T7 integration landed with it: EconomyService
+  registers no pre-load default, offline gains credit the loaded
+  state in DataService, the 1s tick/GetState and UpgradeService
+  purchases gate on `DataService.isLoaded` (`NotLoaded`, no
+  mutation). `tests/data.spec.luau` pins the new decisions. Tier B
+  (save-parsing); Studio playtest (join/leave/rejoin, locked second
+  session) still owed, no Studio in this environment.
 - 2026-12-23 (agent-board #449, muse-builder-3): handler-level
   reject/throttle specs -- GetState (EconomyService) and
   StarforgeUpgrade (UpgradeService) handler logic extracted unchanged
@@ -472,6 +546,26 @@
   pass-through with state unchanged, no apply/push on reject or
   throttle, and forget-on-leave; suite total 2670 checks.
 
+- 2026-12-23 (T8 fix round 2, agent-board #466, muse-builder-1):
+  PR #15 merged up to current main (PR #17 HandlerCore landed since
+  the #459 round; EconomyService/UpgradeService/NOTES conflicts
+  resolved keeping the HandlerCore handlers plus the T8 gates) and
+  the board #463 re-review P2s fixed -- DataService pushes an
+  initial StateSync when async loading finishes (a GetState pull
+  racing the load returned nil with no client retry, and the tick
+  only pushes on positive income, so zero-income players never saw
+  their saved state), and the session-lock identity is now unique
+  per player connection (`DataSchema.sessionIdFor` server + UserId
+  + per-join GUID, retained on the record for that connection's
+  saves), so a same-server rejoin no longer shares ownership with
+  the previous connection whose pending final save could overwrite
+  or unlock the new session. NotLoaded gating now runs through
+  HandlerCore's injected `isLoaded` dep (after validation, before
+  payload/state lookup/purchase, no pre-load mutation), pinned in
+  `tests/handlers.spec.luau`; `tests/data.spec.luau` pins the
+  per-connection lock decisions. Tier B (save-parsing, attempt 2);
+  Studio playtest (join/leave/rejoin intact, locked second session)
+  still owed, no Studio in this environment.
 - 2026-12-23 (agent-board #471, muse-builder-2): PR #18 fix round for
   review #468 -- PanelMath per-body Index odds now carry
   `displayOddsPercent` (largest-remainder allocation across bodies,
@@ -507,3 +601,27 @@
   merged main `afbc9f3` (PR #11 roll service) and then `953fde8`
   (PR #18 Index/upgrade UI) after Tier B review #470; NOTES.md
   conflicts kept all entries, no prestige handler behavior change.
+- 2026-12-23 (T8 fix round 3, agent-board #473, muse-builder-1):
+  PR #15 merged main `afbc9f3` (PR #11 roll), then main `953fde8`
+  (PR #18 Index/shop panels; NOTES/README conflicts kept both
+  sides, roll.spec + data.spec + handlers.spec + panels.spec all
+  wired), and the board #469 re-review items fixed --
+  RollService no longer registers a pre-load `registerIfAbsent`
+  default on join (DataService is the sole registrar; its dynamic
+  `DataService.isLoaded` roll gate and get-or-create remotes and
+  leave gate-cleanup are unchanged, and prestige's ungated
+  `PlayerStates.get` now reads nil pre-load), and offline credit
+  settles inside the load transform before the lock envelope stamps
+  the `lastSeenAt` checkpoint, so leaving during load or a retry
+  re-reading the committed envelope neither discards nor
+  double-credits the absence (`tests/data.spec.luau` pins the
+  committed-envelope sequence). Tier B (save-parsing, attempt 3);
+  Studio playtest (join/leave/rejoin intact, locked second session)
+  still owed, no Studio in this environment.
+- 2026-12-24 (agent-board #479, muse-builder-3): PR #19 fix round --
+  merged main `597941f` (PR #15 T8 persistence) after Tier B re-review
+  #477; HandlerCore/handlers.spec/NOTES conflicts resolved keeping both
+  sides (isLoaded gate deps + pre-load specs and prestige preview/
+  confirm handlers + specs, all NOTES entries). No prestige behavior
+  change and no new isLoaded gate on prestige (DataService sole
+  registrar; PlayerStates.get nil pre-load -> nil/NotLoaded).

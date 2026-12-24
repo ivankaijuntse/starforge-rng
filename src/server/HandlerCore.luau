@@ -7,10 +7,16 @@
 -- No behavior change from the inline handlers -- validation order,
 -- rate limits, and response shapes are identical; the services still
 -- own the RemoteFunction instances, the clocks (os.clock/os.time), and
--- the StateSync push. Dependencies (validators, state lookup,
--- purchase / prestige) are injected so tests drive the real Types
--- validators, Upgrades.purchase, and Prestige preview/apply against a
--- fake clock and registry.
+-- the StateSync push. Dependencies (validators, loaded gate, state
+-- lookup, purchase / prestige) are injected so tests drive the real
+-- Types validators, Upgrades.purchase, and Prestige preview/apply
+-- against a fake clock and registry. The isLoaded gate (T8,
+-- agent-board #466) sits after validation and before any payload,
+-- state lookup, or purchase for GetState/Upgrade: a player whose save
+-- has not loaded (or whose lock was lost) gets nil / NotLoaded with no
+-- mutation, never a pre-load default. Prestige handlers take no
+-- isLoaded gate: DataService is the sole registrar, so PlayerStates.get
+-- reads nil pre-load and they already return nil / NotLoaded.
 --
 -- `any` below is deliberate: requests are untrusted client input
 -- (validators narrow them), keys are Player instances on the server
@@ -33,6 +39,7 @@ local PRESTIGE_MIN_INTERVAL_SECONDS = 1
 
 export type GetStateDeps = {
 	isEmptyRequest: (request: any) -> boolean,
+	isLoaded: (key: any) -> boolean,
 	syncPayload: (key: any, serverTime: number) -> any,
 }
 
@@ -50,6 +57,7 @@ export type PurchaseResultLike = {
 
 export type UpgradeDeps = {
 	isUpgradeRequest: (request: any) -> boolean,
+	isLoaded: (key: any) -> boolean,
 	getState: (key: any) -> any,
 	purchase: (state: any, track: string) -> PurchaseResultLike,
 	-- Called only after a successful purchase (revision bump +
@@ -134,6 +142,9 @@ function HandlerCore.newGetStateHandler(deps: GetStateDeps): GetStateHandler
 		if not deps.isEmptyRequest(request) then
 			return nil
 		end
+		if not deps.isLoaded(key) then
+			return nil -- save not loaded yet; never serve a pre-load default
+		end
 		return deps.syncPayload(key, serverTime())
 	end
 	return { invoke = invoke, forget = forget }
@@ -149,6 +160,9 @@ function HandlerCore.newUpgradeHandler(deps: UpgradeDeps): UpgradeHandler
 		end
 		if not deps.isUpgradeRequest(request) then
 			return { ok = false, error = "InvalidRequest", serverTime = serverTime() }
+		end
+		if not deps.isLoaded(key) then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
 		end
 		local state = deps.getState(key)
 		if state == nil then

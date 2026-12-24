@@ -1,14 +1,15 @@
 --!strict
 -- Handler-level reject/throttle spec (agent-board #449, prestige
--- handlers #461): the GetState, StarforgeUpgrade,
+-- handlers #461, pre-load gate #466): the GetState, StarforgeUpgrade,
 -- StarforgePrestigePreview, and StarforgePrestige remote cores in
 -- src/server/HandlerCore.luau, driven with the real Types validators,
 -- Upgrades.purchase, and Prestige preview/apply, a fake clock, and a
 -- fake registry. Pins malformed-request rejection, per-player
 -- throttling inside the interval (boundary inclusive), other players
--- unaffected, and that rejected/throttled calls never reach the state
--- lookup / purchase / prestige / success push. Runs headless under
--- Lune; no DataModel dependencies.
+-- unaffected, the isLoaded pre-load gate on GetState/Upgrade, and that
+-- rejected/throttled calls never reach the state lookup / purchase /
+-- prestige / success push. Runs headless under Lune; no DataModel
+-- dependencies.
 
 local Config = require("../src/shared/Config")
 local Types = require("../src/shared/Types")
@@ -34,6 +35,9 @@ local function run(): number
 	local payloadCalls = 0
 	local getState = HandlerCore.newGetStateHandler({
 		isEmptyRequest = Types.isEmptyRequest,
+		isLoaded = function(_key: any)
+			return true
+		end,
 		syncPayload = function(key: any, serverTime: number)
 			payloadCalls += 1
 			return { state = key, serverTime = serverTime, revision = payloadCalls }
@@ -71,6 +75,9 @@ local function run(): number
 	local successCalls = 0
 	local upgrade = HandlerCore.newUpgradeHandler({
 		isUpgradeRequest = Types.isUpgradeRequest,
+		isLoaded = function(_key: any)
+			return true
+		end,
 		getState = function(key: any)
 			return states[key]
 		end,
@@ -142,6 +149,61 @@ local function run(): number
 		"Upgrade insufficient funds passes through with state"
 	)
 	check(successCalls == 3, "failed Upgrade purchases do not push")
+
+	-- Pre-load gate (#466): a registered state whose save has not
+	-- loaded (or whose lock was lost) is never served or mutated --
+	-- GetState returns nil before the payload, Upgrade returns
+	-- NotLoaded before the state lookup / purchase / push. Flipping
+	-- loaded on (load finished) lets both through unchanged.
+	local loaded = false
+	local gatedPayloadCalls = 0
+	local gatedGetState = HandlerCore.newGetStateHandler({
+		isEmptyRequest = Types.isEmptyRequest,
+		isLoaded = function(_key: any)
+			return loaded
+		end,
+		syncPayload = function(key: any, serverTime: number)
+			gatedPayloadCalls += 1
+			return { state = key, serverTime = serverTime, revision = gatedPayloadCalls }
+		end,
+	})
+	check(gatedGetState.invoke("erin", {}, 700, at(7000)) == nil, "GetState before load returns nil")
+	check(gatedPayloadCalls == 0, "pre-load GetState never reaches syncPayload")
+	local gatedState = Types.defaultPlayerState()
+	gatedState.stardust = 10_000
+	local gatedGetStateCalls = 0
+	local gatedPurchaseCalls = 0
+	local gatedSuccessCalls = 0
+	local gatedUpgrade = HandlerCore.newUpgradeHandler({
+		isUpgradeRequest = Types.isUpgradeRequest,
+		isLoaded = function(_key: any)
+			return loaded
+		end,
+		getState = function(_key: any)
+			gatedGetStateCalls += 1
+			return gatedState
+		end,
+		purchase = function(state: any, track: string)
+			gatedPurchaseCalls += 1
+			return Upgrades.purchase(state, Config, track :: any)
+		end,
+		onSuccess = function(_key: any)
+			gatedSuccessCalls += 1
+		end,
+	})
+	local gatedResponse = gatedUpgrade.invoke("erin", { track = "Forge" }, 700, at(7000))
+	check(
+		gatedResponse.ok == false and gatedResponse.error == "NotLoaded" and gatedResponse.serverTime == 7000,
+		"Upgrade before load is NotLoaded"
+	)
+	check(
+		gatedGetStateCalls == 0 and gatedPurchaseCalls == 0 and gatedSuccessCalls == 0,
+		"pre-load Upgrade never reaches state lookup, purchase, or push"
+	)
+	check(gatedState.stardust == 10_000 and gatedState.upgrades.forge == 0, "pre-load Upgrade does not mutate state")
+	loaded = true
+	check(gatedGetState.invoke("erin", {}, 701, at(7001)) ~= nil, "GetState serves payload once loaded")
+	check(gatedUpgrade.invoke("erin", { track = "Forge" }, 701, at(7001)).ok, "Upgrade purchases once loaded")
 
 	-- Leaving clears the throttle here too.
 	upgrade.forget("alice")
