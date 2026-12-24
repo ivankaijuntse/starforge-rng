@@ -187,7 +187,7 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	return model
 end
 
-local function teleportToPlot(player: Player, character: Model, slotIndex: number)
+local function teleportToPlot(character: Model, slotIndex: number)
 	local center = PlotLayout.slotCenter(slotIndex)
 	local x, y, z = PlotLayout.spawnPosition(center)
 	-- Face the forge at the plot center (north, -Z from the spawn pad).
@@ -212,7 +212,7 @@ local function assignPlot(player: Player)
 		-- and any place spawn that raced plot assignment.
 		task.defer(function()
 			if plotsByPlayer[player] ~= nil and character.Parent ~= nil then
-				teleportToPlot(player, character, slotIndex)
+				teleportToPlot(character, slotIndex)
 			end
 		end)
 	end)
@@ -222,7 +222,7 @@ local function assignPlot(player: Player)
 		characterConnection = connection,
 	}
 	if player.Character ~= nil then
-		teleportToPlot(player, player.Character, slotIndex)
+		teleportToPlot(player.Character, slotIndex)
 	end
 	print(string.format("[Starforge] plot slot %d assigned to %s", slotIndex, player.Name))
 end
