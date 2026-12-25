@@ -1,5 +1,5 @@
 --!strict
--- Code-generated Index + upgrade-shop panels (agent-board #439;
+-- Code-generated Index + upgrade-shop + Dark Matter tree panels (agent-board #439;
 -- chunky genre restyle #525): left-rail green SHOP / blue INDEX
 -- buttons, centered modal panels with purple/green headers and a red
 -- X, an Index grid of rarity-outlined silhouette cells (??? + 1-in-N)
@@ -17,6 +17,8 @@ export type PanelRefs = {
 	screenGui: ScreenGui,
 	indexPanel: Frame,
 	upgradePanel: Frame,
+	dmPanel: Frame,
+	dmHeader: TextLabel,
 	completionLabel: TextLabel,
 	progressFill: Frame,
 	indexList: ScrollingFrame,
@@ -25,6 +27,8 @@ export type PanelRefs = {
 	indexDetail: TextLabel,
 	mutationLabel: TextLabel,
 	upgradeButtons: { TextButton },
+	dmList: ScrollingFrame,
+	dmButtons: { TextButton },
 }
 
 local Panels = {}
@@ -149,6 +153,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 
 	local indexPanel, indexList = makePanel(screenGui, "IndexPanel", "INDEX", Theme.HeaderPurple)
 	local upgradePanel, upgradeList = makePanel(screenGui, "UpgradePanel", "SHOP", Theme.HeaderGreen)
+	local dmPanel, dmList = makePanel(screenGui, "DmTreePanel", "DARK MATTER", Theme.HeaderPurple)
 
 	-- Index grid (#525): 4 columns of silhouette cells; the list sits
 	-- below completion/progress and above the detail pane.
@@ -159,6 +164,20 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	grid.CellPadding = UDim2.fromOffset(8, 8)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = indexList
+	local dmLayout = Instance.new("UIListLayout")
+	dmLayout.Padding = UDim.new(0, 6)
+	dmLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	dmLayout.Parent = dmList
+	-- Balance + unspent-multiplier headline above the DM rows (#584).
+	dmList.Position = UDim2.fromScale(0.5, 0.19)
+	dmList.Size = UDim2.fromScale(0.94, 0.78)
+	local dmHeader = makeLabel(dmPanel, "DmHeader", 16)
+	dmHeader.AnchorPoint = Vector2.new(0.5, 0)
+	dmHeader.Position = UDim2.fromScale(0.5, 0.115)
+	dmHeader.Size = UDim2.fromScale(0.94, 0.07)
+	dmHeader.Text = "Dark Matter: -"
+	dmHeader.TextWrapped = true
+	dmHeader.ZIndex = 10
 	local upgradeLayout = Instance.new("UIListLayout")
 	upgradeLayout.Padding = UDim.new(0, 6)
 	upgradeLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -213,16 +232,26 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 
 	local shopToggle = makeToggle(screenGui, "UpgradeToggle", "SHOP", 0.26, Theme.ShopGreen)
 	local indexToggle = makeToggle(screenGui, "IndexToggle", "INDEX", 0.39, Theme.IndexBlue)
+	local dmToggle = makeToggle(screenGui, "DmTreeToggle", "DM TREE", 0.52, Theme.HeaderPurple)
 	indexToggle.Activated:Connect(function()
 		indexPanel.Visible = not indexPanel.Visible
 		if indexPanel.Visible then
 			upgradePanel.Visible = false
+			dmPanel.Visible = false
 		end
 	end)
 	shopToggle.Activated:Connect(function()
 		upgradePanel.Visible = not upgradePanel.Visible
 		if upgradePanel.Visible then
 			indexPanel.Visible = false
+			dmPanel.Visible = false
+		end
+	end)
+	dmToggle.Activated:Connect(function()
+		dmPanel.Visible = not dmPanel.Visible
+		if dmPanel.Visible then
+			indexPanel.Visible = false
+			upgradePanel.Visible = false
 		end
 	end)
 
@@ -231,6 +260,8 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 		screenGui = screenGui,
 		indexPanel = indexPanel,
 		upgradePanel = upgradePanel,
+		dmPanel = dmPanel,
+		dmHeader = dmHeader,
 		completionLabel = completionLabel,
 		progressFill = progressFill,
 		indexList = indexList,
@@ -239,6 +270,8 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 		indexDetail = indexDetail,
 		mutationLabel = mutationLabel,
 		upgradeButtons = {},
+		dmList = dmList,
+		dmButtons = {},
 	}
 end
 
@@ -421,6 +454,110 @@ function Panels.renderUpgrades(
 				local track = button:GetAttribute("BuyTrack")
 				if typeof(track) == "string" and button.Active then
 					onBuy(track :: PanelMath.TrackName)
+				end
+			end)
+		end
+	end
+end
+
+-- Node armed for confirm (first click), bought on second click (#584):
+-- spending DM gives up its unspent x1.2-each income multiplier, so the
+-- armed row shows the exact multiplier tradeoff before confirming.
+local pendingDmNode: string? = nil
+
+local function dmButton(refs: PanelRefs, index: number): TextButton
+	local button = refs.dmButtons[index]
+	if button == nil then
+		button = Instance.new("TextButton")
+		button.Name = "DmNode" .. index
+		button.Size = UDim2.new(1, -8, 0, 52)
+		button.BackgroundColor3 = color(Theme.PanelBody)
+		button.Font = Enum.Font.LuckiestGuy
+		button.TextColor3 = Color3.fromRGB(255, 255, 255)
+		button.TextSize = 16
+		button.TextWrapped = true
+		button.ZIndex = 10
+		button.LayoutOrder = index
+		button.Parent = refs.dmList
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 12)
+		corner.Parent = button
+		outline(button, 3)
+		refs.dmButtons[index] = button
+	end
+	return button
+end
+
+-- Render DM tree rows and (re)bind buy clicks. First click on an
+-- affordable row arms it (confirm text with the unspent-multiplier
+-- tradeoff); second click sends the node name only -- the server
+-- recomputes cost and rank. `buyEnabled` is false until the DmTree
+-- remote exists / while a purchase is in flight.
+function Panels.renderDmTree(
+	refs: PanelRefs,
+	rows: { PanelMath.DmTreeRow },
+	darkMatter: number,
+	buyEnabled: boolean,
+	onBuy: (PanelMath.DmTreeNodeName) -> ()
+)
+	local heldMultiplier = if #rows > 0 then rows[1].multiplierBefore else 1
+	refs.dmHeader.Text = string.format(
+		"Dark Matter: %d (unspent = x%.2f income) - click a node, click again to confirm",
+		darkMatter,
+		heldMultiplier
+	)
+	for index, row in ipairs(rows) do
+		local button = dmButton(refs, index)
+		button.Visible = true
+		local armed = pendingDmNode == row.node and row.affordable
+		if pendingDmNode == row.node and not row.affordable then
+			pendingDmNode = nil
+		end
+		local costLine: string
+		if row.cost == nil then
+			costLine = "MAX"
+		elseif armed then
+			costLine = string.format(
+				"CONFIRM: spend %d DM? Income x%.2f -> x%.2f (click again)",
+				row.cost,
+				row.multiplierBefore,
+				row.multiplierAfter
+			)
+		elseif row.affordable then
+			costLine = string.format("Next: %d DM", row.cost)
+		else
+			costLine = string.format("Next: %d DM (not enough)", row.cost)
+		end
+		button.Text =
+			string.format("%s  Rank %d/%d\n%s\n%s", row.displayName, row.rank, row.maxRank, row.description, costLine)
+		local active = buyEnabled and row.affordable
+		button.Active = active
+		button.AutoButtonColor = active
+		button.BackgroundColor3 = if armed
+			then color(Theme.CloseRed)
+			elseif active then color(Theme.HeaderPurple)
+			else color(Theme.PanelBody)
+		button:SetAttribute("BuyNode", row.node)
+	end
+	for index = #rows + 1, #refs.dmButtons do
+		refs.dmButtons[index].Visible = false
+	end
+	for _, button in ipairs(refs.dmButtons) do
+		if button:GetAttribute("BuyBound") ~= true then
+			button:SetAttribute("BuyBound", true)
+			button.Activated:Connect(function()
+				local node = button:GetAttribute("BuyNode")
+				if typeof(node) == "string" and button.Active then
+					if pendingDmNode == node then
+						pendingDmNode = nil
+						onBuy(node :: PanelMath.DmTreeNodeName)
+					else
+						pendingDmNode = node
+						-- Re-render happens on the next StateSync tick;
+						-- flip the armed look immediately.
+						button.BackgroundColor3 = color(Theme.CloseRed)
+						button.Text = button.Text .. "\nCONFIRM? click again to spend"
+					end
 				end
 			end)
 		end

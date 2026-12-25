@@ -1,6 +1,7 @@
 --!strict
 -- Pure remote-handler cores for GetState (EconomyService),
--- StarforgeUpgrade (UpgradeService), and StarforgePrestigePreview /
+-- StarforgeUpgrade (UpgradeService), StarforgeDmTree
+-- (DmTreeService, agent-board #584), and StarforgePrestigePreview /
 -- StarforgePrestige (PrestigeService, agent-board #461), extracted for
 -- agent-board #449 so Lune can pin the reject/throttle paths headless:
 -- the .server.luau scripts are DataModel-bound and not Lune-loadable.
@@ -31,6 +32,8 @@ local GET_STATE_MIN_INTERVAL_SECONDS = 1
 -- Purchases are click-driven; 5 accepted invokes/second/player leaves
 -- room for fast clicking while bounding remote spam.
 local UPGRADE_MIN_INTERVAL_SECONDS = 0.2
+-- DM tree purchases are confirm-dialog clicks; same 5/s bound as upgrades.
+local DM_TREE_MIN_INTERVAL_SECONDS = 0.2
 -- Preview is a dialog open/refresh pull (1/s/player, like GetState);
 -- prestige itself is a rare, destructive confirm, so 1/s/player still
 -- leaves the preview-then-confirm flow unthrottled while bounding
@@ -68,6 +71,28 @@ export type UpgradeDeps = {
 }
 
 export type UpgradeHandler = {
+	invoke: (key: any, request: any, now: number, serverTime: () -> number) -> any,
+	forget: (key: any) -> (),
+}
+
+export type DmTreePurchaseResultLike = {
+	ok: boolean,
+	error: string?,
+	costPaid: number?,
+	newRank: number?,
+}
+
+export type DmTreeDeps = {
+	isDmTreePurchaseRequest: (request: any) -> boolean,
+	isLoaded: (key: any) -> boolean,
+	getState: (key: any) -> any,
+	purchase: (state: any, node: string) -> DmTreePurchaseResultLike,
+	-- Called only after a successful purchase (revision bump +
+	-- StateSync push in DmTreeService).
+	onSuccess: (key: any) -> (),
+}
+
+export type DmTreeHandler = {
 	invoke: (key: any, request: any, now: number, serverTime: () -> number) -> any,
 	forget: (key: any) -> (),
 }
@@ -111,6 +136,7 @@ export type PrestigeHandler = {
 local HandlerCore = {
 	GetStateMinIntervalSeconds = GET_STATE_MIN_INTERVAL_SECONDS,
 	UpgradeMinIntervalSeconds = UPGRADE_MIN_INTERVAL_SECONDS,
+	DmTreeMinIntervalSeconds = DM_TREE_MIN_INTERVAL_SECONDS,
 	PrestigePreviewMinIntervalSeconds = PRESTIGE_PREVIEW_MIN_INTERVAL_SECONDS,
 	PrestigeMinIntervalSeconds = PRESTIGE_MIN_INTERVAL_SECONDS,
 }
@@ -181,6 +207,39 @@ function HandlerCore.newUpgradeHandler(deps: UpgradeDeps): UpgradeHandler
 			error = result.error,
 			track = request.track,
 			newLevel = result.newLevel,
+			costPaid = result.costPaid,
+			state = state,
+			serverTime = serverTime(),
+		}
+	end
+	return { invoke = invoke, forget = forget }
+end
+
+function HandlerCore.newDmTreeHandler(deps: DmTreeDeps): DmTreeHandler
+	local throttled, forget = newThrottle(DM_TREE_MIN_INTERVAL_SECONDS)
+	local function invoke(key: any, request: any, now: number, serverTime: () -> number): any
+		if throttled(key, now) then
+			return { ok = false, error = "RateLimited", serverTime = serverTime() }
+		end
+		if not deps.isDmTreePurchaseRequest(request) then
+			return { ok = false, error = "InvalidRequest", serverTime = serverTime() }
+		end
+		if not deps.isLoaded(key) then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
+		end
+		local state = deps.getState(key)
+		if state == nil then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
+		end
+		local result = deps.purchase(state, request.node)
+		if result.ok then
+			deps.onSuccess(key)
+		end
+		return {
+			ok = result.ok,
+			error = result.error,
+			node = request.node,
+			newRank = result.newRank,
 			costPaid = result.costPaid,
 			state = state,
 			serverTime = serverTime(),

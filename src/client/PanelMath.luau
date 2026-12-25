@@ -43,6 +43,13 @@ export type MutationLike = {
 	incomeMultiplier: number,
 }
 
+export type DmTreeNodeConfigLike = {
+	id: string,
+	cost: number,
+	maxRank: number,
+	description: string,
+}
+
 export type TrackConfigLike = {
 	id: string,
 	maxLevel: number,
@@ -56,6 +63,8 @@ export type ConfigLike = {
 	Bodies: { BodyLike },
 	Mutations: { MutationLike },
 	UpgradeTracks: { TrackConfigLike },
+	DmTree: { DmTreeNodeConfigLike },
+	UnspentDarkMatterIncomeBonus: number,
 	BaseRollCooldownSeconds: number,
 	RollCooldownReductionPerLevel: number,
 	MinRollCooldownSeconds: number,
@@ -84,6 +93,7 @@ export type DmTreeNodeName =
 
 export type StateLike = {
 	stardust: number,
+	darkMatter: number,
 	dmTree: { [DmTreeNodeName]: number },
 	ownedBodies: { [string]: { bestMutation: MutationName, timesRolled: number } },
 	upgrades: { rollSpeed: number, telescope: number, forge: number, orbitSlots: number },
@@ -131,6 +141,31 @@ export type UpgradeRow = {
 	-- recomputes and charges its own value on purchase.
 	nextCost: number?,
 	affordable: boolean,
+}
+
+export type DmTreeRow = {
+	node: DmTreeNodeName,
+	displayName: string,
+	description: string,
+	rank: number,
+	maxRank: number,
+	-- Nil when maxed. Display copy of Config cost; server recomputes.
+	cost: number?,
+	affordable: boolean,
+	-- Unspent-DM income multiplier before / after buying this rank
+	-- (x1.2 per unspent DM, DESIGN section 8): the confirm tradeoff.
+	multiplierBefore: number,
+	multiplierAfter: number,
+}
+
+local DM_NODE_DISPLAY: { [DmTreeNodeName]: string } = {
+	StartSlots8 = "Start Slots 8",
+	LuckPlus2 = "Luck +2",
+	AutoRollStart = "Auto-Roll Start",
+	EpicPity40 = "Epic Pity 40",
+	ForgeStart3 = "Forge Start 3",
+	OfflineCap16h = "Offline Cap 16h",
+	SlotAndTelescopeStart = "Slot + Telescope Start",
 }
 
 local TRACK_ORDER: { TrackName } = { "RollSpeed", "Telescope", "Forge", "OrbitSlots" }
@@ -325,6 +360,45 @@ function PanelMath.upgradeRows(state: StateLike, config: ConfigLike): { UpgradeR
 				maxLevel = trackConfig.maxLevel,
 				nextCost = nextCost,
 				affordable = nextCost ~= nil and state.stardust >= nextCost,
+			})
+		end
+	end
+	return rows
+end
+
+-- Dark Matter tree rows in Config order (agent-board #584, DESIGN
+-- section 8). Unknown node ids in Config are skipped (the server
+-- validator would reject them anyway). multiplierAfter assumes the
+-- purchase happens; at max rank / unaffordable it equals before.
+function PanelMath.dmTreeRows(state: StateLike, config: ConfigLike): { DmTreeRow }
+	local rows: { DmTreeRow } = {}
+	local held = state.darkMatter
+	if held ~= held or held == math.huge or held < 0 then
+		held = 0
+	end
+	local perDm = 1 + config.UnspentDarkMatterIncomeBonus
+	for _, nodeConfig in ipairs(config.DmTree) do
+		local displayName = DM_NODE_DISPLAY[nodeConfig.id :: DmTreeNodeName]
+		if displayName ~= nil then
+			local node = nodeConfig.id :: DmTreeNodeName
+			local rank = state.dmTree[node] or 0
+			if rank ~= rank then
+				rank = 0
+			end
+			rank = math.max(math.floor(rank), 0)
+			local maxed = rank >= nodeConfig.maxRank
+			local cost: number? = if maxed then nil else nodeConfig.cost
+			local affordable = cost ~= nil and held >= (cost :: number)
+			table.insert(rows, {
+				node = node,
+				displayName = displayName,
+				description = nodeConfig.description,
+				rank = rank,
+				maxRank = nodeConfig.maxRank,
+				cost = cost,
+				affordable = affordable,
+				multiplierBefore = perDm ^ held,
+				multiplierAfter = if affordable then perDm ^ (held - (cost :: number)) else perDm ^ held,
 			})
 		end
 	end

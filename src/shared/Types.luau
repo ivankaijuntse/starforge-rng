@@ -89,6 +89,7 @@ export type PlayerState = {
 export type ErrorCode =
 	"Cooldown"
 	| "InsufficientStardust"
+	| "InsufficientDarkMatter"
 	| "MaxLevel"
 	| "PrestigeLocked"
 	| "InvalidRequest"
@@ -130,6 +131,22 @@ export type UpgradeResponse = {
 	error: ErrorCode?,
 	track: UpgradeTrack?,
 	newLevel: number?,
+	costPaid: number?,
+	state: PlayerState?,
+	serverTime: number,
+}
+
+-- Dark Matter tree purchase (agent-board #584, DESIGN section 8): the
+-- client names a node only; the server computes cost/rank from Config
+-- and its own state. Costs confirmed by owner (#574 item 3a).
+export type DmTreePurchaseRequest = {
+	node: DmTreeNode,
+}
+export type DmTreePurchaseResponse = {
+	ok: boolean,
+	error: ErrorCode?,
+	node: DmTreeNode?,
+	newRank: number?,
 	costPaid: number?,
 	state: PlayerState?,
 	serverTime: number,
@@ -365,6 +382,16 @@ function Types.isUpgradeRequest(value: any): boolean
 		return false
 	end
 	return typeof(value.track) == "string" and upgradeTracks[value.track] == true
+end
+
+function Types.isDmTreePurchaseRequest(value: any): boolean
+	if typeof(value) ~= "table" then
+		return false
+	end
+	if not hasOnlyKeys(value, { node = true }) then
+		return false
+	end
+	return typeof(value.node) == "string" and dmTreeNodes[value.node] == true
 end
 
 function Types.isPrestigeRequest(value: any): boolean

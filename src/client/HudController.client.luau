@@ -46,6 +46,7 @@ local latestRevision = -1
 local currentState: PlayerState? = nil
 local rollRemote: RemoteFunction? = nil
 local upgradeRemote: RemoteFunction? = nil
+local dmTreeRemote: RemoteFunction? = nil
 local rolling = false
 local autoRolling = false
 local autoGeneration = 0
@@ -90,6 +91,7 @@ end
 
 -- Assigned below; renderState passes it to the upgrade panel buttons.
 local buyUpgrade: (PanelMath.TrackName) -> ()
+local buyDmNode: (PanelMath.DmTreeNodeName) -> ()
 
 local function renderState(state: PlayerState)
 	currentState = state
@@ -178,6 +180,13 @@ local function renderState(state: PlayerState)
 		HudMath.formatNumber,
 		buyUpgrade
 	)
+	Panels.renderDmTree(
+		panels,
+		PanelMath.dmTreeRows(state, Config),
+		state.darkMatter,
+		dmTreeRemote ~= nil and not buying,
+		buyDmNode
+	)
 	renderAutoButton()
 end
 
@@ -217,6 +226,46 @@ buyUpgrade = function(track: PanelMath.TrackName)
 			renderState(currentState)
 		end
 		hud.statusLabel.Text = "Upgrade failed: no response from server"
+	end
+end
+
+-- Buy one DM tree rank (agent-board #584): the panel already ran its
+-- two-click confirm showing the unspent-multiplier tradeoff; send the
+-- node name only, the server computes cost/rank and returns state.
+buyDmNode = function(node: PanelMath.DmTreeNodeName)
+	if buying or dmTreeRemote == nil then
+		return
+	end
+	buying = true
+	if currentState ~= nil then
+		renderState(currentState)
+	end
+	local remote = dmTreeRemote :: RemoteFunction
+	local ok, response = pcall(function(): any
+		return remote:InvokeServer({ node = node })
+	end)
+	buying = false
+	if ok and typeof(response) == "table" then
+		if typeof(response.state) == "table" then
+			renderState(response.state :: PlayerState)
+		elseif currentState ~= nil then
+			renderState(currentState)
+		end
+		if response.ok then
+			hud.statusLabel.Text = string.format(
+				"Bought %s rank %s (-%s DM)",
+				tostring(response.node or node),
+				tostring(response.newRank or "?"),
+				HudMath.formatNumber(if typeof(response.costPaid) == "number" then response.costPaid else 0)
+			)
+		else
+			hud.statusLabel.Text = "DM purchase failed: " .. tostring(response.error or "unknown")
+		end
+	else
+		if currentState ~= nil then
+			renderState(currentState)
+		end
+		hud.statusLabel.Text = "DM purchase failed: no response from server"
 	end
 end
 
@@ -527,6 +576,23 @@ task.spawn(function()
 		local upgrade = ReplicatedStorage:FindFirstChild(Remotes.UpgradeName)
 		if upgrade ~= nil and upgrade:IsA("RemoteFunction") then
 			upgradeRemote = upgrade :: RemoteFunction
+			local state = currentState
+			if state ~= nil then
+				renderState(state)
+			end
+			return
+		end
+		task.wait(1)
+	end
+end)
+
+-- Bind DmTree separately, same pattern as Upgrade (#584): DM rows stay
+-- inert until the server handler exists.
+task.spawn(function()
+	while true do
+		local dmTree = ReplicatedStorage:FindFirstChild(Remotes.DmTreeName)
+		if dmTree ~= nil and dmTree:IsA("RemoteFunction") then
+			dmTreeRemote = dmTree :: RemoteFunction
 			local state = currentState
 			if state ~= nil then
 				renderState(state)

@@ -392,3 +392,22 @@ to the next month's archive) in the same PR.
   prestige 49.83m / 634M without pity, hard Epic median 1x, hard
   Legendary 0x, 831 soft-pity rolls. Tier B (economy outcome numbers).
   No Studio playtest (headless numbers; owner feel gate unchanged).
+- 2026-12-24 (T14, agent-board #483, muse-builder-1): integration +
+  anti-exploit pass. Audit gap fixed: prestige preview/confirm now
+  take the same `DataService.isLoaded` gate as GetState/Upgrade
+  (HandlerCore deps + PrestigeService wiring) -- pre-load state was
+  already nil, but a lock-lost session keeps its registry state until
+  PlayerRemoving, so prestige could reset/grant Dark Matter on a save
+  the session no longer owns; now nil/NotLoaded with no mutation.
+  Corrupt-state hardening: NaN/inf balance cannot buy an upgrade
+  (NaN < cost is false, so it bought free), NaN upgrade level reads
+  as 0, inf run total gains no Dark Matter and cannot prestige,
+  NaN/inf Dark Matter/Forge earn no income multiplier, NaN roll
+  speed keeps the base cooldown (no NaN-cooldown spam bypass), and
+  NaN/inf economy ticks credit nothing. New `tests/exploit.spec.luau`
+  (wired into `tests/run.luau`) pins spam roll (201 invokes/2s admit
+  only cooldown-bound rolls), fake currency/rarity/cost/gain fields,
+  upgrade spam, prestige double-confirm/preview/lock-lost, and the
+  NaN/inf paths; `tests/handlers.spec.luau` prestige handlers pass
+  the new gate dep. Tier B (remote validation / prestige); Studio
+  playtest still owed, no Studio in this environment.
