@@ -40,7 +40,6 @@ export type Mutation = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouched"
 export type DmTreeNode =
 	"StartSlots8"
 	| "LuckPlus2"
-	| "AutoRollStart"
 	| "EpicPity40"
 	| "ForgeStart3"
 	| "OfflineCap16h"
@@ -60,7 +59,7 @@ export type PlayerState = {
 	mutationDiscoveries: { [Mutation]: boolean },
 	lifetime: { rolls: number, stardustThisRun: number, stardustAllTime: number, prestiges: number },
 	lastSeenAt: number,
-	settings: { autoRoll: boolean, quality: "High" | "Low" },
+	settings: { quality: "High" | "Low" },
 }
 
 export type RollOutcome = {
