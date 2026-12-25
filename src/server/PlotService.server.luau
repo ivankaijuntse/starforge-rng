@@ -340,8 +340,7 @@ local function buildLeaderboards(model: Model, player: Player, center: { x: numb
 				local bestEntry = if bestName ~= nil
 					then string.format("%s\n%s", bestName, bestTierName)
 					else "no pulls yet"
-				local moneyEntry =
-					string.format("%s Stardust", string.format("%.0f", state.lifetime.stardustAllTime))
+				local moneyEntry = string.format("%s Stardust", string.format("%.0f", state.lifetime.stardustAllTime))
 				for _, label in ipairs(labels.best) do
 					label.Text = bestEntry
 				end

@@ -406,23 +406,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #498, muse-builder-3): model/graphics restyle
-  after the Roblox RNG genre (Sol's RNG etc. as language reference only;
-  no copied assets, original code-generated primitives, no flashing) --
-  RarityData gains per-tier bright `accentColor`, capped monotonic
-  `auraRings`/`orbCount`, and Rare+ `showFloatingTitle` (validate()
-  pins the invariants; odds.spec pins them per tier); OrbitRenderer
-  draws breathing neon aura discs, circling orbs, floating
-  name/tier/mutation titles, and rising accent particles, with lights
-  in the accent color; HUD gets a gradient/neon-stroke ROLL button,
-  gradient title, tier colors sourced from RarityData accents, and an
-  expanding rarity-colored reveal ring from Epic up
-  (`HudMath.revealProfile.flashTransparency`, hud.spec); PlotService
-  plots get forge aura discs + rising sparks and neon-capped corner
-  pillars on a darker base. Config.Version 0.1.0 -> 0.2.0 (minor,
-  feature). Tier B (>300 changed lines, visual system across
-  client/shared/server). Studio playtest for feel still owed, no
-  Studio in this environment.
 - 2026-12-24 (agent-board #519, muse-builder-3): PR #27 review fix --
   the reveal ring stroke fade tween in `HudController.showReveal` is
   now tracked (`revealStrokeTween`) and cancelled alongside the flash
@@ -608,6 +591,25 @@ the same PR.
   remote / economy). Studio playtest owed (no Studio here); CI is
   the check. Oldest two Recent work entries (#496/#497) archived
   verbatim per the ~15 cap.
+- 2026-12-25 (agent-board #604, muse-builder-3): HUD text
+  containment + NEXT UI removed (owner v0.7.0 screenshot) -- every
+  Hud panel label (title, odds, stardust/stats/luck counters,
+  friend boost, reveal, Welcome Back) is now a child of its panel
+  frame, scale-positioned/sized relative to that frame, with
+  UIPadding + ClipsDescendants on the panel and TextWrapped +
+  TextScaled capped by UITextSizeConstraint (max = design size,
+  min 8) so text wraps/shrinks inside its box at narrow and wide
+  aspects instead of starting outside it or clipping at the edge;
+  ROLL/AUTO/CLAIM button text fits the same way (reveal keeps its
+  controller-tweened TextSize, wraps inside its backdrop). The
+  NEXT-goal label + progress bar, its HudController render block,
+  and the now-dead `PanelMath.nextGoal` (+ its spec checks) are
+  deleted; the forge-level system/economy is untouched and the top
+  bar shrinks to the title alone. `tools/check_pr_policy.py` pins
+  the containment structure (GUI instances cannot run headless).
+  Config.Version 0.7.0 -> 0.7.1 (patch, fix). Tier A. Oldest Recent
+  work entry (#495) archived verbatim per the ~15 cap. Studio
+  narrow/wide-aspect playtest owed (no Studio here).
 - 2026-12-25 (agent-board #605, muse-builder-1): world board
   sign anchoring (owner v0.7.0 screenshot) -- BEST PULL / TOP
   MONEY headings+entries and SELL/FUSE "coming soon" text were
@@ -621,9 +623,7 @@ the same PR.
   core. Geometry pure in `PlotLayout` sign tables, pinned in
   `tests/plot.spec.luau` (boards inside plot, gaps, spawn-view
   nameplate cone clear of leaderboard inner edges). No economy/
-  odds/HUD/roll changes. Config.Version 0.7.0 -> 0.7.2 (patch;
-  0.7.1 is #604/PR #38, assumed merged first -- integrator
-  renumbers if this merges first). Tier A. Studio playtest owed
+  odds/HUD/roll changes. Config.Version 0.7.1 -> 0.7.2 (patch). Tier A. Studio playtest owed
   (spawn view: each sign on its board, no overlap; no Studio
-  here); CI is the check. Oldest Recent work entry (#495)
+  here); CI is the check. Oldest Recent work entries (#495/#498)
   archived verbatim per the ~15 cap.

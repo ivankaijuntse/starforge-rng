@@ -125,10 +125,8 @@ local function run(): number
 	-- inner edge, so the owner sign cannot cover board text.
 	local spawnZOffset = half - PlotLayout.SpawnEdgeInsetStuds
 	local nameplateAngle = PlotLayout.spawnHalfAngle(nameplate.widthStuds / 2, spawnZOffset)
-	local boardInnerAngle = PlotLayout.spawnHalfAngle(
-		board.centerOffsetX - board.widthStuds / 2,
-		spawnZOffset - board.zOffsetStuds
-	)
+	local boardInnerAngle =
+		PlotLayout.spawnHalfAngle(board.centerOffsetX - board.widthStuds / 2, spawnZOffset - board.zOffsetStuds)
 	check(nameplateAngle < boardInnerAngle, "nameplate cone clear of leaderboard boards from spawn")
 	-- Nameplate is stud-sized and distance-capped.
 	check(nameplate.widthStuds > 0 and nameplate.heightStuds > 0, "nameplate has stud size")
