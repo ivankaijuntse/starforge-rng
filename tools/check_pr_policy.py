@@ -98,6 +98,39 @@ def check_invariants() -> None:
                     fail(f"{rel}:{lineno}: TODO needs a board issue number")
 
 
+def check_hud_containment() -> None:
+    """HUD text containment (board #604): panel labels must be
+    parented inside their panel frame (scale-relative, wrapped,
+    scaled with a size cap, clipped by the panel), never siblings
+    positioned on the screen where fixed-size text drifted outside
+    its box. GUI instances cannot run headless, so pin the structure
+    in source; Studio playtest covers the rendered result."""
+    hud = (ROOT / "src/client/Hud.luau").read_text()
+    for needle in (
+        "ClipsDescendants = true",
+        "UIPadding",
+        "TextWrapped = true",
+        "TextScaled = true",
+        "UITextSizeConstraint",
+        'label(topBackdrop, "Title"',
+        'label(counterBackdrop, "Stardust"',
+        'label(counterBackdrop, "Stats"',
+        'label(counterBackdrop, "Luck"',
+        'label(friendBoostBackdrop, "FriendBoost"',
+        'label(oddsBackdrop, "Odds"',
+        'label(revealBackdrop, "Reveal"',
+        'label(welcomePanel, "Title"',
+        'label(welcomePanel, "Earnings"',
+    ):
+        if needle not in hud:
+            fail(f"Hud.luau: missing HUD containment structure: {needle}")
+    if 'label(screenGui, "' in hud.replace('label(screenGui, "Status"', ""):
+        fail("Hud.luau: panel label parented to screenGui, not its panel (#604)")
+    for path in ("src/client/Hud.luau", "src/client/HudController.client.luau"):
+        if "nextGoal" in (ROOT / path).read_text():
+            fail(f"{path}: NEXT-goal UI was removed (#604); do not re-add it")
+
+
 def blob(ref: str, path: str) -> str | None:
     out = subprocess.run(
         ["git", "rev-parse", f"{ref}:{path}"],
@@ -194,6 +227,7 @@ def check_pr() -> None:
 def main() -> int:
     check_test_discovery()
     check_invariants()
+    check_hud_containment()
     check_pr()
     if errors:
         print(f"pr-policy: {len(errors)} failure(s)")
