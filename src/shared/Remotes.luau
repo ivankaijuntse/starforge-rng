@@ -2,6 +2,8 @@
 -- Single client/server remotes contract (T2, agent-board #413). Changes
 -- here are Tier B review. Payload shapes are the types in Types.luau:
 --   StarforgeRoll            RemoteFunction  RollRequest -> RollResponse
+--     (#606 two-phase: {action="start"} begins the server-owned timing
+--     slider, {action="strike"} scores it server-side and rolls)
 --   StarforgeUpgrade         RemoteFunction  UpgradeRequest -> UpgradeResponse
 --   StarforgePrestigePreview RemoteFunction  PrestigePreviewRequest -> PrestigePreview
 --   StarforgePrestige        RemoteFunction  PrestigeRequest -> PrestigeResponse
