@@ -313,13 +313,8 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	forgePart("AnvilBase", UDim2.fromScale(0.56, 0.82), UDim2.fromScale(0.34, 0.07), Color3.fromRGB(90, 95, 110), 5)
 	forgePart("AnvilStem", UDim2.fromScale(0.56, 0.76), UDim2.fromScale(0.12, 0.08), Color3.fromRGB(70, 75, 90), 5)
 	forgePart("AnvilTop", UDim2.fromScale(0.56, 0.71), UDim2.fromScale(0.44, 0.06), Color3.fromRGB(120, 128, 145), 5)
-	local forgePlanet = forgePart(
-		"Planet",
-		UDim2.fromScale(0.56, 0.56),
-		UDim2.fromOffset(52, 52),
-		Color3.fromRGB(168, 158, 145),
-		6
-	)
+	local forgePlanet =
+		forgePart("Planet", UDim2.fromScale(0.56, 0.56), UDim2.fromOffset(52, 52), Color3.fromRGB(168, 158, 145), 6)
 	local planetCorner = Instance.new("UICorner")
 	planetCorner.CornerRadius = UDim.new(0.5, 0)
 	planetCorner.Parent = forgePlanet
@@ -327,13 +322,8 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 
 	-- Hammer: handle frame the controller swings (Rotation tween),
 	-- head across its top. Pivot is the handle centre.
-	local forgeHammer = forgePart(
-		"Hammer",
-		UDim2.fromScale(0.84, 0.5),
-		UDim2.fromOffset(14, 96),
-		Color3.fromRGB(150, 105, 60),
-		7
-	)
+	local forgeHammer =
+		forgePart("Hammer", UDim2.fromScale(0.84, 0.5), UDim2.fromOffset(14, 96), Color3.fromRGB(150, 105, 60), 7)
 	forgeHammer.Rotation = -35
 	local hammerHead = Instance.new("Frame")
 	hammerHead.Name = "HammerHead"
