@@ -263,13 +263,7 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	forgeCorner.Parent = forgePanel
 	outline(forgePanel, 3)
 
-	local function forgePart(
-		name: string,
-		position: UDim2,
-		size: UDim2,
-		partColor: Color3,
-		zIndex: number
-	): Frame
+	local function forgePart(name: string, position: UDim2, size: UDim2, partColor: Color3, zIndex: number): Frame
 		local part = Instance.new("Frame")
 		part.Name = name
 		part.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -356,8 +350,7 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 		label(forgePanel, "ForgeFeedback", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.96, 0.16), 24)
 	forgeFeedbackLabel.Text = "Strike the green zone!"
 	forgeFeedbackLabel.ZIndex = 8
-	local forgeTierLabel =
-		label(forgePanel, "ForgeTier", UDim2.fromScale(0.56, 0.93), UDim2.fromScale(0.72, 0.12), 20)
+	local forgeTierLabel = label(forgePanel, "ForgeTier", UDim2.fromScale(0.56, 0.93), UDim2.fromScale(0.72, 0.12), 20)
 	forgeTierLabel.Text = ""
 	forgeTierLabel.ZIndex = 8
 
