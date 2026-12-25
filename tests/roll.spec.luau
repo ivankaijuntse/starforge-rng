@@ -206,7 +206,8 @@ local function run(): number
 	check(state.lifetime.rolls == 0, "orphan strike grants nothing")
 	result = RollCore.beginRoll(state, gate, true, 0.5, 100.2)
 	check(result.ok and result.slider ~= nil, "begin starts the slider")
-	check(result.slider ~= nil and approx(result.slider.zoneCenter, 0.5), "server zone centre from its draw")
+	local slider = result.slider
+	check(slider ~= nil and approx(slider.zoneCenter, 0.5), "server zone centre from its draw")
 	check(state.lifetime.rolls == 0 and gate.lastRollAt == nil, "begin grants nothing, spends no cooldown")
 	result = RollCore.beginRoll(state, gate, true, 0.5, 100.3)
 	check(not result.ok and result.error == "RollInProgress", "second begin while pending rejected")

@@ -92,13 +92,15 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 		}, os.clock(), isLoaded(player))
 	else
 		result = RollCore.beginRoll(state, gate, valid, rng:NextNumber(), os.clock(), isLoaded(player))
-		if result.ok and gate.pending ~= nil then
+		local pending = gate.pending
+		if result.ok and pending ~= nil then
 			-- Timeout backstop: if this exact slider is still pending
 			-- when its window expires, complete it as a no-bonus
 			-- strike and push the result. A strike or a newer slider
 			-- makes this a no-op (startedAt no longer matches).
-			local startedAt = gate.pending.startedAt
-			local windowSeconds = if result.slider ~= nil then result.slider.windowSeconds else 0
+			local startedAt = pending.startedAt
+			local slider = result.slider
+			local windowSeconds = if slider ~= nil then slider.windowSeconds else 0
 			task.delay(windowSeconds + 0.5, function()
 				if gates[player] ~= gate or gate.pending == nil or gate.pending.startedAt ~= startedAt then
 					return
