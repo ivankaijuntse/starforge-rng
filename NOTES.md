@@ -129,8 +129,14 @@
   (#485). `OrbitSelection.signature(selected, quality)` (body id +
   mutation in slot order + quality, #582) guards `applySync`:
   balance-only StateSync pushes skip the full orbit rebuild.
-  Orbit centre is a first-spawn
-  fixture until T4 plot assignment.
+  The orbit anchors to the assigned plot (#583): OrbitRenderer reads
+  the player's `PlotSlot` attribute, matches the model under
+  `Workspace/StarforgePlots` by `SlotIndex` + `OwnerUserId` (pure
+  `OrbitSelection.plotCentre`, so a reused slot owned by someone else
+  never anchors), and centres on its `CenterX`/`CenterZ` at
+  `PlotBaseTopYStuds + PlotOrbitHeightStuds`; re-resolved on
+  `PlotSlot` change and respawn, spawn position only as a
+  pre-assignment fallback.
 - HUD odds (T11): base/effective odds in
   `src/client/HudController.client.luau` come from
   `src/shared/Odds.luau` `effectiveOdds` displayPercent (exact
@@ -368,18 +374,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #484, muse-builder-2): balance simulation +
-  tuning -- new `tools/balance_sim.luau` (above), Config numbers only:
-  `IndexMilestoneLuckPoints` 2 -> 1, `ForgeIncomeMultiplierPerLevel`
-  1.15 -> 1.12 (DESIGN sections 3/6/7 + appendix table synced;
-  contracts.spec pins both, roll.spec luck totals updated). 100-seed
-  medians before -> after: first Epic 0.20 -> 0.20m, Legendary 0.57 ->
-  0.58m, Mythic 1.83 -> 1.91m, Cosmic 6.46 -> 7.73m, first prestige
-  40.59 -> 48.29m (#406 target 48.0m), 2h lifetime 982M -> 646M,
-  rolls 17,860 -> 16,861, bodies 29/30 both; pity ablation after:
-  prestige 49.83m / 634M without pity, hard Epic median 1x, hard
-  Legendary 0x, 831 soft-pity rolls. Tier B (economy outcome numbers).
-  No Studio playtest (headless numbers; owner feel gate unchanged).
 - 2026-12-24 (T14, agent-board #483, muse-builder-1): integration +
   anti-exploit pass. Audit gap fixed: prestige preview/confirm now
   take the same `DataService.isLoaded` gate as GetState/Upgrade
@@ -592,3 +586,16 @@ the same PR.
   merged onto #581/PR #34 main 8c926d8, board #594). Tier A.
   Studio churn measurement not run (no Studio in this
   environment); guard is unit-pinned.
+- 2026-12-25 (agent-board #583, muse-builder-3): anchor orbit to
+  assigned plot (1A from #574, queued behind #582/PR #33) -- pure
+  `OrbitSelection.plotCentre(plots, plotSlot, userId)` matches
+  `SlotIndex` + `OwnerUserId` and rejects non-finite centres, pinned
+  in `tests/orbit.spec.luau` (assigned centre, slot reused by another
+  owner, unassigned/missing/empty, NaN/inf); OrbitRenderer resolves
+  `PlotSlot` + plot model `CenterX`/`CenterZ` at orbit height,
+  re-resolves on `PlotSlot` change and respawn, spawn position only
+  as pre-assignment fallback (first-spawn fixture dropped).
+  Config.Version 0.5.3 -> 0.5.4 (patch, correctness fix). Tier A.
+  Oldest Recent work entry (#484) archived verbatim per the ~15 cap.
+  Studio join/respawn/slot-reuse check not run (no Studio here);
+  anchor logic is unit-pinned.

@@ -380,3 +380,15 @@ to the next month's archive) in the same PR.
   `tests/hud.spec.luau` + `tests/orbit.spec.luau` pin the reveal bands
   and orbit spacing/speed. Studio playtest for feel still owed, no
   Studio in this environment.
+- 2026-12-24 (agent-board #484, muse-builder-2): balance simulation +
+  tuning -- new `tools/balance_sim.luau` (above), Config numbers only:
+  `IndexMilestoneLuckPoints` 2 -> 1, `ForgeIncomeMultiplierPerLevel`
+  1.15 -> 1.12 (DESIGN sections 3/6/7 + appendix table synced;
+  contracts.spec pins both, roll.spec luck totals updated). 100-seed
+  medians before -> after: first Epic 0.20 -> 0.20m, Legendary 0.57 ->
+  0.58m, Mythic 1.83 -> 1.91m, Cosmic 6.46 -> 7.73m, first prestige
+  40.59 -> 48.29m (#406 target 48.0m), 2h lifetime 982M -> 646M,
+  rolls 17,860 -> 16,861, bodies 29/30 both; pity ablation after:
+  prestige 49.83m / 634M without pity, hard Epic median 1x, hard
+  Legendary 0x, 831 soft-pity rolls. Tier B (economy outcome numbers).
+  No Studio playtest (headless numbers; owner feel gate unchanged).
