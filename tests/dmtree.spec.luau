@@ -120,9 +120,9 @@ local function run(): number
 	local panelState = Types.defaultPlayerState()
 	panelState.darkMatter = 5
 	local rows = PanelMath.dmTreeRows(panelState, Config)
-	check(#rows == 7, "one DM row per node")
+	check(#rows == 6, "one DM row per node")
 	check(rows[1].node == "StartSlots8" and rows[1].cost == 1 and rows[1].affordable, "first row StartSlots8 1 DM")
-	check(rows[7].node == "SlotAndTelescopeStart" and rows[7].cost == 5, "last row costs 5 DM")
+	check(rows[6].node == "SlotAndTelescopeStart" and rows[6].cost == 5, "last row costs 5 DM")
 	check(approx(rows[1].multiplierBefore, 1.2 ^ 5), "unspent multiplier x1.2 per DM")
 	check(approx(rows[1].multiplierAfter, 1.2 ^ 4), "spending 1 DM drops multiplier a step")
 	-- Armed confirm text (#599): exact tradeoff, shown on first click.
