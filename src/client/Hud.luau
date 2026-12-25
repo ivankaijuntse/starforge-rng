@@ -239,6 +239,76 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	corner.Parent = rollButton
 	outline(rollButton, 4)
 
+	-- Timing-slider forge panel (#606): shown while a roll's slider
+	-- runs and during the anvil reveal. Every child is positioned by
+	-- scale inside this frame (text wraps/scales via label(), #604),
+	-- so nothing drifts outside the box at any aspect. The marker
+	-- oscillates up/down the left track past the green zone; the
+	-- planet sits on the anvil and transforms tier by tier as the
+	-- hammer strikes. Code-built primitives only, no copied assets.
+	local forgePanel = Instance.new("Frame")
+	forgePanel.Name = "ForgePanel"
+	forgePanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	forgePanel.Position = UDim2.fromScale(0.5, 0.42)
+	forgePanel.Size = UDim2.fromScale(0.44, 0.36)
+	forgePanel.BackgroundColor3 = color(Theme.CounterDark)
+	forgePanel.BackgroundTransparency = 0.1
+	forgePanel.BorderSizePixel = 0
+	forgePanel.ClipsDescendants = true
+	forgePanel.Visible = false
+	forgePanel.ZIndex = 4
+	forgePanel.Parent = screenGui
+	local forgeCorner = Instance.new("UICorner")
+	forgeCorner.CornerRadius = UDim.new(0, 14)
+	forgeCorner.Parent = forgePanel
+	outline(forgePanel, 3)
+
+	local function forgePart(name: string, position: UDim2, size: UDim2, partColor: Color3, zIndex: number): Frame
+		local part = Instance.new("Frame")
+		part.Name = name
+		part.AnchorPoint = Vector2.new(0.5, 0.5)
+		part.Position = position
+		part.Size = size
+		part.BackgroundColor3 = partColor
+		part.BorderSizePixel = 0
+		part.ZIndex = zIndex
+		part.Parent = forgePanel
+		return part
+	end
+
+	-- Vertical slider track + green zone + marker (controller sets
+	-- the zone band and marker height from the server slider).
+	local forgeTrack = forgePart(
+		"SliderTrack",
+		UDim2.fromScale(0.1, 0.56),
+		UDim2.fromScale(0.06, 0.74),
+		Color3.fromRGB(40, 40, 52),
+		5
+	)
+	local trackCorner = Instance.new("UICorner")
+	trackCorner.CornerRadius = UDim.new(0.5, 0)
+	trackCorner.Parent = forgeTrack
+	local forgeGreenZone = Instance.new("Frame")
+	forgeGreenZone.Name = "GreenZone"
+	forgeGreenZone.AnchorPoint = Vector2.new(0.5, 0.5)
+	forgeGreenZone.Position = UDim2.fromScale(0.5, 0.5)
+	forgeGreenZone.Size = UDim2.fromScale(1, 0.18)
+	forgeGreenZone.BackgroundColor3 = Color3.fromRGB(60, 220, 90)
+	forgeGreenZone.BackgroundTransparency = 0.25
+	forgeGreenZone.BorderSizePixel = 0
+	forgeGreenZone.ZIndex = 6
+	forgeGreenZone.Parent = forgeTrack
+	local forgeMarker = Instance.new("Frame")
+	forgeMarker.Name = "Marker"
+	forgeMarker.AnchorPoint = Vector2.new(0.5, 0.5)
+	forgeMarker.Position = UDim2.fromScale(0.5, 1)
+	forgeMarker.Size = UDim2.new(1.9, 0, 0, 6)
+	forgeMarker.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	forgeMarker.BorderSizePixel = 0
+	forgeMarker.ZIndex = 7
+	forgeMarker.Parent = forgeTrack
+	outline(forgeMarker, 1)
+
 	-- Welcome Back modal (#525 visuals + #526 session payload,
 	-- unified #535): purple header, exact server offline math for
 	-- earnings already credited, CLAIM dismisses (never re-grants,
@@ -309,6 +379,14 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 		revealStroke = revealStroke,
 		statusLabel = statusLabel,
 		rollButton = rollButton,
+		forgePanel = forgePanel,
+		forgeGreenZone = forgeGreenZone,
+		forgeMarker = forgeMarker,
+		forgePlanet = forgePlanet,
+		forgeHammer = forgeHammer,
+		forgeFeedbackLabel = forgeFeedbackLabel,
+		forgeTierLabel = forgeTierLabel,
+		forgeStrikeButton = forgeStrikeButton,
 	}
 end
 
