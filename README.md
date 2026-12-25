@@ -36,11 +36,10 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   counters, bottom-right friend-boost + version labels). Panel text
   is parented inside its panel frame and wraps/scales to fit the
   box at any aspect ratio; there is no next-upgrade HUD bar.
-- **Auto-Roll (#496):** a toggle beside the roll button, unlocked free
-  at 250 lifetime rolls (or from roll 1 with the AutoRollStart Dark
-  Matter node); while on it repeats the same empty roll intent at the
-  server-returned cooldown and stops on any failed roll. The server
-  still validates cooldown/rate and decides every outcome.
+- **Manual rolling only (#607):** one centred ROLL button; there is
+  no auto-roll toggle, unlock, Dark Matter node, or pass. Every roll
+  is a player press sending the same empty intent, and the server
+  validates cooldown/rate and decides every outcome.
 - **Roll handler (T5):** the roll button sends empty intent; the server
   validates cooldown and invoke rate, draws rarity/mutation with the
   disclosed luck/pity odds, grants bodies or duplicate salvage/shards,
@@ -67,8 +66,8 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   (floor of sqrt(run / 25M)) before a confirmed reset of Stardust,
   bodies, and upgrade levels, keeping the Index, pity counters, shards,
   and Dark Matter tree. Unspent Dark Matter multiplies income by 1.2
-  each; the DM TREE panel spends it on the 7 permanent tree nodes
-  (20 DM total) over a validated, rate-limited remote -- the client
+  each; the DM TREE panel spends it on the 6 permanent tree nodes
+  (18 DM total) over a validated, rate-limited remote -- the client
   names a node only, and a two-click confirm shows the unspent
   multiplier given up before buying.
 - **Shard crafting (#585):** Epic+ duplicates grant Star Shards;
