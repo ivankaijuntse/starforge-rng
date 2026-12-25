@@ -6,6 +6,7 @@
 -- amounts, rarities, or timestamps the server would trust. The is*Request
 -- validators below are the first check every remote handler runs on
 -- untrusted client arguments: exact shape, known enum values, no extras.
+-- isStateSync is the client-side mirror for server pushes (#586).
 
 export type RarityTier =
 	"Common"
@@ -204,6 +205,56 @@ local upgradeTracks: { [string]: boolean } = {
 	OrbitSlots = true,
 }
 
+local mutations: { [string]: boolean } = {
+	None = true,
+	Ringed = true,
+	Binary = true,
+	Unstable = true,
+	VoidTouched = true,
+}
+
+local dmTreeNodes: { [string]: boolean } = {
+	StartSlots8 = true,
+	LuckPlus2 = true,
+	AutoRollStart = true,
+	EpicPity40 = true,
+	ForgeStart3 = true,
+	OfflineCap16h = true,
+	SlotAndTelescopeStart = true,
+}
+
+local stateSyncKeys: { [string]: boolean } = { state = true, serverTime = true, revision = true, session = true }
+
+local sessionFields = {
+	"offlineAmount",
+	"offlineCreditedSeconds",
+	"offlineElapsedSeconds",
+	"offlineCapHours",
+	"offlineRateFraction",
+	"friendCount",
+	"friendBoostPercent",
+}
+
+local playerStateKeys: { [string]: boolean } = {
+	version = true,
+	stardust = true,
+	shards = true,
+	darkMatter = true,
+	dmTree = true,
+	ownedBodies = true,
+	slottedBodyIds = true,
+	upgrades = true,
+	pity = true,
+	indexDiscoveries = true,
+	mutationDiscoveries = true,
+	lifetime = true,
+	lastSeenAt = true,
+	settings = true,
+}
+
+local ownedBodyKeys: { [string]: boolean } = { bestMutation = true, timesRolled = true }
+local settingsKeys: { [string]: boolean } = { autoRoll = true, quality = true }
+
 local function isEmptyTable(value: any): boolean
 	if typeof(value) ~= "table" then
 		return false
@@ -214,6 +265,45 @@ end
 local function hasOnlyKeys(value: { [any]: any }, allowed: { [string]: boolean }): boolean
 	for key in pairs(value) do
 		if typeof(key) ~= "string" or not allowed[key] then
+			return false
+		end
+	end
+	return true
+end
+
+local function isFiniteNumber(value: any): boolean
+	return typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+-- Exact-shape number record: every listed field present and finite, no extras.
+local function isNumberRecord(value: any, fields: { string }): boolean
+	if typeof(value) ~= "table" then
+		return false
+	end
+	local allowed: { [string]: boolean } = {}
+	for _, field in ipairs(fields) do
+		allowed[field] = true
+		if not isFiniteNumber(value[field]) then
+			return false
+		end
+	end
+	return hasOnlyKeys(value, allowed)
+end
+
+-- Sparse flag/rank record keyed by a known enum (dmTree, discoveries).
+local function isEnumRecord(value: any, known: { [string]: boolean }, valuesAreNumbers: boolean): boolean
+	if typeof(value) ~= "table" then
+		return false
+	end
+	for key, entry in pairs(value) do
+		if typeof(key) ~= "string" or not known[key] then
+			return false
+		end
+		if valuesAreNumbers then
+			if not isFiniteNumber(entry) then
+				return false
+			end
+		elseif typeof(entry) ~= "boolean" then
 			return false
 		end
 	end
@@ -285,6 +375,89 @@ function Types.isPrestigeRequest(value: any): boolean
 		return false
 	end
 	return value.confirm == true
+end
+
+-- StateSync payload guard (agent-board #586, cleanup 7b): the client
+-- validates a GetState/StateSync payload through this instead of bare
+-- `any` casts, so a malformed push degrades to "ignored" rather than
+-- crashing render code that indexes state fields. Exact shape at every
+-- level the client reads; `session` is optional, everything else in the
+-- PlayerState/SessionInfo contract must be present and finite.
+function Types.isStateSync(value: any): boolean
+	if typeof(value) ~= "table" or not hasOnlyKeys(value, stateSyncKeys) then
+		return false
+	end
+	if not isFiniteNumber(value.serverTime) or not isFiniteNumber(value.revision) or value.revision < 0 then
+		return false
+	end
+	if value.session ~= nil and not isNumberRecord(value.session, sessionFields) then
+		return false
+	end
+	local state = value.state
+	if typeof(state) ~= "table" or not hasOnlyKeys(state, playerStateKeys) then
+		return false
+	end
+	if state.version ~= Types.SchemaVersion then
+		return false
+	end
+	local currenciesOk = isFiniteNumber(state.stardust)
+		and isFiniteNumber(state.shards)
+		and isFiniteNumber(state.darkMatter)
+		and isFiniteNumber(state.lastSeenAt)
+	if not currenciesOk then
+		return false
+	end
+	if not isEnumRecord(state.dmTree, dmTreeNodes, true) then
+		return false
+	end
+	if not isEnumRecord(state.mutationDiscoveries, mutations, false) then
+		return false
+	end
+	-- Index discoveries key on body ids (Config-owned, not enumerated here).
+	if typeof(state.indexDiscoveries) ~= "table" then
+		return false
+	end
+	for key, entry in pairs(state.indexDiscoveries) do
+		if typeof(key) ~= "string" or typeof(entry) ~= "boolean" then
+			return false
+		end
+	end
+	if typeof(state.ownedBodies) ~= "table" then
+		return false
+	end
+	for key, rawBody in pairs(state.ownedBodies) do
+		-- Untrusted-input validator: `any` until the shape checks pass.
+		local body: any = rawBody
+		if typeof(key) ~= "string" or typeof(body) ~= "table" or not hasOnlyKeys(body, ownedBodyKeys) then
+			return false
+		end
+		local mutationOk = typeof(body.bestMutation) == "string" and mutations[body.bestMutation] == true
+		if not mutationOk or not isFiniteNumber(body.timesRolled) then
+			return false
+		end
+	end
+	if typeof(state.slottedBodyIds) ~= "table" then
+		return false
+	end
+	for index, bodyId in pairs(state.slottedBodyIds) do
+		if typeof(index) ~= "number" or typeof(bodyId) ~= "string" then
+			return false
+		end
+	end
+	if not isNumberRecord(state.upgrades, { "rollSpeed", "telescope", "forge", "orbitSlots" }) then
+		return false
+	end
+	if not isNumberRecord(state.pity, { "sinceEpic", "sinceLegendary" }) then
+		return false
+	end
+	if not isNumberRecord(state.lifetime, { "rolls", "stardustThisRun", "stardustAllTime", "prestiges" }) then
+		return false
+	end
+	local settings = state.settings
+	if typeof(settings) ~= "table" or not hasOnlyKeys(settings, settingsKeys) then
+		return false
+	end
+	return typeof(settings.autoRoll) == "boolean" and (settings.quality == "High" or settings.quality == "Low")
 end
 
 return Types

@@ -27,33 +27,12 @@ local DataService = require(script.Parent:WaitForChild("DataService"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local HandlerCore = require(script.Parent:WaitForChild("HandlerCore"))
 local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
+local RemoteFactory = require(script.Parent:WaitForChild("RemoteFactory"))
 
 local TICK_SECONDS = 1
 
-local function getOrCreateEvent(name: string): RemoteEvent
-	local existing = ReplicatedStorage:FindFirstChild(name)
-	if existing ~= nil then
-		return existing :: RemoteEvent
-	end
-	local event = Instance.new("RemoteEvent")
-	event.Name = name
-	event.Parent = ReplicatedStorage
-	return event
-end
-
-local function getOrCreateFunction(name: string): RemoteFunction
-	local existing = ReplicatedStorage:FindFirstChild(name)
-	if existing ~= nil then
-		return existing :: RemoteFunction
-	end
-	local fn = Instance.new("RemoteFunction")
-	fn.Name = name
-	fn.Parent = ReplicatedStorage
-	return fn
-end
-
-local stateSync = getOrCreateEvent(Remotes.StateSyncName)
-local getState = getOrCreateFunction(Remotes.GetStateName)
+local stateSync = RemoteFactory.getOrCreateEvent(Remotes.StateSyncName)
+local getState = RemoteFactory.getOrCreateFunction(Remotes.GetStateName)
 
 local function pushState(player: Player)
 	local payload = PlayerStates.syncPayload(player, os.time())
