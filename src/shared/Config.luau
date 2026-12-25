@@ -165,7 +165,7 @@ local Config = {
 	-- Single version constant (agent-board #495), shown bottom-right by
 	-- src/client/VersionLabel.client.luau. Bump this on every merged
 	-- change (see AGENTS.md): patch for fixes, minor for features.
-	Version = "0.8.0",
+	Version = "0.7.3",
 
 	RarityTiers = rarityTiers,
 	Bodies = bodies,
@@ -267,32 +267,6 @@ local Config = {
 	PointLightBestBodies = 4,
 	ParticleRateCapPerBody = 40,
 	RevealSeconds = 0.6,
-
-	-- Timing-slider forge roll (agent-board #606): pressing ROLL starts
-	-- a server-owned slider whose marker oscillates bottom->top->bottom
-	-- every ForgeSliderPeriodSeconds; the player strikes (click/tap/
-	-- space) and the server scores the marker position from its own
-	-- elapsed time (ForgeMath.evaluateStrike), never a client-reported
-	-- position. Centre of the green zone grants the maximum one-roll
-	-- luck bonus, scaling to 0 at the zone edge; outside is no bonus
-	-- and no penalty. The bonus is free skill, never sold, and the
-	-- 40-point luck cap still applies. A strike not made within
-	-- ForgeSliderWindowSeconds times out as a no-bonus strike and the
-	-- roll still completes exactly once. After the strike the anvil
-	-- sequence strikes once per tier from Common to the final tier at
-	-- ForgeStrikeIntervalSeconds per strike, capped at
-	-- ForgeAnimationCapSeconds total (interval shortens for top tiers).
-	ForgeSliderPeriodSeconds = 1.8,
-	ForgeSliderWindowSeconds = 6,
-	ForgeGreenZoneHalfWidth = 0.09,
-	ForgePerfectHalfWidth = 0.02,
-	ForgeGreatHalfWidth = 0.05,
-	ForgeZoneCenterMin = 0.15,
-	ForgeZoneCenterMax = 0.85,
-	ForgeMaxLuckBonusPoints = 5,
-	ForgeStrikeLatencyToleranceSeconds = 0.12,
-	ForgeStrikeIntervalSeconds = 0.45,
-	ForgeAnimationCapSeconds = 3.6,
 
 	totalRarityWeight = function(): number
 		local total = 0

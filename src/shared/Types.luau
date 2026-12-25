@@ -98,29 +98,10 @@ export type ErrorCode =
 	| "InvalidRequest"
 	| "RateLimited"
 	| "NotLoaded"
-	| "RollInProgress"
-	| "NoPendingRoll"
 
--- Roll (agent-board #606): two-phase timing-slider intent. "start"
--- asks the server to begin a slider (it chooses the green-zone centre
--- and start time); "strike" asks it to score the strike from its own
--- elapsed time and roll. The client never sends a marker position,
--- accuracy, rarity, or amount -- any extra field fails validation.
-export type RollAction = "start" | "strike"
-
-export type RollRequest = {
-	action: RollAction,
-}
-
--- Server-chosen slider parameters returned on "start" (display only;
--- the server re-derives the score from its own copy at strike time).
-export type RollSlider = {
-	zoneCenter: number,
-	zoneHalfWidth: number,
-	periodSeconds: number,
-	windowSeconds: number,
-	maxLuckBonusPoints: number,
-}
+-- Roll: the request is empty intent. The server decides the body, mutation,
+-- salvage, and shards, and returns the full outcome plus fresh state.
+export type RollRequest = {}
 
 export type RollOutcome = {
 	bodyId: string,
@@ -131,22 +112,11 @@ export type RollOutcome = {
 	duplicateStardust: number,
 	shardsGained: number,
 	slotted: boolean,
-	-- Timing-strike result (#606): server-scored grade, the one-roll
-	-- luck bonus it granted (0 on MISS/timeout), and the anvil
-	-- sequence the client plays (strikes = tier index + 1, total
-	-- seconds capped in Config). The grant is already applied when
-	-- this returns; the animation is reveal-only.
-	strikeGrade: "PERFECT" | "GREAT" | "GOOD" | "MISS",
-	luckBonusPoints: number,
-	animationStrikes: number,
-	animationSeconds: number,
 }
 
 export type RollResponse = {
 	ok: boolean,
 	error: ErrorCode?,
-	-- Present on a successful "start": the slider to display.
-	slider: RollSlider?,
 	outcome: RollOutcome?,
 	state: PlayerState?,
 	serverTime: number,
@@ -417,23 +387,10 @@ function Types.defaultPlayerState(): PlayerState
 	}
 end
 
--- Empty-intent requests (prestige preview, get-state): nil or an
+-- Empty-intent requests (roll, prestige preview, get-state): nil or an
 -- empty table. Any field at all (an amount, a rarity, a timestamp) fails.
 function Types.isEmptyRequest(value: any): boolean
 	return value == nil or isEmptyTable(value)
-end
-
--- Roll intent (#606): exact shape { action = "start" | "strike" }.
--- A forged marker position/accuracy/rarity field fails here, before
--- any server state is touched.
-function Types.isRollRequest(value: any): boolean
-	if typeof(value) ~= "table" then
-		return false
-	end
-	if not hasOnlyKeys(value, { action = true }) then
-		return false
-	end
-	return value.action == "start" or value.action == "strike"
 end
 
 function Types.isUpgradeRequest(value: any): boolean

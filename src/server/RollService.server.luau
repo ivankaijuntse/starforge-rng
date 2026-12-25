@@ -6,15 +6,8 @@
 -- counter is the PlayerStates registry's. Player state is the one
 -- registry state the economy tick and UpgradeService mutate -- no
 -- private state/revision tables here. All outcome logic is the pure
--- core in RollCore.luau beside this script; the client sends only
--- { action = "start" | "strike" } intent (agent-board #606 timing
--- slider) and never decides rarity, currency, ownership, or its own
--- strike accuracy -- the server owns the slider and scores the
--- strike from its own clock. The grant lands at strike time, before
--- the client anvil reveal, and the StateSync push below plus
--- DataService autosave/save-on-leave cover disconnects mid-animation.
--- A slider left unstuck past its window is completed here as a
--- no-bonus strike exactly once (RollCore.completeExpiredRoll).
+-- core in RollCore.luau beside this script; the client sends empty
+-- intent only and never decides rarity, currency, or ownership.
 --
 -- GetState handler ownership: EconomyService solely owns the handler
 -- (HandlerCore.newGetStateHandler, 1s throttle, handlers.spec-pinned).
@@ -78,52 +71,17 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 	end
 	local gate: Gate = gates[player] or {}
 	gates[player] = gate
-	local valid = Types.isRollRequest(request)
-	-- Untrusted input: only read `action` after the exact-shape
-	-- validator passes; anything else is an invalid begin (counts
-	-- toward the rate limit, touches no pending slider).
-	local action = if valid then (request :: { action: string }).action else "start"
-	local result
-	if action == "strike" then
-		result = RollCore.strikeRoll(state, gate, valid, {
-			tier = rng:NextNumber(),
-			body = rng:NextNumber(),
-			mutation = rng:NextNumber(),
-		}, os.clock(), isLoaded(player))
-	else
-		result = RollCore.beginRoll(state, gate, valid, rng:NextNumber(), os.clock(), isLoaded(player))
-		if result.ok and gate.pending ~= nil then
-			-- Timeout backstop: if this exact slider is still pending
-			-- when its window expires, complete it as a no-bonus
-			-- strike and push the result. A strike or a newer slider
-			-- makes this a no-op (startedAt no longer matches).
-			local startedAt = gate.pending.startedAt
-			local windowSeconds = if result.slider ~= nil then result.slider.windowSeconds else 0
-			task.delay(windowSeconds + 0.5, function()
-				if gates[player] ~= gate or gate.pending == nil or gate.pending.startedAt ~= startedAt then
-					return
-				end
-				if PlayerStates.get(player) ~= state then
-					return
-				end
-				local expired = RollCore.completeExpiredRoll(state, gate, {
-					tier = rng:NextNumber(),
-					body = rng:NextNumber(),
-					mutation = rng:NextNumber(),
-				}, os.clock())
-				if expired.ok then
-					pushSync(player)
-				end
-			end)
-		end
-	end
-	if result.ok and result.outcome ~= nil then
+	local result = RollCore.attemptRoll(state, gate, Types.isEmptyRequest(request), {
+		tier = rng:NextNumber(),
+		body = rng:NextNumber(),
+		mutation = rng:NextNumber(),
+	}, os.clock(), isLoaded(player))
+	if result.ok then
 		pushSync(player)
 	end
 	return {
 		ok = result.ok,
 		error = result.error,
-		slider = result.slider,
 		outcome = result.outcome,
 		state = state,
 		serverTime = os.time(),
@@ -136,9 +94,7 @@ end
 -- pre-load state reachable by handlers without an isLoaded gate.
 Players.PlayerRemoving:Connect(function(player: Player)
 	-- Only this service's gate/rate-limit entries: registry removal is
-	-- owned by Economy/DataService. A pending unscored slider is
-	-- abandoned with the gate (nothing granted, no cooldown spent);
-	-- a struck roll was already granted and saved by DataService.
+	-- owned by Economy/DataService.
 	gates[player] = nil
 end)
 
