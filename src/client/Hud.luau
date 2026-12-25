@@ -29,7 +29,6 @@ export type HudRefs = {
 	revealStroke: UIStroke,
 	statusLabel: TextLabel,
 	rollButton: TextButton,
-	autoRollButton: TextButton,
 }
 
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -211,8 +210,10 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	local rollButton = Instance.new("TextButton")
 	rollButton.Name = "RollButton"
 	rollButton.AnchorPoint = Vector2.new(0.5, 0)
+	-- Manual rolling only (#607): ROLL is centred and widened into
+	-- the space the removed AUTO toggle used to sit in.
 	rollButton.Position = UDim2.fromScale(0.5, 0.78)
-	rollButton.Size = UDim2.fromScale(0.24, 0.11)
+	rollButton.Size = UDim2.fromScale(0.34, 0.11)
 	rollButton.BackgroundColor3 = color(Theme.ShopGreen)
 	rollButton.Font = Enum.Font.LuckiestGuy
 	rollButton.Text = "ROLL"
@@ -226,27 +227,6 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = rollButton
 	outline(rollButton, 4)
-
-	-- Auto-Roll toggle (#496), right of ROLL; the controller owns its
-	-- text/color (locked progress, AUTO: OFF/ON).
-	local autoRollButton = Instance.new("TextButton")
-	autoRollButton.Name = "AutoRollButton"
-	autoRollButton.AnchorPoint = Vector2.new(0.5, 0)
-	autoRollButton.Position = UDim2.fromScale(0.705, 0.78)
-	autoRollButton.Size = UDim2.fromScale(0.17, 0.09)
-	autoRollButton.BackgroundColor3 = Color3.fromRGB(45, 50, 80)
-	autoRollButton.Font = Enum.Font.LuckiestGuy
-	autoRollButton.Text = "AUTO"
-	autoRollButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-	autoRollButton.TextSize = 18
-	fitText(autoRollButton, 18)
-	autoRollButton.AutoButtonColor = true
-	autoRollButton.ZIndex = 2
-	autoRollButton.Parent = screenGui
-	local autoCorner = Instance.new("UICorner")
-	autoCorner.CornerRadius = UDim.new(0, 12)
-	autoCorner.Parent = autoRollButton
-	outline(autoRollButton, 3)
 
 	-- Welcome Back modal (#525 visuals + #526 session payload,
 	-- unified #535): purple header, exact server offline math for
@@ -318,7 +298,6 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 		revealStroke = revealStroke,
 		statusLabel = statusLabel,
 		rollButton = rollButton,
-		autoRollButton = autoRollButton,
 	}
 end
 
