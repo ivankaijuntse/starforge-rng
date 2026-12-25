@@ -1,6 +1,6 @@
 --!strict
 -- Dark Matter tree purchase spec (agent-board #584): pure DmTree
--- purchase against Config.DmTree (DESIGN section 8 costs, total 20),
+-- purchase against Config.DmTree (DESIGN section 8 costs, total 18),
 -- the Types validator, the HandlerCore reject/throttle/not-loaded
 -- paths, and PanelMath rows incl. the unspent-multiplier tradeoff.
 -- Runs headless under Lune; no DataModel dependencies.
@@ -24,6 +24,8 @@ local function run(): number
 	-- Validator: exact shape, known node only, no client amounts.
 	check(Types.isDmTreePurchaseRequest({ node = "LuckPlus2" }), "valid DM request accepted")
 	check(not Types.isDmTreePurchaseRequest({ node = "FreeRolls" }), "unknown node rejected")
+	-- Removed in #607: the old auto-roll node is no longer purchasable.
+	check(not Types.isDmTreePurchaseRequest({ node = "AutoRollStart" }), "removed node rejected")
 	check(not Types.isDmTreePurchaseRequest({ node = "LuckPlus2", cost = 0 }), "client cost field rejected")
 	check(not Types.isDmTreePurchaseRequest({}), "empty DM request rejected")
 	check(not Types.isDmTreePurchaseRequest("LuckPlus2"), "non-table DM request rejected")
@@ -52,7 +54,8 @@ local function run(): number
 	-- Unknown node / corrupt balances never buy.
 	local invalid = DmTree.purchase(buyer, Config, "FreeRolls" :: any)
 	check(not invalid.ok and invalid.error == "InvalidRequest", "unknown node InvalidRequest")
-	check(not DmTree.isNode("FreeRolls") and DmTree.isNode("EpicPity40"), "isNode knows the seven nodes")
+	check(not DmTree.isNode("FreeRolls") and DmTree.isNode("EpicPity40"), "isNode knows the six nodes")
+	check(not DmTree.isNode("AutoRollStart"), "removed node is not a node")
 	local nanState = Types.defaultPlayerState()
 	nanState.darkMatter = 0 / 0
 	check(not DmTree.purchase(nanState, Config, "StartSlots8").ok, "NaN DM cannot buy")
@@ -60,16 +63,16 @@ local function run(): number
 	infState.darkMatter = math.huge
 	check(not DmTree.purchase(infState, Config, "StartSlots8").ok, "inf DM cannot buy")
 
-	-- Buying the whole tree costs exactly the DESIGN total, 20 DM.
+	-- Buying the whole tree costs exactly the DESIGN total, 18 DM.
 	local rich = Types.defaultPlayerState()
-	rich.darkMatter = 20
+	rich.darkMatter = 18
 	for _, node in ipairs(Config.DmTree) do
 		for _ = 1, node.maxRank do
 			local result = DmTree.purchase(rich, Config, node.id :: any)
-			check(result.ok, "buying " .. node.id .. " succeeds with 20 DM")
+			check(result.ok, "buying " .. node.id .. " succeeds with 18 DM")
 		end
 	end
-	check(rich.darkMatter == 0, "full DM tree costs exactly 20 DM")
+	check(rich.darkMatter == 0, "full DM tree costs exactly 18 DM")
 
 	-- Handler: validation, not-loaded gate, throttle, success push.
 	local states: { [string]: any } = {}
