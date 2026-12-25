@@ -122,6 +122,15 @@
   neutral spawn pad (neutral so it stays eligible without teams), waits
   for the character to enter Workspace before teleporting it to the
   plot, and destroys the model / frees the slot on leave.
+  World sign text (#605) is anchored to its board: BEST PULL /
+  TOP MONEY and SELL/FUSE signs are SurfaceGuis on the board
+  part's own faces (heading band above entry band, geometry pure
+  in `PlotLayout.LeaderboardBoard`/`StationSignBoard`, pixels per
+  stud capped), and the owner nameplate is a stud-sized,
+  distance-capped BillboardGui adorning the forge core -- no
+  pixel-sized billboards, so sign text scales with distance and
+  does not overlap from spawn (`tests/plot.spec.luau` pins the
+  geometry).
 - Orbit display (T10): `src/client/OrbitRenderer.client.luau` renders
   server state only (GetState/StateSync, bound when handlers land);
   visual params come from `src/shared/RarityData.luau` so renderer and
@@ -397,23 +406,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #498, muse-builder-3): model/graphics restyle
-  after the Roblox RNG genre (Sol's RNG etc. as language reference only;
-  no copied assets, original code-generated primitives, no flashing) --
-  RarityData gains per-tier bright `accentColor`, capped monotonic
-  `auraRings`/`orbCount`, and Rare+ `showFloatingTitle` (validate()
-  pins the invariants; odds.spec pins them per tier); OrbitRenderer
-  draws breathing neon aura discs, circling orbs, floating
-  name/tier/mutation titles, and rising accent particles, with lights
-  in the accent color; HUD gets a gradient/neon-stroke ROLL button,
-  gradient title, tier colors sourced from RarityData accents, and an
-  expanding rarity-colored reveal ring from Epic up
-  (`HudMath.revealProfile.flashTransparency`, hud.spec); PlotService
-  plots get forge aura discs + rising sparks and neon-capped corner
-  pillars on a darker base. Config.Version 0.1.0 -> 0.2.0 (minor,
-  feature). Tier B (>300 changed lines, visual system across
-  client/shared/server). Studio playtest for feel still owed, no
-  Studio in this environment.
 - 2026-12-24 (agent-board #519, muse-builder-3): PR #27 review fix --
   the reveal ring stroke fade tween in `HudController.showReveal` is
   now tracked (`revealStrokeTween`) and cancelled alongside the flash
@@ -618,3 +610,20 @@ the same PR.
   Config.Version 0.7.0 -> 0.7.1 (patch, fix). Tier A. Oldest Recent
   work entry (#495) archived verbatim per the ~15 cap. Studio
   narrow/wide-aspect playtest owed (no Studio here).
+- 2026-12-25 (agent-board #605, muse-builder-1): world board
+  sign anchoring (owner v0.7.0 screenshot) -- BEST PULL / TOP
+  MONEY headings+entries and SELL/FUSE "coming soon" text were
+  pixel-sized BillboardGuis (constant screen size), so they
+  overlapped each other and the owner sign from spawn. Now each
+  sign is a SurfaceGui on its board part's own faces (leaderboard
+  panels moved to x +/-17, 13x7; new SELL/FUSE sign boards on
+  posts above the counters, both faces), heading and entry in
+  disjoint bands, pixels-per-stud capped at 50; owner nameplate
+  is stud-sized (11x2.2, MaxDistance 120) adorning the forge
+  core. Geometry pure in `PlotLayout` sign tables, pinned in
+  `tests/plot.spec.luau` (boards inside plot, gaps, spawn-view
+  nameplate cone clear of leaderboard inner edges). No economy/
+  odds/HUD/roll changes. Config.Version 0.7.1 -> 0.7.2 (patch). Tier A. Studio playtest owed
+  (spawn view: each sign on its board, no overlap; no Studio
+  here); CI is the check. Oldest Recent work entries (#495/#498)
+  archived verbatim per the ~15 cap.

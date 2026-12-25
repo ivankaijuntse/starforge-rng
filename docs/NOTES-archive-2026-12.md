@@ -452,3 +452,21 @@ to the next month's archive) in the same PR.
   every merged change (patch = fixes, minor = features);
   `tests/config.spec.luau` pins the semver shape. Studio playtest for
   corner placement still owed, no Studio in this environment.
+
+- 2026-12-24 (agent-board #498, muse-builder-3): model/graphics restyle
+  after the Roblox RNG genre (Sol's RNG etc. as language reference only;
+  no copied assets, original code-generated primitives, no flashing) --
+  RarityData gains per-tier bright `accentColor`, capped monotonic
+  `auraRings`/`orbCount`, and Rare+ `showFloatingTitle` (validate()
+  pins the invariants; odds.spec pins them per tier); OrbitRenderer
+  draws breathing neon aura discs, circling orbs, floating
+  name/tier/mutation titles, and rising accent particles, with lights
+  in the accent color; HUD gets a gradient/neon-stroke ROLL button,
+  gradient title, tier colors sourced from RarityData accents, and an
+  expanding rarity-colored reveal ring from Epic up
+  (`HudMath.revealProfile.flashTransparency`, hud.spec); PlotService
+  plots get forge aura discs + rising sparks and neon-capped corner
+  pillars on a darker base. Config.Version 0.1.0 -> 0.2.0 (minor,
+  feature). Tier B (>300 changed lines, visual system across
+  client/shared/server). Studio playtest for feel still owed, no
+  Studio in this environment.

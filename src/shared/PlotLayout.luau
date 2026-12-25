@@ -95,6 +95,66 @@ function PlotLayout.orbitPosition(
 		center.z + math.sin(angle) * radius
 end
 
+-- World sign geometry (#605): every board's text is a SurfaceGui on
+-- that board part's own face (or, for the owner nameplate, a
+-- stud-sized BillboardGui adorning the forge core), never a
+-- pixel-sized billboard -- pixel sizes stay constant on screen, so
+-- distant boards' text overlapped each other from the spawn view.
+-- Sizes/offsets are studs relative to the plot center; PlotService
+-- builds exactly these rects and tests/plot.spec.luau pins the
+-- no-overlap invariants (boards inside the plot, clear of the
+-- nameplate's spawn-view cone, heading/entry bands disjoint).
+export type SignBoard = {
+	centerOffsetX: number,
+	widthStuds: number,
+	heightStuds: number,
+	centerHeightStuds: number, -- above BaseTopYStuds
+	zOffsetStuds: number, -- relative to plot center
+}
+
+PlotLayout.LeaderboardBoard = {
+	centerOffsetX = 17,
+	widthStuds = 13,
+	heightStuds = 7,
+	centerHeightStuds = 8,
+	zOffsetStuds = -23,
+} :: SignBoard
+
+-- SELL/FUSE sign board mounted on posts above the station counter
+-- (station centers at x = +/-20, z = +15; counter 3 studs south).
+PlotLayout.StationSignBoard = {
+	centerOffsetX = 20,
+	widthStuds = 8,
+	heightStuds = 3.2,
+	centerHeightStuds = 5.6,
+	zOffsetStuds = 18,
+} :: SignBoard
+
+-- Owner nameplate over the forge core: stud-sized so it shrinks
+-- with distance like the boards, capped by maxDistanceStuds.
+PlotLayout.Nameplate = {
+	widthStuds = 11,
+	heightStuds = 2.2,
+	offsetYStuds = 3.2, -- above the forge core center (BaseTopY + 4)
+	maxDistanceStuds = 120,
+}
+
+-- SurfaceGui resolution cap: text renders at most this many pixels
+-- per stud of board, so close-up text stays crisp but bounded.
+PlotLayout.SignPixelsPerStud = 50
+
+-- Heading band (top fraction of a board face) vs entry band below
+-- it; the two bands are disjoint by construction.
+PlotLayout.SignHeadingFraction = 0.32
+
+-- Horizontal half-angle (radians) a centered rect of halfWidth at
+-- the given distance subtends from the spawn pad; used to pin that
+-- the nameplate cone and the leaderboard inner edges do not meet
+-- in the spawn/default camera view.
+function PlotLayout.spawnHalfAngle(halfWidthStuds: number, distanceStuds: number): number
+	return math.atan2(halfWidthStuds, distanceStuds)
+end
+
 -- Spawn point for a plot owner: inside the plot's south edge, clear of
 -- the outer orbit ring (radius 16) and facing the forge at the center.
 -- Returns x, y, z; y is just above the base top.
