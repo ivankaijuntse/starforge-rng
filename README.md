@@ -23,8 +23,9 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   the shared rarity visual params (evenly spaced per ring, outer rings
   slower, rare tiers glowing harder), with aura discs, circling orbs,
   floating name/tier titles from Rare up, particles, and floating +$/s
-  labels. The orbit centre is still a first-spawn fixture until wired
-  to the assigned plot.
+  labels. The orbit anchors to your assigned plot's centre (re-resolved
+  on respawn and plot-slot reuse; spawn position is only a
+  pre-assignment fallback).
 - **HUD (T11):** Stardust, luck points (pity counters are hidden; the
   pity mechanic still runs server-side and feeds the effective odds),
   base -> effective true odds from the shared odds math (summing to

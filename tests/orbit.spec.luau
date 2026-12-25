@@ -69,6 +69,26 @@ local function run(): number
 	check(OrbitSelection.signature({}, "High") ~= signature, "empty signature differs")
 	check(OrbitSelection.signature({}, "High") == OrbitSelection.signature({}, "High"), "empty signature stable")
 
+	-- Assigned-plot anchor (#583): slot + owner must both match, so a
+	-- freed slot reused by another player never anchors this orbit;
+	-- unassigned / not-yet-replicated / non-finite centres fall back.
+	local plots = {
+		{ slotIndex = 0, ownerUserId = 111, centerX = -120, centerZ = 0 },
+		{ slotIndex = 1, ownerUserId = 222, centerX = -40, centerZ = 0 },
+		{ slotIndex = 2, ownerUserId = 111, centerX = 40, centerZ = 80 },
+	}
+	local anchor = OrbitSelection.plotCentre(plots, 2, 111)
+	check(anchor ~= nil and anchor.x == 40 and anchor.z == 80, "anchor is assigned plot centre")
+	local reused = OrbitSelection.plotCentre(plots, 1, 111)
+	check(reused == nil, "slot reused by another owner does not anchor")
+	check(OrbitSelection.plotCentre(plots, nil, 111) == nil, "unassigned falls back")
+	check(OrbitSelection.plotCentre(plots, 7, 111) == nil, "missing plot falls back")
+	check(OrbitSelection.plotCentre({}, 0, 111) == nil, "no plots falls back")
+	local nanPlot = { { slotIndex = 0, ownerUserId = 111, centerX = 0 / 0, centerZ = 0 } }
+	check(OrbitSelection.plotCentre(nanPlot, 0, 111) == nil, "NaN centre rejected")
+	local infPlot = { { slotIndex = 0, ownerUserId = 111, centerX = 0, centerZ = math.huge } }
+	check(OrbitSelection.plotCentre(infPlot, 0, 111) == nil, "infinite centre rejected")
+
 	-- Binary companion separation (#431): radii + surface gap, so the
 	-- companion clears even the largest primary (6 studs, companion
 	-- 0.45x) instead of hiding inside it at the old fixed 1.6 offset.

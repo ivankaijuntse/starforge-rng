@@ -3,10 +3,12 @@
 -- their plot as code-built primitives (spheres, cylinder rings, companion
 -- spheres, capped PointLights/particles). Display only — state comes from
 -- the server via GetState/StateSync (T2 contract); the client never
--- decides rarity, currency, or ownership. Plot assignment is T4, so until
--- then the orbit centre is a mock fixture: where the character first
--- spawns. Server handlers for GetState/StateSync land in later tasks, so
--- remotes are bound when they appear instead of WaitForChild-hanging.
+-- decides rarity, currency, or ownership. The orbit anchors to the
+-- assigned plot's centre (agent-board #583): PlotSlot attribute plus the
+-- plot model's OwnerUserId/CenterX/CenterZ attributes, re-resolved when
+-- the slot changes or the character respawns; spawn position is only a
+-- pre-assignment fallback. Remotes are bound when they appear instead of
+-- WaitForChild-hanging.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -49,21 +51,84 @@ end
 folder.Parent = Workspace
 
 local entries: { Entry } = {}
-local centre: Vector3? = nil
+local assignedCentre: Vector3? = nil
+local fallbackCentre: Vector3? = nil
 local latestRevision = -1
 local lastSignature: string? = nil
 
-local function plotCentre(): Vector3?
-	if centre ~= nil then
-		return centre
+-- Resolve the assigned plot's centre from replicated attributes
+-- (#583): the player's PlotSlot names the slot, the matching model
+-- under Workspace/StarforgePlots must also be owned by this player
+-- (slot reuse), and its CenterX/CenterZ are the anchor at orbit
+-- height. Attribute values are untyped, so only numbers are passed
+-- to the pure resolver. Nil until assignment replicates.
+local function resolveAssignedCentre(): Vector3?
+	local plotSlot = player:GetAttribute("PlotSlot")
+	if typeof(plotSlot) ~= "number" then
+		return nil
 	end
-	local character = player.Character
-	local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
-	if root ~= nil and root:IsA("BasePart") then
-		centre = (root :: BasePart).Position + Vector3.new(0, 7, 0)
+	local plotsFolder = Workspace:FindFirstChild("StarforgePlots")
+	if plotsFolder == nil then
+		return nil
 	end
-	return centre
+	local plots: { OrbitSelection.PlotLike } = {}
+	for _, model in ipairs(plotsFolder:GetChildren()) do
+		local slotIndex = model:GetAttribute("SlotIndex")
+		local ownerUserId = model:GetAttribute("OwnerUserId")
+		local centerX = model:GetAttribute("CenterX")
+		local centerZ = model:GetAttribute("CenterZ")
+		if
+			typeof(slotIndex) == "number"
+			and typeof(ownerUserId) == "number"
+			and typeof(centerX) == "number"
+			and typeof(centerZ) == "number"
+		then
+			table.insert(plots, {
+				slotIndex = slotIndex,
+				ownerUserId = ownerUserId,
+				centerX = centerX,
+				centerZ = centerZ,
+			})
+		end
+	end
+	local centre = OrbitSelection.plotCentre(plots, plotSlot, player.UserId)
+	if centre == nil then
+		return nil
+	end
+	return Vector3.new(centre.x, Config.PlotBaseTopYStuds + Config.PlotOrbitHeightStuds, centre.z)
 end
+
+local function plotCentre(): Vector3?
+	if assignedCentre == nil then
+		-- Retry until assignment replicates (folder/model may land
+		-- after the PlotSlot attribute); once resolved it is cached
+		-- and only the invalidation hooks below re-resolve it.
+		assignedCentre = resolveAssignedCentre()
+	end
+	if assignedCentre ~= nil then
+		return assignedCentre
+	end
+	-- Pre-assignment fallback only: where the character first spawns,
+	-- dropped as soon as a plot is assigned (never cached past it).
+	if fallbackCentre == nil then
+		local character = player.Character
+		local root = if character ~= nil then character:FindFirstChild("HumanoidRootPart") else nil
+		if root ~= nil and root:IsA("BasePart") then
+			fallbackCentre = (root :: BasePart).Position + Vector3.new(0, 7, 0)
+		end
+	end
+	return fallbackCentre
+end
+
+-- Re-resolve on assignment/slot change and on respawn (#583), so the
+-- orbit follows join, respawn, and plot-slot reuse instead of staying
+-- pinned to the first spawn.
+local function invalidateCentre()
+	assignedCentre = nil
+	fallbackCentre = nil
+end
+player:GetAttributeChangedSignal("PlotSlot"):Connect(invalidateCentre)
+player.CharacterAdded:Connect(invalidateCentre)
 
 -- RarityData material names are plain strings (pure module); map the
 -- ones it can emit to Enum values, defaulting to SmoothPlastic.

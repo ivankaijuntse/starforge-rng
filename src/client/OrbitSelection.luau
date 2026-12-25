@@ -128,6 +128,41 @@ function OrbitSelection.signature(selected: { SelectedBody }, quality: string?):
 	return table.concat(parts, "|")
 end
 
+export type PlotLike = {
+	slotIndex: number,
+	ownerUserId: number,
+	centerX: number,
+	centerZ: number,
+}
+
+export type PlotCentre = {
+	x: number,
+	z: number,
+}
+
+-- Assigned-plot centre for the orbit anchor (agent-board #583, 1A from
+-- #574): the plot whose slot matches the player's PlotSlot attribute
+-- AND whose owner is the player, so a freed slot reused by someone
+-- else (or a stale model from an earlier assignment) never anchors
+-- this player's orbit. Nil when unassigned or no such plot exists
+-- yet; the renderer keeps its spawn fallback only until then.
+-- Non-finite centres are rejected rather than orbiting at NaN.
+function OrbitSelection.plotCentre(plots: { PlotLike }, plotSlot: number?, userId: number): PlotCentre?
+	if plotSlot == nil then
+		return nil
+	end
+	for _, plot in ipairs(plots) do
+		if plot.slotIndex == plotSlot and plot.ownerUserId == userId then
+			local x, z = plot.centerX, plot.centerZ
+			if x ~= x or z ~= z or x == math.huge or x == -math.huge or z == math.huge or z == -math.huge then
+				return nil
+			end
+			return { x = x, z = z }
+		end
+	end
+	return nil
+end
+
 -- Centre-to-centre distance for a Binary companion: both radii plus a
 -- fixed surface gap, so the companion stays outside (visible beside)
 -- large primaries instead of hiding inside them at a fixed offset.
