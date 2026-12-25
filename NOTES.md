@@ -21,7 +21,8 @@
   in `Remotes.FunctionNames`/`EventNames`), clients wait for them. T2
   (agent-board #413) defined the full contract: `StarforgeRoll`,
   `StarforgeUpgrade`, `StarforgePrestigePreview`, `StarforgePrestige`,
-  `StarforgeGetState`, `StarforgeDmTree` (RemoteFunctions) +
+  `StarforgeGetState`, `StarforgeDmTree`, `StarforgeCraft`
+  (RemoteFunctions) +
   `StarforgeStateSync`
   (RemoteEvent push), plus the scaffold `StarforgePing`. Payload shapes
   are the exported types in `src/shared/Types.luau`; handlers must run
@@ -340,7 +341,8 @@
   with Economy). `src/server/PrestigeService.server.luau` wires
   StarforgePrestigePreview (empty-request validated, 1/s/player, nil on
   reject) and StarforgePrestige (confirm validated, 1/s/player on a
-  separate clock, StateSync push on success). The preview/confirm
+  separate clock, StateSync push on success; DM tree purchases are wired by
+  `DmTreeService.server.luau` since #584, below). The preview/confirm
   reject+throttle logic itself is pure in `src/server/HandlerCore.luau`
   (board #461, same seam as #449: injected validators, state lookup,
   Prestige preview/apply, and clocks; separate preview/confirm
@@ -348,8 +350,28 @@
   `tests/handlers.spec.luau` pins malformed rejection, throttling,
   NotLoaded/locked pass-through with state unchanged, and
   forget-on-leave headless; the service owns only the remote
-  instances, server clocks, and the StateSync push. DM tree purchases
-  themselves are not wired yet; nodes are read, never granted, here.
+  instances, server clocks, and the StateSync push.
+- Shard crafting (agent-board #585, 3b from #574, DESIGN section 5
+  costs owner-confirmed): `src/server/Craft.luau` is the pure craft
+  core (chosen missing body, no mutation; unknown id
+  InvalidRequest, tiers with no Config craft cost -- Common-Rare
+  and Event Horizon -- NotCraftable, owned AlreadyOwned,
+  insufficient/NaN/inf shards InsufficientShards, no mutation on
+  failure; success deducts, grants ownedBodies {None, timesRolled
+  0}, sets the Index discovery, and auto-slots via the exported
+  `RollCore.autoSlot` -- same free-slot/replace-weakest rule as a
+  roll). Discovered-but-not-owned bodies (post-prestige) craft the
+  same as undiscovered ones; undiscovered cells stay "???" in the
+  panel until crafted, so the choice is by tier/cost. Wiring:
+  `StarforgeCraft` remote (Types.CraftRequest/Response,
+  `Types.isCraftRequest` exact shape) behind
+  `HandlerCore.newCraftHandler` (validator + isLoaded gate + 0.2s
+  throttle) and `CraftService.server.luau`; client craft button in
+  the Index panel (Panels/PanelMath.indexEntries craft fields +
+  craftConfirmText) with a two-click confirm showing the exact
+  shard cost synchronously on first click. Shards stay earned-only,
+  never sold (AGENTS.md). Balance sim does not model crafting and
+  no numbers changed.
 - Balance sim (agent-board #484): `tools/balance_sim.luau` is the headless
   greedy-bot simulation over the real pure modules (RollCore/Economy/
   Upgrades/Prestige + Config; auto-roll at cooldown, cheapest affordable
@@ -375,36 +397,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #496, muse-builder-2): Auto-Roll toggle
-  button beside ROLL in the code-generated HUD. Pure
-  `HudMath.autoRollUnlocked` (Config `AutoRollUnlockLifetimeRolls`
-  = 250 lifetime rolls, or AutoRollStart DM node from roll 1) pinned
-  in `tests/hud.spec.luau` (locked fresh/one-early, unlock at
-  threshold, node unlock); locked button shows `AUTO <rolls>/250`
-  and explains on click. Controller `requestRoll` extraction: manual
-  and auto share one intent+deadline-countdown path, auto loop waits
-  out a manual roll, stops on any failed/no-response roll (no spam
-  against a failing remote), rapid toggle cannot spawn duplicate
-  loops (generation counter), manual ROLL disabled while auto is on.
-  Client-only: same empty intent, server cooldown/rate/outcome
-  authority unchanged; AutoRollPass ownership is not in PlayerState
-  yet, so the pass does not unlock the button until that state
-  exists. No Studio playtest (no Studio here; owner feel gate).
-
-- 2026-12-24 (agent-board #497, muse-builder-1): pity invisible +
-  reveal odds, client only, no server/Config/Odds changes -- the HUD
-  pity counter label is gone (replaced by a luck-only line; pity
-  still runs server-side hidden and still feeds the effective-odds
-  panel), and Rare+ reveals append "1 in X" odds
-  (`HudMath.revealOdds`, pinned in `tests/hud.spec.luau`).
-  DISCLOSURE (owner dispatch #497): the reveal odds are
-  presentation-exaggerated -- displayed as 10x rarer than the true
-  base tier odds (e.g. Rare true 12% shows as 1 in 83, Event Horizon
-  true 0.0001% shows as 1 in 10.00M). True odds, luck, and pity are
-  unchanged; the odds panel/Index still show true effective odds.
-  Note: AGENTS.md/DESIGN.md still described visible pity counters at
-  the time -- doc sync done in #581 (below).
-  Studio playtest for feel still owed, no Studio in this environment.
 - 2026-12-24 (agent-board #495, muse-builder-3): version label --
   `Config.Version` (`"0.1.0"`) is the single version constant, shown as
   small `v<version>` text in the bottom-right corner by the new
@@ -598,3 +590,21 @@ the same PR.
   Config.Version 0.5.4 -> 0.6.0 (minor, feature). Tier B (new remote /
   economy). Studio playtest owed (no Studio here); CI is the check.
   Oldest Recent work entry (#483) archived verbatim per the cap.
+- 2026-12-25 (agent-board #585, muse-builder-2): shard crafting
+  (3b, DESIGN section 5 costs owner-confirmed #574; queued behind
+  #584/PR #36, resumed on its merge) -- new `StarforgeCraft` remote
+  (Types.CraftRequest/Response, InsufficientShards / AlreadyOwned /
+  NotCraftable), pure `src/server/Craft.luau` (chosen missing body,
+  no mutation, NaN/inf fail-closed, no mutation on failure, Index
+  discovery set, auto-slot via exported `RollCore.autoSlot`)
+  behind `HandlerCore.newCraftHandler` (validator + isLoaded gate
+  + 0.2s throttle) and `CraftService.server.luau`; client craft
+  button in the Index panel (PanelMath craft fields/confirm text)
+  with two-click confirm showing the exact shard cost. Costs:
+  Epic 20 / Legendary 60 / Mythic 200 / Cosmic 800 / Singularity
+  5,000; Event Horizon + Common-Rare not craftable.
+  tests/craft.spec.luau pins craft/handler/panel paths.
+  Config.Version 0.6.0 -> 0.7.0 (minor, feature). Tier B (new
+  remote / economy). Studio playtest owed (no Studio here); CI is
+  the check. Oldest two Recent work entries (#496/#497) archived
+  verbatim per the ~15 cap.

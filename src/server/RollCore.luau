@@ -208,8 +208,9 @@ end
 
 -- Auto-slot (#406 section 1): free slot first, otherwise replace the
 -- weakest slotted body only when the new body strictly beats it.
--- Returns whether the body is slotted after the roll.
-local function autoSlot(state: PlayerState, bodyId: string): boolean
+-- Returns whether the body is slotted after the roll. Exported so
+-- shard crafting (#585) slots a crafted body by the same rule.
+function RollCore.autoSlot(state: PlayerState, bodyId: string): boolean
 	for _, slottedId in ipairs(state.slottedBodyIds) do
 		if slottedId == bodyId then
 			return true
@@ -299,7 +300,7 @@ function RollCore.performRoll(
 		isMutationUpgrade = isMutationUpgrade,
 		duplicateStardust = duplicateStardust,
 		shardsGained = shardsGained,
-		slotted = autoSlot(state, body.id),
+		slotted = RollCore.autoSlot(state, body.id),
 	}
 end
 
