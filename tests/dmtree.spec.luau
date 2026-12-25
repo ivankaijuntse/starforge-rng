@@ -122,10 +122,19 @@ local function run(): number
 	check(rows[7].node == "SlotAndTelescopeStart" and rows[7].cost == 5, "last row costs 5 DM")
 	check(approx(rows[1].multiplierBefore, 1.2 ^ 5), "unspent multiplier x1.2 per DM")
 	check(approx(rows[1].multiplierAfter, 1.2 ^ 4), "spending 1 DM drops multiplier a step")
+	-- Armed confirm text (#599): exact tradeoff, shown on first click.
+	local confirmText = PanelMath.dmConfirmText(rows[1])
+	check(confirmText ~= nil, "affordable row has confirm text")
+	check(string.find(confirmText :: string, "spend 1 DM", 1, true) ~= nil, "confirm text names the DM spent")
+	check(
+		string.find(confirmText :: string, "Income x2.49 -> x2.07", 1, true) ~= nil,
+		"confirm text shows multiplier before -> after"
+	)
 	panelState.dmTree.StartSlots8 = 1
 	panelState.darkMatter = 0
 	rows = PanelMath.dmTreeRows(panelState, Config)
 	check(rows[1].cost == nil and not rows[1].affordable, "maxed row has no cost")
+	check(PanelMath.dmConfirmText(rows[1]) == nil, "maxed row has no confirm text")
 	check(rows[2].cost == 2 and not rows[2].affordable, "unaffordable row flagged")
 	check(approx(rows[2].multiplierAfter, rows[2].multiplierBefore), "unaffordable tradeoff is flat")
 

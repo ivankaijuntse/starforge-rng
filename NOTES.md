@@ -590,7 +590,9 @@ the same PR.
   isLoaded gate + 0.2s throttle) and `DmTreeService.server.luau`;
   client DM TREE panel (Panels/PanelMath.dmTreeRows) lists the 7
   nodes with rank/cost/effect and a two-click confirm showing the
-  unspent-DM income multiplier given up (x1.2 each). Node effects
+  unspent-DM income multiplier given up (x1.2 each) synchronously on
+  the first click (PanelMath.dmConfirmText, board #599 review fix;
+  rebased onto main 9d20828 / PR #35, Version 0.5.4 -> 0.6.0). Node effects
   were already read from state.dmTree; full tree costs 20 DM.
   tests/dmtree.spec.luau pins purchase/handler/panel rows.
   Config.Version 0.5.4 -> 0.6.0 (minor, feature). Tier B (new remote /

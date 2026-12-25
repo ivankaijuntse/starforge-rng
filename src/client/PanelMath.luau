@@ -405,6 +405,23 @@ function PanelMath.dmTreeRows(state: StateLike, config: ConfigLike): { DmTreeRow
 	return rows
 end
 
+-- Armed (first-click) confirm line for a DM row (agent-board #599):
+-- the exact unspent-multiplier tradeoff, shown synchronously on the
+-- first click -- never only after the next StateSync -- so a fast
+-- second click cannot buy before the tradeoff was on screen. Nil
+-- when the row has no next rank to buy.
+function PanelMath.dmConfirmText(row: DmTreeRow): string?
+	if row.cost == nil then
+		return nil
+	end
+	return string.format(
+		"CONFIRM: spend %d DM? Income x%.2f -> x%.2f (click again)",
+		row.cost,
+		row.multiplierBefore,
+		row.multiplierAfter
+	)
+end
+
 export type NextGoal = {
 	label: string,
 	current: number,

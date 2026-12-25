@@ -517,12 +517,7 @@ function Panels.renderDmTree(
 		if row.cost == nil then
 			costLine = "MAX"
 		elseif armed then
-			costLine = string.format(
-				"CONFIRM: spend %d DM? Income x%.2f -> x%.2f (click again)",
-				row.cost,
-				row.multiplierBefore,
-				row.multiplierAfter
-			)
+			costLine = PanelMath.dmConfirmText(row) or "MAX"
 		elseif row.affordable then
 			costLine = string.format("Next: %d DM", row.cost)
 		else
@@ -538,6 +533,22 @@ function Panels.renderDmTree(
 			elseif active then color(Theme.HeaderPurple)
 			else color(Theme.PanelBody)
 		button:SetAttribute("BuyNode", row.node)
+		-- Full armed text for the click handler to apply synchronously
+		-- on first click (#599); cleared when the row cannot be bought.
+		local confirmText = if row.affordable then PanelMath.dmConfirmText(row) else nil
+		button:SetAttribute(
+			"ArmedText",
+			if confirmText ~= nil
+				then string.format(
+					"%s  Rank %d/%d\n%s\n%s",
+					row.displayName,
+					row.rank,
+					row.maxRank,
+					row.description,
+					confirmText
+				)
+				else nil
+		)
 	end
 	for index = #rows + 1, #refs.dmButtons do
 		refs.dmButtons[index].Visible = false
@@ -552,11 +563,17 @@ function Panels.renderDmTree(
 						pendingDmNode = nil
 						onBuy(node :: PanelMath.DmTreeNodeName)
 					else
-						pendingDmNode = node
-						-- Re-render happens on the next StateSync tick;
-						-- flip the armed look immediately.
-						button.BackgroundColor3 = color(Theme.CloseRed)
-						button.Text = button.Text .. "\nCONFIRM? click again to spend"
+						-- Arm only with the tradeoff text already on
+						-- screen (#599): apply the render-time armed
+						-- text synchronously, never generic CONFIRM
+						-- pending the next StateSync, so a fast second
+						-- click cannot buy unseen. No armed text, no arm.
+						local armedText = button:GetAttribute("ArmedText")
+						if typeof(armedText) == "string" then
+							pendingDmNode = node
+							button.BackgroundColor3 = color(Theme.CloseRed)
+							button.Text = armedText
+						end
 					end
 				end
 			end)
