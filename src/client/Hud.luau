@@ -278,7 +278,8 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 
 	-- Vertical slider track + green zone + marker (controller sets
 	-- the zone band and marker height from the server slider).
-	local forgeTrack = forgePart("SliderTrack", UDim2.fromScale(0.1, 0.56), UDim2.fromScale(0.06, 0.74), Color3.fromRGB(40, 40, 52), 5)
+	local forgeTrack =
+		forgePart("SliderTrack", UDim2.fromScale(0.1, 0.56), UDim2.fromScale(0.06, 0.74), Color3.fromRGB(40, 40, 52), 5)
 	local trackCorner = Instance.new("UICorner")
 	trackCorner.CornerRadius = UDim.new(0.5, 0)
 	trackCorner.Parent = forgeTrack
