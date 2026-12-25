@@ -246,16 +246,19 @@ local function applySession(session: any)
 	end
 end
 
+-- Validate the whole payload shape (#586) before rendering any of it:
+-- a malformed push is ignored, never partially applied.
 local function applySync(sync: any)
-	if typeof(sync) ~= "table" or typeof(sync.state) ~= "table" or typeof(sync.revision) ~= "number" then
+	if not Types.isStateSync(sync) then
 		return
 	end
-	if sync.state.version ~= Types.SchemaVersion or sync.revision < latestRevision then
+	local payload = sync :: Types.StateSync
+	if payload.revision < latestRevision then
 		return
 	end
-	latestRevision = sync.revision
-	applySession(sync.session)
-	renderState(sync.state :: PlayerState)
+	latestRevision = payload.revision
+	applySession(payload.session)
+	renderState(payload.state)
 end
 
 local function showReveal(outcome: any)

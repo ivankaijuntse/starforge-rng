@@ -19,32 +19,11 @@ local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local HandlerCore = require(script.Parent:WaitForChild("HandlerCore"))
 local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
+local RemoteFactory = require(script.Parent:WaitForChild("RemoteFactory"))
 local Upgrades = require(script.Parent:WaitForChild("Upgrades"))
 
-local function getOrCreateEvent(name: string): RemoteEvent
-	local existing = ReplicatedStorage:FindFirstChild(name)
-	if existing ~= nil then
-		return existing :: RemoteEvent
-	end
-	local event = Instance.new("RemoteEvent")
-	event.Name = name
-	event.Parent = ReplicatedStorage
-	return event
-end
-
-local function getOrCreateFunction(name: string): RemoteFunction
-	local existing = ReplicatedStorage:FindFirstChild(name)
-	if existing ~= nil then
-		return existing :: RemoteFunction
-	end
-	local fn = Instance.new("RemoteFunction")
-	fn.Name = name
-	fn.Parent = ReplicatedStorage
-	return fn
-end
-
-local stateSync = getOrCreateEvent(Remotes.StateSyncName)
-local upgrade = getOrCreateFunction(Remotes.UpgradeName)
+local stateSync = RemoteFactory.getOrCreateEvent(Remotes.StateSyncName)
+local upgrade = RemoteFactory.getOrCreateFunction(Remotes.UpgradeName)
 
 -- Reject/throttle logic is pure in HandlerCore (board #449) so Lune
 -- specs pin it; this script supplies the server clocks, the

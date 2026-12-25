@@ -149,6 +149,63 @@ local function run(): number
 	check(not Types.isPrestigeRequest({ confirm = false }), "unconfirmed prestige rejected")
 	check(not Types.isPrestigeRequest({ confirm = true, darkMatter = 99 }), "prestige with amount rejected")
 
+	-- StateSync guard (#586): client validates server pushes before render.
+	local function validSync(): any
+		local syncState = Types.defaultPlayerState()
+		syncState.ownedBodies = { ember = { bestMutation = "Ringed", timesRolled = 3 } }
+		syncState.slottedBodyIds = { "ember" }
+		syncState.dmTree = { LuckPlus2 = 1 }
+		syncState.indexDiscoveries = { ember = true }
+		syncState.mutationDiscoveries = { Ringed = true }
+		return {
+			state = syncState,
+			serverTime = 1_700_000_000,
+			revision = 7,
+			session = {
+				offlineAmount = 0,
+				offlineCreditedSeconds = 0,
+				offlineElapsedSeconds = 0,
+				offlineCapHours = 4,
+				offlineRateFraction = 0.6,
+				friendCount = 1,
+				friendBoostPercent = 15,
+			},
+		}
+	end
+	check(Types.isStateSync(validSync()), "valid state sync accepted")
+	local noSession = validSync()
+	noSession.session = nil
+	check(Types.isStateSync(noSession), "state sync without session accepted")
+	check(not Types.isStateSync(nil), "nil state sync rejected")
+	check(not Types.isStateSync({ state = Types.defaultPlayerState() }), "state sync without revision rejected")
+	local nanRevision = validSync()
+	nanRevision.revision = 0 / 0
+	check(not Types.isStateSync(nanRevision), "NaN revision rejected")
+	local extraKey = validSync()
+	extraKey.amount = 100
+	check(not Types.isStateSync(extraKey), "state sync with extra key rejected")
+	local wrongVersion = validSync()
+	wrongVersion.state.version = 99
+	check(not Types.isStateSync(wrongVersion), "wrong schema version rejected")
+	local missingLifetime = validSync()
+	missingLifetime.state.lifetime = nil
+	check(not Types.isStateSync(missingLifetime), "state without lifetime rejected")
+	local badMutation = validSync()
+	badMutation.state.ownedBodies.ember.bestMutation = "Shiny"
+	check(not Types.isStateSync(badMutation), "unknown owned-body mutation rejected")
+	local badSlotted = validSync()
+	badSlotted.state.slottedBodyIds = { 42 }
+	check(not Types.isStateSync(badSlotted), "non-string slotted body id rejected")
+	local partialSession = validSync()
+	partialSession.session.friendCount = nil
+	check(not Types.isStateSync(partialSession), "partial session info rejected")
+	local badQuality = validSync()
+	badQuality.state.settings.quality = "Ultra"
+	check(not Types.isStateSync(badQuality), "unknown quality setting rejected")
+	local badNode = validSync()
+	badNode.state.dmTree = { FreeRolls = 1 }
+	check(not Types.isStateSync(badNode), "unknown DM tree node rejected")
+
 	return checks
 end
 

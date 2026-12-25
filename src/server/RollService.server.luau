@@ -30,6 +30,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
+local RemoteFactory = require(script.Parent:WaitForChild("RemoteFactory"))
 local RollCore = require(script.Parent:WaitForChild("RollCore"))
 
 type Gate = RollCore.Gate
@@ -37,30 +38,8 @@ type Gate = RollCore.Gate
 local rng = Random.new()
 local gates: { [Player]: Gate } = {}
 
-local function getOrCreateEvent(name: string): RemoteEvent
-	local existing = ReplicatedStorage:FindFirstChild(name)
-	if existing ~= nil then
-		return existing :: RemoteEvent
-	end
-	local event = Instance.new("RemoteEvent")
-	event.Name = name
-	event.Parent = ReplicatedStorage
-	return event
-end
-
-local function getOrCreateFunction(name: string): RemoteFunction
-	local existing = ReplicatedStorage:FindFirstChild(name)
-	if existing ~= nil then
-		return existing :: RemoteFunction
-	end
-	local fn = Instance.new("RemoteFunction")
-	fn.Name = name
-	fn.Parent = ReplicatedStorage
-	return fn
-end
-
-local stateSync = getOrCreateEvent(Remotes.StateSyncName)
-getOrCreateFunction(Remotes.GetStateName)
+local stateSync = RemoteFactory.getOrCreateEvent(Remotes.StateSyncName)
+RemoteFactory.getOrCreateFunction(Remotes.GetStateName)
 
 local function pushSync(player: Player)
 	PlayerStates.bumpRevision(player)
@@ -84,7 +63,7 @@ end
 -- Created last: the HUD binds once Roll + GetState + StateSync all
 -- exist, so Roll appearing means the full set is ready. StarforgeRoll
 -- is the only new remote this service creates.
-local roll = getOrCreateFunction(Remotes.RollName)
+local roll = RemoteFactory.getOrCreateFunction(Remotes.RollName)
 roll.OnServerInvoke = function(player: Player, request: any): any
 	local state = PlayerStates.get(player)
 	if state == nil then
