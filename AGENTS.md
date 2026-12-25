@@ -21,8 +21,12 @@ claimed coding task per builder (WIP limit 1).
   client-supplied amounts, rarities, or timestamps. Every remote handler
   validates arguments and rate-limits.
 - **No paid random rolls.** Never sell rolls, luck, pity progress, shards,
-  Dark Matter, or any randomized item. Odds are disclosed in-game (base
-  and effective, summing to exactly 100%) with visible pity counters.
+  Dark Matter, or any randomized item. The odds panel/Index disclose the
+  true base and effective odds (summing to exactly 100%); pity counters
+  are hidden (the mechanic runs server-side and still feeds the effective
+  odds), and the Rare+ reveal "1 in X" is presentation-exaggerated 10x
+  rarer than the true base odds (owner #497, confirmed #574) -- never
+  present the reveal figure as the true odds anywhere else.
 - **Code-first primitives only.** Spheres/cylinders, Neon/Glass materials,
   ParticleEmitters, capped PointLights, tweens, code-generated UI. No
   custom meshes, textures, or audio for v1. GUI instances are built in
