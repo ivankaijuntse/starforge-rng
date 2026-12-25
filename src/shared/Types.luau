@@ -1,5 +1,5 @@
 --!strict
--- Shared contracts (T2, agent-board #413): player-state schema v1 and the
+-- Shared contracts (T2, agent-board #413): player-state schema v2 and the
 -- remote payload types for roll / upgrade / prestige / state-sync.
 -- Balance values live in Config.luau (from docs/DESIGN.md, #406); this file
 -- pins shapes only. Server-authoritative: clients send intent, never
@@ -21,15 +21,14 @@ export type RarityTier =
 
 export type Mutation = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouched"
 
--- Purchasable upgrade tracks (#406 section 6). Auto-Roll is a lifetime-rolls
--- milestone / gamepass, not a Stardust track, so it is not listed here.
+-- Purchasable upgrade tracks (#406 section 6). Rolling is manual only
+-- (agent-board #607); there is no roll-automation track or pass.
 export type UpgradeTrack = "RollSpeed" | "Telescope" | "Forge" | "OrbitSlots"
 
 -- Dark Matter tree nodes (#406 section 8). Costs/max ranks live in Config.
 export type DmTreeNode =
 	"StartSlots8"
 	| "LuckPlus2"
-	| "AutoRollStart"
 	| "EpicPity40"
 	| "ForgeStart3"
 	| "OfflineCap16h"
@@ -60,11 +59,12 @@ export type LifetimeStats = {
 }
 
 export type PlayerSettings = {
-	autoRoll: boolean,
 	quality: "High" | "Low",
 }
 
--- PlayerState schema v1 (#406 section 11). Persisted server-side via
+-- PlayerState schema v2 (#406 section 11; v2 drops the removed
+-- auto-roll setting/node, agent-board #607 -- v1 saves migrate in
+-- DataSchema, which refunds the removed node's Dark Matter). Persisted server-side via
 -- DataStore with session locking; the same shape is sent to the owning
 -- client in state-sync. Index discoveries are separate from owned bodies
 -- because prestige resets bodies but keeps the Index. `lastSeenAt` is a
@@ -254,7 +254,6 @@ local mutations: { [string]: boolean } = {
 local dmTreeNodes: { [string]: boolean } = {
 	StartSlots8 = true,
 	LuckPlus2 = true,
-	AutoRollStart = true,
 	EpicPity40 = true,
 	ForgeStart3 = true,
 	OfflineCap16h = true,
@@ -291,7 +290,7 @@ local playerStateKeys: { [string]: boolean } = {
 }
 
 local ownedBodyKeys: { [string]: boolean } = { bestMutation = true, timesRolled = true }
-local settingsKeys: { [string]: boolean } = { autoRoll = true, quality = true }
+local settingsKeys: { [string]: boolean } = { quality = true }
 
 local function isEmptyTable(value: any): boolean
 	if typeof(value) ~= "table" then
@@ -349,10 +348,10 @@ local function isEnumRecord(value: any, known: { [string]: boolean }, valuesAreN
 end
 
 local Types = {
-	SchemaVersion = 1,
+	SchemaVersion = 2,
 }
 
--- Fresh schema-v1 state for a new player. Every call returns independent
+-- Fresh schema-v2 state for a new player. Every call returns independent
 -- tables; callers may mutate the result freely.
 function Types.defaultPlayerState(): PlayerState
 	return {
@@ -383,7 +382,6 @@ function Types.defaultPlayerState(): PlayerState
 		},
 		lastSeenAt = 0,
 		settings = {
-			autoRoll = false,
 			quality = "High",
 		},
 	}
@@ -517,7 +515,7 @@ function Types.isStateSync(value: any): boolean
 	if typeof(settings) ~= "table" or not hasOnlyKeys(settings, settingsKeys) then
 		return false
 	end
-	return typeof(settings.autoRoll) == "boolean" and (settings.quality == "High" or settings.quality == "Low")
+	return settings.quality == "High" or settings.quality == "Low"
 end
 
 return Types

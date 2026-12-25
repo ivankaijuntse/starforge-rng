@@ -28,7 +28,6 @@ export type MutationLike = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouc
 export type DmTreeNodeLike =
 	"StartSlots8"
 	| "LuckPlus2"
-	| "AutoRollStart"
 	| "EpicPity40"
 	| "ForgeStart3"
 	| "OfflineCap16h"
@@ -67,7 +66,6 @@ export type PlayerStateLike = {
 	},
 	lastSeenAt: number,
 	settings: {
-		autoRoll: boolean,
 		quality: string,
 	},
 }
@@ -115,7 +113,6 @@ local VALID_MUTATIONS: { [string]: boolean } = {
 local VALID_DM_NODES: { [string]: boolean } = {
 	StartSlots8 = true,
 	LuckPlus2 = true,
-	AutoRollStart = true,
 	EpicPity40 = true,
 	ForgeStart3 = true,
 	OfflineCap16h = true,
@@ -138,7 +135,7 @@ local MAX_CURRENCY_AMOUNT = 1e100
 
 local DataSchema = {
 	-- Mirrors Types.SchemaVersion.
-	CurrentSchemaVersion = 1,
+	CurrentSchemaVersion = 2,
 	-- A lock not refreshed for this long belongs to a dead session.
 	-- DataService autosaves (refreshing lockedAt) well inside it.
 	LockTimeoutSeconds = 180,
@@ -174,7 +171,7 @@ function DataSchema.mockKeyForUserId(userId: number): string
 	return "mock_player_" .. tostring(userId)
 end
 
--- Fresh schema-v1 state; mirrors Types.defaultPlayerState().
+-- Fresh schema-v2 state; mirrors Types.defaultPlayerState().
 function DataSchema.defaultState(): PlayerStateLike
 	return {
 		version = DataSchema.CurrentSchemaVersion,
@@ -204,7 +201,6 @@ function DataSchema.defaultState(): PlayerStateLike
 		},
 		lastSeenAt = 0,
 		settings = {
-			autoRoll = false,
 			quality = "High",
 		},
 	}
@@ -256,6 +252,15 @@ function DataSchema.sanitizeState(raw: any): PlayerStateLike?
 			state.dmTree[node :: DmTreeNodeLike] = nonNegativeInt(rank, 0)
 		end
 	end
+	-- Removed node refund (agent-board #607): the pre-v2 auto-roll DM
+	-- node cost 2 Dark Matter (max rank 1); a v1 save that bought it
+	-- gets the 2 DM back and the node is dropped, never stranded. The
+	-- live state never carries the node, so buildEnvelope's sanitize
+	-- pass cannot refund twice.
+	local removedNodeRank = nonNegativeInt(tableOrEmpty(raw.dmTree).AutoRollStart, 0)
+	if removedNodeRank > 0 then
+		state.darkMatter += 2
+	end
 
 	for bodyId, owned in pairs(tableOrEmpty(raw.ownedBodies)) do
 		if typeof(bodyId) == "string" and typeof(owned) == "table" then
@@ -305,19 +310,22 @@ function DataSchema.sanitizeState(raw: any): PlayerStateLike?
 	state.lifetime.prestiges = nonNegativeInt(lifetime.prestiges, 0)
 
 	local settings = tableOrEmpty(raw.settings)
-	state.settings.autoRoll = settings.autoRoll == true
 	state.settings.quality = if settings.quality == "Low" then "Low" else "High"
 
 	return state
 end
 
--- Migration stub: one step per version bump, applied in order until the
+-- Migrations: one step per version bump, applied in order until the
 -- state reaches CurrentSchemaVersion. Version 0 is the pre-envelope
--- shape (a bare state table, possibly missing newer fields); migrating
--- it is exactly the sanitize pass in parseSave, so the step is a no-op
--- marker where a real field transform will land with schema v2.
+-- shape (a bare state table, possibly missing newer fields) and v1
+-- still carried the removed auto-roll setting/node (#607); for both,
+-- migrating is exactly the sanitize pass in parseSave (unknown fields
+-- dropped, removed node refunded), so the steps are no-op markers.
 local migrations: { [number]: (rawState: { [any]: any }) -> { [any]: any } } = {
 	[0] = function(rawState)
+		return rawState
+	end,
+	[1] = function(rawState)
 		return rawState
 	end,
 }

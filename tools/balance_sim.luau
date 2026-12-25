@@ -3,7 +3,7 @@
 -- #406 section 1 + appendix). Greedy bot over the real pure modules --
 -- RollCore.performRoll, Economy.tick, Upgrades.purchase,
 -- Prestige.preview -- so the simulated pacing is the shipped pacing,
--- Config numbers included. Bot: auto-roll at cooldown, always buy the
+-- Config numbers included. Bot: rolls at cooldown, always buy the
 -- cheapest affordable upgrade, auto-slot as the server does; no
 -- prestige, offline, events, DM tree, passes, or shard crafting (not
 -- implemented yet), so real pacing with those is slightly faster.

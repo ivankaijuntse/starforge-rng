@@ -72,9 +72,9 @@ local function run(): number
 	check(buyer.stardust == 0 and buyer.upgrades.rollSpeed == 1, "insufficient-funds purchase does not mutate")
 
 	-- Unknown track is an invalid request, never a crash or a charge.
-	local invalid = Upgrades.purchase(richState(), Config, "AutoRoll" :: any)
+	local invalid = Upgrades.purchase(richState(), Config, "Luck" :: any)
 	check(not invalid.ok and invalid.error == "InvalidRequest", "unknown track returns InvalidRequest")
-	check(not Upgrades.isTrack("AutoRoll") and Upgrades.isTrack("Forge"), "isTrack knows the four tracks")
+	check(not Upgrades.isTrack("Luck") and Upgrades.isTrack("Forge"), "isTrack knows the four tracks")
 
 	-- Buying out a track: levels and total spend follow the curve.
 	local maxed = richState()

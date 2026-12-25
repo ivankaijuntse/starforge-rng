@@ -64,13 +64,12 @@ export type MutationName = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouc
 export type DmTreeNodeName =
 	"StartSlots8"
 	| "LuckPlus2"
-	| "AutoRollStart"
 	| "EpicPity40"
 	| "ForgeStart3"
 	| "OfflineCap16h"
 	| "SlotAndTelescopeStart"
 
--- Structural subset of Types.PlayerState (schema v1) this module reads
+-- Structural subset of Types.PlayerState (schema v2) this module reads
 -- and mutates. The full state table is passed in and mutated in place.
 export type StateLike = {
 	stardust: number,

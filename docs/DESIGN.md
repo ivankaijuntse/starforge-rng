@@ -164,14 +164,14 @@ on hover/tap.
 
 | Track | Levels | Effect | Cost of level L (Stardust) |
 |---|---|---|---|
-| Roll Speed | 10 | cooldown 1.00s − 0.075s/level → 0.25s min (4 rolls/s max, manual and auto alike) | 400 × 5^(L−1) |
+| Roll Speed | 10 | cooldown 1.00s − 0.075s/level → 0.25s min (4 rolls/s max) | 400 × 5^(L−1) |
 | Telescope (Luck) | 20 | +1 Luck Point/level | 500 × 4^(L−1) |
 | Forge | 15 | income ×1.12/level (×5.47 max; tuned from ×1.15 by #484 sim) | 300 × 4.5^(L−1) |
 | Orbit Slots | 6→12 | +1 slot (start 6) | 2K, 15K, 120K, 1M, 8M, 60M (explicit per slot) |
-| Auto-Roll | 1 | unlocks auto-roll toggle | free at 250 lifetime rolls (milestone, not purchased with Stardust) |
 
-Server enforces cooldown per player; auto-roll is just the client re-sending
-"roll" at cooldown, server-validated — no offline rolls, ever.
+Server enforces cooldown per player. Rolling is manual only
+(agent-board #607 removed the auto-roll toggle/unlock/node/pass);
+no offline rolls, ever.
 
 ## 7. Index
 
@@ -195,10 +195,11 @@ resets/keeps before the player commits; no prestige without preview.
 - **Unspent Dark Matter:** +20% Stardust income each, multiplicative
   (×1.2^DM), so holding vs spending is a real choice.
 - **Dark Matter tree** (spend DM, permanent): Start with 8 slots (1 DM);
-  +2 Luck Points (2 DM, ×2 ranks); Auto-Roll from roll 1 (2 DM);
-  Epic hard pity 50→40 (3 DM); Forge starts at level 3 (3 DM);
-  Offline cap 4h→16h (2 DM); +1 starting slot & Telescope starts level 5
-  (5 DM). Total tree cost 20 DM ≈ 4–6 prestiges.
+  +2 Luck Points (2 DM, ×2 ranks); Epic hard pity 50→40 (3 DM);
+  Forge starts at level 3 (3 DM); Offline cap 4h→16h (2 DM);
+  +1 starting slot & Telescope starts level 5 (5 DM). Total tree
+  cost 18 DM ≈ 4–6 prestiges. (The 2 DM auto-roll node was removed
+  in #607; v1 saves that bought it are refunded 2 DM on load.)
 
 ## 9. Monetization (no paid random rolls)
 
@@ -211,7 +212,6 @@ odds, it ships only with PolicyService gating + dynamic odds disclosure
 
 | Item | Type | Suggested price | Notes |
 |---|---|---:|---|
-| Auto-Roll Pass | gamepass | 299 R$ | auto-roll from first join (free path: 250 rolls) |
 | +2 Orbit Slots | gamepass | 399 R$ | 12→14 slots; free cap stays 12 |
 | ×2 Stardust | gamepass | 499 R$ | applies to income/salvage/offline; not odds |
 | Offline Vault | gamepass | 199 R$ | offline cap 4h→24h |
@@ -262,7 +262,7 @@ but unslotted-display-only — decide in scaffold task; recommendation: ship
 full 30-body table immediately since bodies are data rows, the cost is
 visuals, and Event Horizon 1-in-1M is the marketing hook. 3 upgrade tracks
 (Speed, Telescope, Slots), Epic pity (soft+hard), mutations, Index,
-DataStore save, odds panel, auto-roll milestone.
+DataStore save, odds panel.
 **Out until v1:** prestige/Big Bang, Forge track, shards/crafting, offline
 gains, supernova/daily/weekly events, all monetization, trading, leaderboards
 beyond best-body flex, multiple places.
@@ -286,13 +286,13 @@ headless logic tests/rojo build per #402). Owner playtests feel/visuals.
 
 ## Appendix — balance simulation (evidence)
 
-Original greedy-bot simulation (auto-roll at cooldown, always buy cheapest
+Original greedy-bot simulation (rolls at cooldown, always buy cheapest
 affordable upgrade, best bodies slotted, Telescope luck only — no
 Index/event/DM luck, so real pacing is slightly faster): 20 seeds × 2h.
 Median results: first Epic 0.2 min, first Legendary 1.0 min, first Mythic
 3.6 min, first Cosmic 8.9 min; 100M run-lifetime Stardust (first Big Bang
 unlock) at 48.0 min median; 2h lifetime ≈ 564M Stardust, ~16.7K rolls,
-29/30 bodies discovered. Human play (not perfect auto-roll) should land
+29/30 bodies discovered. Human play (not perfect cooldown rolling) should land
 first prestige in the 45–90 min target band.
 
 Re-run on the shipped code (agent-board #484): `tools/balance_sim.luau`

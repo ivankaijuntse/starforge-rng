@@ -94,7 +94,6 @@ export type MutationName = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouc
 export type DmTreeNodeName =
 	"StartSlots8"
 	| "LuckPlus2"
-	| "AutoRollStart"
 	| "EpicPity40"
 	| "ForgeStart3"
 	| "OfflineCap16h"
@@ -177,7 +176,6 @@ export type DmTreeRow = {
 local DM_NODE_DISPLAY: { [DmTreeNodeName]: string } = {
 	StartSlots8 = "Start Slots 8",
 	LuckPlus2 = "Luck +2",
-	AutoRollStart = "Auto-Roll Start",
 	EpicPity40 = "Epic Pity 40",
 	ForgeStart3 = "Forge Start 3",
 	OfflineCap16h = "Offline Cap 16h",

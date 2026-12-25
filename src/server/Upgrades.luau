@@ -10,8 +10,8 @@
 -- economy (Forge, in Economy.incomePerSecond), and slotting (orbit
 -- slots) code from the same state fields this module mutates.
 
--- Mirrors Types.UpgradeTrack (keep in sync). Auto-Roll is a
--- lifetime-rolls milestone / gamepass, not a Stardust track.
+-- Mirrors Types.UpgradeTrack (keep in sync). Rolling is manual
+-- only (#607); there is no roll-automation track.
 export type TrackName = "RollSpeed" | "Telescope" | "Forge" | "OrbitSlots"
 
 export type TrackConfigLike = {
@@ -38,13 +38,12 @@ export type ConfigLike = {
 export type DmTreeNodeName =
 	"StartSlots8"
 	| "LuckPlus2"
-	| "AutoRollStart"
 	| "EpicPity40"
 	| "ForgeStart3"
 	| "OfflineCap16h"
 	| "SlotAndTelescopeStart"
 
--- Structural subset of Types.PlayerState (schema v1) this module reads
+-- Structural subset of Types.PlayerState (schema v2) this module reads
 -- and mutates. The full state table is passed in and mutated in place,
 -- and only on a successful purchase.
 export type StateLike = {
@@ -149,7 +148,7 @@ function Upgrades.purchase(state: StateLike, config: ConfigLike, track: TrackNam
 end
 
 -- Roll cooldown effect (#406 section 6): 1.00s - 0.075s/level, floored
--- at the 0.25s minimum (4 rolls/s max, manual and auto alike). The roll
+-- at the 0.25s minimum (4 rolls/s max). The roll
 -- service (T5) enforces this server-side; HudMath mirrors it for the
 -- countdown display and tests pin the agreement.
 function Upgrades.rollCooldownSeconds(state: StateLike, config: ConfigLike): number

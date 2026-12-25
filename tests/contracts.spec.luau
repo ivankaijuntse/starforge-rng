@@ -1,6 +1,6 @@
 --!strict
 -- Pure-logic spec for the T2 shared contracts (agent-board #413): Config
--- tuning values from docs/DESIGN.md (#406), the PlayerState schema-v1
+-- tuning values from docs/DESIGN.md (#406), the PlayerState schema-v2
 -- defaults, and the remote-request validators in Types. Runs headless under
 -- Lune; no DataModel dependencies (Remotes.luau is not required here).
 
@@ -94,7 +94,6 @@ local function run(): number
 	check(slotCosts[1] == 2_000 and slotCosts[6] == 60_000_000, "slot costs 2K to 60M")
 	check(approx(Config.BaseRollCooldownSeconds - 10 * Config.RollCooldownReductionPerLevel, 0.25), "cooldown floor")
 	check(Config.MinRollCooldownSeconds == 0.25, "min roll cooldown 0.25s")
-	check(Config.AutoRollUnlockLifetimeRolls == 250, "auto-roll unlocks at 250 lifetime rolls")
 
 	-- Shards / crafting: Event Horizon is neither shard source nor craftable.
 	check(Config.ShardsByTier.Epic == 1 and Config.ShardsByTier.Singularity == 250, "shard grants")
@@ -104,7 +103,8 @@ local function run(): number
 	check(shardsTable.EventHorizon == nil, "Event Horizon grants no shards")
 	check(craftTable.EventHorizon == nil, "Event Horizon is not craftable")
 
-	-- Prestige: unlock, DM formula divisor, tree total 20 DM.
+	-- Prestige: unlock, DM formula divisor, tree total 18 DM (#607
+	-- removed the 2 DM auto-roll node).
 	check(Config.PrestigeUnlockRunStardust == 100_000_000, "Big Bang unlocks at 100M run Stardust")
 	check(Config.PrestigeDarkMatterDivisor == 25_000_000, "DM gain divisor")
 	check(math.floor(math.sqrt(100_000_000 / Config.PrestigeDarkMatterDivisor)) == 2, "100M run is 2 DM")
@@ -112,7 +112,9 @@ local function run(): number
 	for _, node in ipairs(Config.DmTree) do
 		treeTotal += node.cost * node.maxRank
 	end
-	check(treeTotal == 20, "Dark Matter tree costs 20 DM total")
+	check(treeTotal == 18, "Dark Matter tree costs 18 DM total")
+	check(#Config.DmTree == 6, "six DM tree nodes")
+	check(#Config.Monetization == 4, "four monetization items, no roll-automation pass")
 
 	-- Offline / events.
 	check(approx(Config.OfflineRateFraction, 0.6), "offline rate is 60%")
@@ -120,16 +122,18 @@ local function run(): number
 	check(Config.FriendBoostPercentPerFriend == 15, "friend boost +15% per friend (#526)")
 	check(Config.SupernovaIntervalSeconds == 2_700 and Config.SupernovaLuckPoints == 5, "supernova cadence")
 
-	-- PlayerState schema v1 defaults, independent per call.
-	check(Types.SchemaVersion == 1, "schema version 1")
+	-- PlayerState schema v2 defaults, independent per call.
+	check(Types.SchemaVersion == 2, "schema version 2")
 	local state = Types.defaultPlayerState()
-	check(state.version == 1, "default state version")
+	check(state.version == 2, "default state version")
 	check(state.stardust == 0 and state.shards == 0 and state.darkMatter == 0, "default currencies are zero")
 	check(next(state.ownedBodies) == nil and #state.slottedBodyIds == 0, "default collection is empty")
 	check(state.upgrades.rollSpeed == 0 and state.upgrades.orbitSlots == 0, "default upgrade levels are zero")
 	check(state.pity.sinceEpic == 0 and state.pity.sinceLegendary == 0, "default pity counters are zero")
 	check(state.lifetime.rolls == 0 and state.lastSeenAt == 0, "default lifetime/lastSeen")
-	check(state.settings.autoRoll == false, "auto-roll defaults off")
+	check(state.settings.quality == "High", "quality defaults High")
+	-- any: probing for the removed (#607) setting the type refuses.
+	check((state.settings :: any).autoRoll == nil, "no auto-roll setting in schema v2")
 	local other = Types.defaultPlayerState()
 	state.stardust = 99
 	check(other.stardust == 0, "default states are independent tables")

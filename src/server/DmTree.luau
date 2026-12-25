@@ -18,7 +18,6 @@
 export type DmTreeNodeName =
 	"StartSlots8"
 	| "LuckPlus2"
-	| "AutoRollStart"
 	| "EpicPity40"
 	| "ForgeStart3"
 	| "OfflineCap16h"
@@ -54,7 +53,6 @@ export type PurchaseResult = {
 local KNOWN_NODES: { [string]: boolean } = {
 	StartSlots8 = true,
 	LuckPlus2 = true,
-	AutoRollStart = true,
 	EpicPity40 = true,
 	ForgeStart3 = true,
 	OfflineCap16h = true,

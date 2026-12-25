@@ -26,7 +26,6 @@ local function run(): number
 	check(defaults.version == typesDefaults.version, "default version matches Types")
 	check(defaults.stardust == typesDefaults.stardust, "default stardust matches Types")
 	check(defaults.settings.quality == typesDefaults.settings.quality, "default quality matches Types")
-	check(defaults.settings.autoRoll == typesDefaults.settings.autoRoll, "default autoRoll matches Types")
 	check(defaults.upgrades.rollSpeed == typesDefaults.upgrades.rollSpeed, "default upgrades match Types")
 	check(defaults.pity.sinceEpic == typesDefaults.pity.sinceEpic, "default pity matches Types")
 	check(defaults.lastSeenAt == typesDefaults.lastSeenAt, "default lastSeenAt matches Types")
@@ -142,6 +141,42 @@ local function run(): number
 		"v0 migration lands on current schema version"
 	)
 
+	-- Schema v1 fixture (#607): a v1 envelope still carrying the
+	-- removed auto-roll setting and DM node loads, drops both, and
+	-- refunds the node's 2 Dark Matter exactly once.
+	local v1Save = {
+		schemaVersion = 1,
+		sessionId = "session-old",
+		lockedAt = 1_700_000_000,
+		savedAt = 1_700_000_000,
+		state = {
+			version = 1,
+			stardust = 777,
+			darkMatter = 3,
+			dmTree = { AutoRollStart = 1, LuckPlus2 = 1 },
+			settings = { autoRoll = true, quality = "Low" },
+			lifetime = { rolls = 300 },
+		},
+	}
+	local v1State, v1Status = DataSchema.parseSave(v1Save)
+	check(v1Status == "loaded", "v1 save with removed fields loads")
+	check(v1State ~= nil and v1State.stardust == 777, "v1 migration keeps stardust")
+	check(v1State ~= nil and v1State.darkMatter == 5, "removed DM node refunds 2 Dark Matter")
+	check(v1State ~= nil and v1State.dmTree.LuckPlus2 == 1, "v1 migration keeps other DM nodes")
+	-- any: probing for the removed node the DmTreeNodeLike union refuses.
+	check(v1State ~= nil and (v1State.dmTree :: any).AutoRollStart == nil, "removed DM node dropped")
+	check(v1State ~= nil and v1State.settings.quality == "Low", "v1 migration keeps quality")
+	check(v1State ~= nil and (v1State.settings :: any).autoRoll == nil, "removed setting dropped on load")
+	check(
+		v1State ~= nil and v1State.version == DataSchema.CurrentSchemaVersion,
+		"v1 migration lands on current schema version"
+	)
+	if v1State ~= nil then
+		local resaved = DataSchema.buildEnvelope(v1State, "session-new", 1_700_000_100, true)
+		check(resaved ~= nil and resaved.state.darkMatter == 5, "refund does not repeat on re-save")
+		check(resaved ~= nil and resaved.schemaVersion == 2, "re-save writes schema v2")
+	end
+
 	-- Newer schema: refused untouched, never overwritable.
 	local futureState, futureStatus = DataSchema.parseSave({
 		schemaVersion = DataSchema.CurrentSchemaVersion + 1,
@@ -219,7 +254,8 @@ local function run(): number
 		check(sanitized.indexDiscoveries["dust-comet"] == nil, "false discovery dropped")
 		check(sanitized.mutationDiscoveries["Ringed"] == true, "mutation discovery kept")
 		check(sanitized.mutationDiscoveries["Sparkly"] == nil, "unknown mutation discovery dropped")
-		check(sanitized.settings.autoRoll == true, "autoRoll kept")
+		-- any: probing for the removed (#607) setting the type refuses;
+		check((sanitized.settings :: any).autoRoll == nil, "removed auto-roll setting dropped")
 		check(sanitized.settings.quality == "High", "unknown quality defaults to High")
 	end
 	check(DataSchema.sanitizeState(42) == nil, "non-table state sanitizes to nil")

@@ -134,18 +134,6 @@ local function run(): number
 	check(HudMath.formatNumber(1250) == "1.25K", "format thousands")
 	check(HudMath.formatNumber(3400000) == "3.40M", "format millions")
 
-	-- Auto-Roll unlock (#496): locked below the lifetime threshold,
-	-- free at it, or from roll 1 with the AutoRollStart DM node.
-	local auto = Types.defaultPlayerState()
-	check(not HudMath.autoRollUnlocked(auto, Config), "auto-roll locked fresh")
-	auto.lifetime.rolls = Config.AutoRollUnlockLifetimeRolls - 1
-	check(not HudMath.autoRollUnlocked(auto, Config), "auto-roll locked one roll early")
-	auto.lifetime.rolls = Config.AutoRollUnlockLifetimeRolls
-	check(HudMath.autoRollUnlocked(auto, Config), "auto-roll unlocks at lifetime threshold")
-	auto.lifetime.rolls = 0
-	auto.dmTree.AutoRollStart = 1
-	check(HudMath.autoRollUnlocked(auto, Config), "AutoRollStart node unlocks from roll 1")
-
 	-- Reveal profile (#485): common quick/small/no backdrop, Epic+
 	-- bigger/longer/backdrop, monotonic across bands, rank clamped,
 	-- duration scales with Config.RevealSeconds.
