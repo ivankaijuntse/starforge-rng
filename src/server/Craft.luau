@@ -24,19 +24,23 @@ export type TierName =
 	| "Singularity"
 	| "EventHorizon"
 
+-- Exact shape of Config.BodyConfig (extra/missing fields would
+-- reject the real Config under luau-lsp).
 export type BodyConfigLike = {
 	id: string,
+	name: string,
 	tier: TierName,
+	incomeMultiplier: number,
 }
 
 -- Exact record like Config.CraftCostByTier (a string indexer would
 -- reject the real Config under luau-lsp); absent tier = not craftable.
 export type CraftCostsLike = {
-	Epic: number?,
-	Legendary: number?,
-	Mythic: number?,
-	Cosmic: number?,
-	Singularity: number?,
+	Epic: number,
+	Legendary: number,
+	Mythic: number,
+	Cosmic: number,
+	Singularity: number,
 }
 
 export type ConfigLike = {

@@ -61,11 +61,11 @@ export type TrackConfigLike = {
 -- Exact record like Config.CraftCostByTier (a string indexer would
 -- reject the real Config under luau-lsp); absent tier = not craftable.
 export type CraftCostsLike = {
-	Epic: number?,
-	Legendary: number?,
-	Mythic: number?,
-	Cosmic: number?,
-	Singularity: number?,
+	Epic: number,
+	Legendary: number,
+	Mythic: number,
+	Cosmic: number,
+	Singularity: number,
 }
 
 export type ConfigLike = {
