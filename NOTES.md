@@ -126,7 +126,10 @@
   Index cannot diverge; selection and ring layout (`orbitSlot`:
   alternate rings, even in-ring phases, outer rings offset + slower
   by sqrt(radius)) are pure in `src/client/OrbitSelection.luau`
-  (#485). Orbit centre is a first-spawn
+  (#485). `OrbitSelection.signature(selected, quality)` (body id +
+  mutation in slot order + quality, #582) guards `applySync`:
+  balance-only StateSync pushes skip the full orbit rebuild.
+  Orbit centre is a first-spawn
   fixture until T4 plot assignment.
 - HUD odds (T11): base/effective odds in
   `src/client/HudController.client.luau` come from
@@ -578,3 +581,14 @@ the same PR.
   or mechanics change; Config.Version 0.5.1 -> 0.5.2 (patch, docs).
   Oldest Recent work entry (#485) archived verbatim to
   docs/NOTES-archive-2026-12.md per the ~15-entry cap (#586).
+- 2026-12-25 (agent-board #582, muse-builder-3): orbit signature
+  guard (2a from #574) -- pure `OrbitSelection.signature(selected,
+  quality)` (body id + mutation in slot order + quality setting,
+  since quality scales particle rates) pinned in
+  `tests/orbit.spec.luau`; `OrbitRenderer.applySync` selects first
+  and skips `render()` when the signature is unchanged, so
+  balance-only 1s StateSync pushes no longer destroy/rebuild every
+  orbit instance. Config.Version 0.5.2 -> 0.5.3 (patch, perf fix;
+  merged onto #581/PR #34 main 8c926d8, board #594). Tier A.
+  Studio churn measurement not run (no Studio in this
+  environment); guard is unit-pinned.

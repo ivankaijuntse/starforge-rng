@@ -167,7 +167,7 @@ local Config = {
 	-- Single version constant (agent-board #495), shown bottom-right by
 	-- src/client/VersionLabel.client.luau. Bump this on every merged
 	-- change (see AGENTS.md): patch for fixes, minor for features.
-	Version = "0.5.2",
+	Version = "0.5.3",
 
 	RarityTiers = rarityTiers,
 	Bodies = bodies,
