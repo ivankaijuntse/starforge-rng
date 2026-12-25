@@ -425,7 +425,9 @@ function Types.isStateSync(value: any): boolean
 	if typeof(state.ownedBodies) ~= "table" then
 		return false
 	end
-	for key, body in pairs(state.ownedBodies) do
+	for key, rawBody in pairs(state.ownedBodies) do
+		-- Untrusted-input validator: `any` until the shape checks pass.
+		local body: any = rawBody
 		if typeof(key) ~= "string" or typeof(body) ~= "table" or not hasOnlyKeys(body, ownedBodyKeys) then
 			return false
 		end
