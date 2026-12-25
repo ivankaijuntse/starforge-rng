@@ -375,14 +375,14 @@ local function refreshCraftButton(refs: PanelRefs)
 	local active = lastCraftEnabled and entry ~= nil and entry.craftAffordable
 	button.Active = active
 	button.AutoButtonColor = active
-	button.BackgroundColor3 = if entry ~= nil and pendingCraftBodyId == entry.bodyId and active
+	button.BackgroundColor3 = if entry ~= nil
+			and pendingCraftBodyId == entry.bodyId
+			and active
 		then color(Theme.CloseRed)
 		elseif active then color(Theme.ShopGreen)
 		else color(Theme.PanelBody)
 	button:SetAttribute("CraftBodyId", if entry ~= nil then entry.bodyId else nil)
-	local confirmText = if entry ~= nil and entry.craftAffordable
-		then PanelMath.craftConfirmText(entry)
-		else nil
+	local confirmText = if entry ~= nil and entry.craftAffordable then PanelMath.craftConfirmText(entry) else nil
 	button:SetAttribute("CraftArmedText", confirmText)
 	if button:GetAttribute("CraftBound") ~= true then
 		button:SetAttribute("CraftBound", true)
