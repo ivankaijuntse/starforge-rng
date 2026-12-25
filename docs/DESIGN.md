@@ -12,8 +12,11 @@ bodies permanently orbit your plot where other players can see them.
 
 **Design pillars**
 1. Free core rolls, always. No paid rolls, no paid luck, no paid pity (§9).
-2. Odds disclosed in-game at all times: base *and* current effective odds,
-   summing to exactly 100%, plus visible pity counters (§3–4).
+2. True odds disclosed in the odds panel/Index at all times: base *and*
+   current effective odds, summing to exactly 100%. Pity counters are
+   hidden (mechanic unchanged, §4) and the Rare+ reveal "1 in X" is
+   presentation-exaggerated 10x rarer than the true base odds (owner
+   #497, confirmed #574 option B, 2026-12-25).
 3. Code-first primitives only: spheres/cylinders, Neon/Glass materials,
    ParticleEmitters, PointLights (capped), tweens, code-generated UI. No custom
    meshes, textures, or audio needed for v1.
@@ -99,11 +102,19 @@ Index milestones 25/50/75/100% +1 each (4; tuned from +2 by #484 sim, appendix);
 +1 per Big Bang, max +5; Supernova event +5 temporary (§10). Sum of permanent
 sources can exceed 40 late-game; the cap still applies and the UI says so.
 
-## 4. Pity (visible, carry-over, never sold)
+## 4. Pity (hidden counters, carry-over, never sold)
 
-Two independent counters, shown under the roll button as progress bars
-("Epic guaranteed in ≤N rolls"), persisted in the save, **never reset by
-prestige, events, or logging out** — only by hitting the tier:
+Two independent counters, **not shown to the player** (owner #497,
+confirmed #574 option B, 2026-12-25: no progress bars or "guaranteed in
+≤N rolls" label; the HUD shows luck only), persisted in the save,
+**never reset by prestige, events, or logging out** — only by hitting
+the tier. The mechanic is unchanged and soft pity still feeds the
+displayed effective odds in the odds panel/Index, which always show the
+true odds. Separately, the Rare+ reveal appends a "1 in X" figure that
+is presentation-exaggerated 10x rarer than the true base tier odds
+(e.g. Rare true 12% reveals as 1 in 83; Event Horizon true 0.0001%
+reveals as 1 in 10.00M); it is display-only (`HudMath.revealOdds`) and
+never changes the rolled or panel-disclosed odds:
 
 - **Epic+ pity:** soft pity from roll 30 since last Epic+: Epic+ weights are
   multiplied by `1 + 0.25×(rollsSinceEpic − 29)` before renormalization
@@ -116,7 +127,7 @@ prestige, events, or logging out** — only by hitting the tier:
   same proportional draw. P(no Legendary+ in 300) at base ≈ 0.43%.
 
 No pity above Legendary: Mythic+ is covered by the deterministic shard-craft
-path (§5) instead, so the top chase stays a chase with a visible floor.
+path (§5) instead, so the top chase stays a chase with a hidden floor.
 
 ## 5. Mutations, duplicates, shards (deterministic floor)
 

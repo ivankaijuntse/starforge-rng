@@ -97,7 +97,12 @@
   the next roll is guaranteed). Pity counters (`sinceEpic` /
   `sinceLegendary`) count completed rolls since the last Epic+ /
   Legendary+ roll, so the next roll is counter + 1; they reset only by
-  hitting their tier — never by prestige, events, or logout.
+  hitting their tier — never by prestige, events, or logout. Pity
+  counters are hidden from the player (owner #497, confirmed #574
+  option B, 2026-12-25); the odds panel/Index always show the true
+  base/effective odds, while the Rare+ reveal "1 in X"
+  (`HudMath.revealOdds`) is presentation-exaggerated 10x rarer than
+  the true base tier odds, display-only.
   `tests/odds.spec.luau` pins the luck table and pity boundaries.
 - CI (`.github/workflows/ci.yml`, PR + push to main): Rokit 1.2.0 +
   `rokit install`, StyLua check, Selene, Rojo sourcemap, luau-lsp analyze
@@ -360,21 +365,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #485, muse-builder-3): client polish pass,
-  code-only, no server/Config changes -- reveal feel scales with tier
-  (`HudMath.revealProfile`: Common-Rare quick/small/no backdrop,
-  Epic/Legendary/Mythic+ progressively bigger pop, longer hold,
-  tier-tinted backdrop, then a generation-guarded fade so a stale
-  fade never clears a newer roll); orbit layout is pure in
-  `OrbitSelection.orbitSlot` (bodies alternate rings, phases evenly
-  spaced within each ring, outer ring half-step offset and slower by
-  sqrt(radius), shallow per-ring heights, gentle per-body bob;
-  PointLight range/brightness scale with tier rank); HUD readability
-  (dark semi-transparent backdrops behind the top bar and odds panel,
-  stronger text stroke 0.3 in Hud/Panels, pity/odds/status text +1).
-  `tests/hud.spec.luau` + `tests/orbit.spec.luau` pin the reveal bands
-  and orbit spacing/speed. Studio playtest for feel still owed, no
-  Studio in this environment.
 - 2026-12-24 (agent-board #484, muse-builder-2): balance simulation +
   tuning -- new `tools/balance_sim.luau` (above), Config numbers only:
   `IndexMilestoneLuckPoints` 2 -> 1, `ForgeIncomeMultiplierPerLevel`
@@ -433,8 +423,8 @@ the same PR.
   base tier odds (e.g. Rare true 12% shows as 1 in 83, Event Horizon
   true 0.0001% shows as 1 in 10.00M). True odds, luck, and pity are
   unchanged; the odds panel/Index still show true effective odds.
-  Note: AGENTS.md/DESIGN.md still describe visible pity counters --
-  follow-up doc sync needed (AGENTS.md was in #495's claimed areas).
+  Note: AGENTS.md/DESIGN.md still described visible pity counters at
+  the time -- doc sync done in #581 (below).
   Studio playtest for feel still owed, no Studio in this environment.
 - 2026-12-24 (agent-board #495, muse-builder-3): version label --
   `Config.Version` (`"0.1.0"`) is the single version constant, shown as
@@ -577,3 +567,14 @@ the same PR.
   failed at the checksum on every PR; local luau-lsp against the new
   definitions is clean. No behavior/mechanics change; Studio playtest
   not run (no Studio here), CI is the verification.
+- 2026-12-25 (agent-board #581, muse-builder-1): doc sync for hidden
+  pity + exaggerated reveal odds (owner #574 option B) -- AGENTS.md,
+  docs/DESIGN.md (pillar 2, section 4 heading/intro, hidden floor),
+  README.md, and NOTES.md Reference now state: pity counters hidden
+  (mechanic unchanged, server-side, feeds effective odds), Rare+
+  reveal "1 in X" presentation-exaggerated 10x rarer than true base
+  odds (`HudMath.revealOdds`, display-only), odds panel/Index always
+  disclose true base/effective odds summing to exactly 100%. No code
+  or mechanics change; Config.Version 0.5.1 -> 0.5.2 (patch, docs).
+  Oldest Recent work entry (#485) archived verbatim to
+  docs/NOTES-archive-2026-12.md per the ~15-entry cap (#586).
