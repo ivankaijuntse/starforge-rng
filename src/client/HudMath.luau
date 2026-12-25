@@ -25,7 +25,6 @@ export type MutationName = "None" | "Ringed" | "Binary" | "Unstable" | "VoidTouc
 export type DmTreeNodeName =
 	"StartSlots8"
 	| "LuckPlus2"
-	| "AutoRollStart"
 	| "EpicPity40"
 	| "ForgeStart3"
 	| "OfflineCap16h"
@@ -66,7 +65,6 @@ export type ConfigLike = {
 	PrestigeLuckPointsPerBigBang: number,
 	PrestigeLuckPointsMax: number,
 	EpicHardPityRolls: number,
-	AutoRollUnlockLifetimeRolls: number,
 	UnspentDarkMatterIncomeBonus: number,
 }
 
@@ -147,15 +145,6 @@ function HudMath.incomePerSecond(state: StateLike, config: ConfigLike, friendBoo
 	end
 	total *= 1 + boost / 100
 	return total
-end
-
--- Auto-Roll unlock (DESIGN/Config): free at the lifetime-roll
--- threshold, or from roll 1 with the AutoRollStart Dark Matter node.
--- Display/gating only -- auto-roll sends the same empty roll intent
--- as the button, and the server still validates cooldown/rate and
--- decides every outcome, so a modified client gains nothing here.
-function HudMath.autoRollUnlocked(state: StateLike, config: ConfigLike): boolean
-	return state.lifetime.rolls >= config.AutoRollUnlockLifetimeRolls or (state.dmTree.AutoRollStart or 0) > 0
 end
 
 function HudMath.cooldownSeconds(state: StateLike, config: ConfigLike): number
