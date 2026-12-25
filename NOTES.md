@@ -37,7 +37,7 @@
   through the pure `Types.isStateSync` guard before rendering (#586,
   cleanup 7b; exact shape, malformed pushes ignored, pinned in
   `tests/contracts.spec.luau`).
-- Player state: `Types.PlayerState` schema v1 (`Types.SchemaVersion`,
+- Player state: `Types.PlayerState` schema v2 (`Types.SchemaVersion`,
   `Types.defaultPlayerState()`); persisted server-side via DataStore
   with session locking (T8, below). Index discoveries are stored separately
   from owned bodies because prestige resets bodies but keeps the Index;
@@ -158,18 +158,17 @@
   controller runs once from StarterPlayerScripts so its wiring
   survives respawn with the ResetOnSpawn = false HUD (#431); the
   roll cooldown countdown is deadline-based
-  (`HudMath.cooldownRemaining`); Auto-Roll (#496) is a HUD toggle
-  unlocked by `HudMath.autoRollUnlocked` (250 lifetime rolls or the
-  AutoRollStart DM node, locked button shows progress) whose loop
-  repeats the same empty roll intent via the shared `requestRoll`
-  path at the server-returned cooldown and stops on a failed roll
-  (generation counter prevents duplicate loops on rapid toggling;
-  no server/trust change), and Binary companion separation
+  (`HudMath.cooldownRemaining`); rolling is manual only
+  (agent-board #607 removed the AUTO toggle/loop, its lifetime-roll
+  unlock, the DM node, and the pass -- ROLL is centred and widened
+  into the freed space, `requestRoll` fires only on a player press),
+  and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
 - Persistence (T8): `src/server/DataSchema.luau` is the pure save
   layer (envelope `{schemaVersion, sessionId, lockedAt, savedAt,
   state}` in DataStore `StarforgePlayerData_v1`, key `player_<userId>`;
-  field-by-field sanitize, v0 bare-state migration stub, future-schema
+  field-by-field sanitize, v0/v1 migration (v1's removed auto-roll
+  setting/node drop on load, node refunded 2 DM, #607), future-schema
   refusal, malformed-envelope corruption, lock + exact-ownership save
   decisions, retry backoff) pinned by
   `tests/data.spec.luau`. `src/server/DataService.luau` owns the
@@ -325,8 +324,8 @@
   StateSync pushes.
 - Upgrades (T7): `src/server/Upgrades.luau` is the pure purchase/effect
   logic for the four Stardust tracks in the Types contract (RollSpeed,
-  Telescope, Forge, OrbitSlots; Auto-Roll is a milestone/pass, not a
-  track): Config cost curves (formula + explicit slot costs),
+  Telescope, Forge, OrbitSlots; rolling is manual only, #607):
+  Config cost curves (formula + explicit slot costs),
   purchase() mutating only on success (MaxLevel / InsufficientStardust
   / InvalidRequest otherwise), rollCooldownSeconds (1s - 0.075/level,
   0.25s floor; T5 enforces, HUD mirrors), telescopeLuckPoints (+1/level,
@@ -383,7 +382,7 @@
   no numbers changed.
 - Balance sim (agent-board #484): `tools/balance_sim.luau` is the headless
   greedy-bot simulation over the real pure modules (RollCore/Economy/
-  Upgrades/Prestige + Config; auto-roll at cooldown, cheapest affordable
+  Upgrades/Prestige + Config; rolls at cooldown, cheapest affordable
   upgrade, no prestige/offline/events/DM/passes/shard-crafting), run with
   `lune run tools/balance_sim.luau 100` (seed count optional, default 20;
   prints medians, the Stardust curve, pity triggers, and a pity-off
@@ -406,12 +405,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #519, muse-builder-3): PR #27 review fix --
-  the reveal ring stroke fade tween in `HudController.showReveal` is
-  now tracked (`revealStrokeTween`) and cancelled alongside the flash
-  size tween before size/transparency reset, so a new roll inside the
-  flash window no longer leaves a stale fade writing transparency
-  (visible ring on below-Epic rolls / competing fades on Epic+).
 - 2026-12-24 (agent-board #521, muse-builder-1): genre research doc
   `docs/research/steal-chop-snipe-genre-teardown.md` -- public-source
   teardown of Steal An Egg, Chop a Tree and Grow an Egg, and Snipe For
@@ -627,3 +620,23 @@ the same PR.
   (spawn view: each sign on its board, no overlap; no Studio
   here); CI is the check. Oldest Recent work entries (#495/#498)
   archived verbatim per the ~15 cap.
+- 2026-12-25 (agent-board #607, muse-builder-2): auto-roll removed
+  entirely (owner dispatch; sequenced after #604, before the #606
+  timing-slider roll; rebased onto #605's merge e086a84) -- AUTO
+  button and its unlock counter deleted, ROLL centred and widened
+  (0.24 -> 0.34 scale width) into the freed space with text fitting
+  its frame (#604 pattern); client loop/toggle and
+  `HudMath.autoRollUnlocked` deleted, so nothing repeats the roll
+  intent on a timer; Config loses `AutoRollUnlockLifetimeRolls`,
+  the 2 DM tree node (tree total 20 -> 18 DM, 6 nodes), and the
+  suggested pass (Config/DESIGN only, ownership was never in
+  PlayerState, so no in-code progress is stranded); the DM purchase
+  validator/handler now reject the removed node. PlayerState schema
+  v1 -> v2 (`settings.autoRoll` and the node dropped); v1 saves
+  load through DataSchema migration, which refunds the node's 2 DM
+  exactly once (pinned by a v1-envelope fixture in
+  tests/data.spec.luau). Manual roll behaviour, odds, pity, and
+  economy otherwise unchanged. Config.Version 0.7.2 -> 0.7.3
+  (patch). Tier B (save schema + DM economy). Studio playtest owed:
+  ROLL only, no AUTO, version v0.7.3 bottom-right. Oldest Recent
+  work entry (#519) archived verbatim per the cap.
