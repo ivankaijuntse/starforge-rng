@@ -58,13 +58,23 @@ export type TrackConfigLike = {
 	explicitCosts: { number }?,
 }
 
+-- Exact record like Config.CraftCostByTier (a string indexer would
+-- reject the real Config under luau-lsp); absent tier = not craftable.
+export type CraftCostsLike = {
+	Epic: number?,
+	Legendary: number?,
+	Mythic: number?,
+	Cosmic: number?,
+	Singularity: number?,
+}
+
 export type ConfigLike = {
 	RarityTiers: { TierLike },
 	Bodies: { BodyLike },
 	Mutations: { MutationLike },
 	UpgradeTracks: { TrackConfigLike },
 	DmTree: { DmTreeNodeConfigLike },
-	CraftCostByTier: { [string]: number },
+	CraftCostByTier: CraftCostsLike,
 	UnspentDarkMatterIncomeBonus: number,
 	BaseRollCooldownSeconds: number,
 	RollCooldownReductionPerLevel: number,
@@ -230,6 +240,19 @@ function PanelMath.indexEntries(
 		local owned = state.ownedBodies[body.id]
 		local discovered = state.indexDiscoveries[body.id] == true or owned ~= nil
 		local tierPercent = tierPercents[body.tier] or 0
+		local costs = config.CraftCostByTier
+		local tierCost: number? = nil
+		if body.tier == "Epic" then
+			tierCost = costs.Epic
+		elseif body.tier == "Legendary" then
+			tierCost = costs.Legendary
+		elseif body.tier == "Mythic" then
+			tierCost = costs.Mythic
+		elseif body.tier == "Cosmic" then
+			tierCost = costs.Cosmic
+		elseif body.tier == "Singularity" then
+			tierCost = costs.Singularity
+		end
 		table.insert(entries, {
 			bodyId = body.id,
 			displayName = if discovered then body.name else "???",
@@ -242,10 +265,8 @@ function PanelMath.indexEntries(
 			oddsPercent = tierPercent / math.max(bodiesInTier[body.tier] or 1, 1),
 			displayOddsPercent = 0,
 			owned = owned ~= nil,
-			craftCost = if owned == nil then config.CraftCostByTier[body.tier] else nil,
-			craftAffordable = owned == nil
-				and config.CraftCostByTier[body.tier] ~= nil
-				and heldShards >= config.CraftCostByTier[body.tier],
+			craftCost = if owned == nil then tierCost else nil,
+			craftAffordable = owned == nil and tierCost ~= nil and heldShards >= tierCost,
 		})
 	end
 	local remainders: { { index: number, remainder: number } } = {}

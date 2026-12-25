@@ -12,14 +12,36 @@
 -- auto-slots by the roll rule (RollCore.autoSlot, injected so this
 -- module stays require-free under Lune).
 
+-- Mirrors Config.TierName exactly (keep in sync).
+export type TierName =
+	"Common"
+	| "Uncommon"
+	| "Rare"
+	| "Epic"
+	| "Legendary"
+	| "Mythic"
+	| "Cosmic"
+	| "Singularity"
+	| "EventHorizon"
+
 export type BodyConfigLike = {
 	id: string,
-	tier: string,
+	tier: TierName,
+}
+
+-- Exact record like Config.CraftCostByTier (a string indexer would
+-- reject the real Config under luau-lsp); absent tier = not craftable.
+export type CraftCostsLike = {
+	Epic: number?,
+	Legendary: number?,
+	Mythic: number?,
+	Cosmic: number?,
+	Singularity: number?,
 }
 
 export type ConfigLike = {
 	Bodies: { BodyConfigLike },
-	CraftCostByTier: { [string]: number },
+	CraftCostByTier: CraftCostsLike,
 }
 
 -- Structural subset of Types.PlayerState this module reads/mutates.
@@ -70,7 +92,19 @@ function Craft.craft(state: StateLike, config: ConfigLike, bodyId: string, autoS
 	end
 	-- Tiers absent from CraftCostByTier (Common-Rare, Event Horizon)
 	-- are not craftable; a corrupt cost fails the same way.
-	local cost = config.CraftCostByTier[body.tier]
+	local costs = config.CraftCostByTier
+	local cost: number? = nil
+	if body.tier == "Epic" then
+		cost = costs.Epic
+	elseif body.tier == "Legendary" then
+		cost = costs.Legendary
+	elseif body.tier == "Mythic" then
+		cost = costs.Mythic
+	elseif body.tier == "Cosmic" then
+		cost = costs.Cosmic
+	elseif body.tier == "Singularity" then
+		cost = costs.Singularity
+	end
 	if cost == nil or cost ~= cost or cost == math.huge or cost <= 0 then
 		return { ok = false, error = "NotCraftable" }
 	end
