@@ -397,15 +397,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #495, muse-builder-3): version label --
-  `Config.Version` (`"0.1.0"`) is the single version constant, shown as
-  small `v<version>` text in the bottom-right corner by the new
-  standalone `src/client/VersionLabel.client.luau` (own ScreenGui,
-  ResetOnSpawn = false, stale copies destroyed; HUD files untouched).
-  AGENTS.md now requires bumping `Config.Version` in the same PR as
-  every merged change (patch = fixes, minor = features);
-  `tests/config.spec.luau` pins the semver shape. Studio playtest for
-  corner placement still owed, no Studio in this environment.
 - 2026-12-24 (agent-board #498, muse-builder-3): model/graphics restyle
   after the Roblox RNG genre (Sol's RNG etc. as language reference only;
   no copied assets, original code-generated primitives, no flashing) --
@@ -608,3 +599,22 @@ the same PR.
   remote / economy). Studio playtest owed (no Studio here); CI is
   the check. Oldest two Recent work entries (#496/#497) archived
   verbatim per the ~15 cap.
+- 2026-12-25 (agent-board #604, muse-builder-3): HUD text
+  containment + NEXT UI removed (owner v0.7.0 screenshot) -- every
+  Hud panel label (title, odds, stardust/stats/luck counters,
+  friend boost, reveal, Welcome Back) is now a child of its panel
+  frame, scale-positioned/sized relative to that frame, with
+  UIPadding + ClipsDescendants on the panel and TextWrapped +
+  TextScaled capped by UITextSizeConstraint (max = design size,
+  min 8) so text wraps/shrinks inside its box at narrow and wide
+  aspects instead of starting outside it or clipping at the edge;
+  ROLL/AUTO/CLAIM button text fits the same way (reveal keeps its
+  controller-tweened TextSize, wraps inside its backdrop). The
+  NEXT-goal label + progress bar, its HudController render block,
+  and the now-dead `PanelMath.nextGoal` (+ its spec checks) are
+  deleted; the forge-level system/economy is untouched and the top
+  bar shrinks to the title alone. `tools/check_pr_policy.py` pins
+  the containment structure (GUI instances cannot run headless).
+  Config.Version 0.7.0 -> 0.7.1 (patch, fix). Tier A. Oldest Recent
+  work entry (#495) archived verbatim per the ~15 cap. Studio
+  narrow/wide-aspect playtest owed (no Studio here).

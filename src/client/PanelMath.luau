@@ -83,8 +83,6 @@ export type ConfigLike = {
 	MaxFreeOrbitSlots: number,
 	ForgeIncomeMultiplierPerLevel: number,
 	IndexMilestonePercents: { number },
-	PrestigeUnlockRunStardust: number,
-	AutoRollUnlockLifetimeRolls: number,
 }
 
 -- Mirrors Types.Mutation so a real PlayerState satisfies StateLike
@@ -475,88 +473,6 @@ function PanelMath.craftConfirmText(entry: IndexEntry): string?
 		entry.tierDisplayName,
 		entry.craftCost
 	)
-end
-
-export type NextGoal = {
-	label: string,
-	current: number,
-	target: number,
-	unit: string,
-	-- 0..1, clamped; 1 means ready to claim/buy/unlock now.
-	progress: number,
-	ready: boolean,
-}
-
--- NEXT-goal bar (agent-board #522, genre teardown step 1): the single
--- nearest goal -- cheapest-progress next upgrade level (orbit slot /
--- Telescope / Forge / Roll Speed via upgradeRows, so the cost shown is
--- the shop cost), next Index milestone, Big Bang unlock, or Auto-Roll
--- unlock -- by progress fraction, ties keeping the earlier candidate
--- in that order. Display only: no new currency, no economy change, and
--- buying/prestiging still go through the existing server remotes.
--- Nil only when every candidate is complete/maxed.
-function PanelMath.nextGoal(state: StateLike, config: ConfigLike): NextGoal?
-	local best: NextGoal? = nil
-	local function consider(goal: NextGoal)
-		goal.progress = math.clamp(goal.progress, 0, 1)
-		goal.ready = goal.progress >= 1
-		if best == nil or goal.progress > (best :: NextGoal).progress then
-			best = goal
-		end
-	end
-	-- Cheapest next level is the upgrade candidate (fresh: Forge 300).
-	local cheapest: UpgradeRow? = nil
-	for _, row in ipairs(PanelMath.upgradeRows(state, config)) do
-		if row.nextCost ~= nil and (cheapest == nil or row.nextCost < (cheapest :: UpgradeRow).nextCost :: number) then
-			cheapest = row
-		end
-	end
-	if cheapest ~= nil then
-		local row = cheapest :: UpgradeRow
-		local cost = row.nextCost :: number
-		consider({
-			label = string.format("%s Lv %d", row.displayName, row.level + 1),
-			current = math.min(state.stardust, cost),
-			target = cost,
-			unit = "Stardust",
-			progress = if cost > 0 then state.stardust / cost else 1,
-			ready = false,
-		})
-	end
-	local completion = PanelMath.indexCompletion(state, config)
-	for _, milestone in ipairs(config.IndexMilestonePercents) do
-		if completion.percent < milestone then
-			local needed = math.ceil(milestone / 100 * completion.total)
-			consider({
-				label = string.format("Index %d%% milestone (+1 Luck)", milestone),
-				current = completion.discovered,
-				target = needed,
-				unit = "bodies",
-				progress = if needed > 0 then completion.discovered / needed else 1,
-				ready = false,
-			})
-			break
-		end
-	end
-	consider({
-		label = "Big Bang unlock",
-		current = math.min(state.lifetime.stardustThisRun, config.PrestigeUnlockRunStardust),
-		target = config.PrestigeUnlockRunStardust,
-		unit = "run Stardust",
-		progress = state.lifetime.stardustThisRun / config.PrestigeUnlockRunStardust,
-		ready = false,
-	})
-	if state.lifetime.rolls < config.AutoRollUnlockLifetimeRolls and (state.dmTree.AutoRollStart or 0) == 0 then
-		consider({
-			label = "Auto-Roll unlock",
-			current = state.lifetime.rolls,
-			target = config.AutoRollUnlockLifetimeRolls,
-			unit = "rolls",
-			progress = state.lifetime.rolls / config.AutoRollUnlockLifetimeRolls,
-			ready = false,
-		})
-	end
-	return best
 end
 
 return PanelMath

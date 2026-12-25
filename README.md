@@ -31,9 +31,11 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   base -> effective true odds from the shared odds math (summing to
   exactly 100.0000%) in the odds panel/Index, a roll button with a
   tier-scaled reveal (Rare+ reveals also show "1 in X" odds,
-  presentation-exaggerated 10x rarer than the true base odds), a
-  NEXT-goal bar, and chunky genre UI (left-rail Shop/Index modals,
-  bottom-left counters, bottom-right friend-boost + version labels).
+  presentation-exaggerated 10x rarer than the true base odds), and
+  chunky genre UI (left-rail Shop/Index modals, bottom-left
+  counters, bottom-right friend-boost + version labels). Panel text
+  is parented inside its panel frame and wraps/scales to fit the
+  box at any aspect ratio; there is no next-upgrade HUD bar.
 - **Auto-Roll (#496):** a toggle beside the roll button, unlocked free
   at 250 lifetime rolls (or from roll 1 with the AutoRollStart Dark
   Matter node); while on it repeats the same empty roll intent at the
