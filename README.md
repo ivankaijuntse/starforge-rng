@@ -65,7 +65,10 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   (floor of sqrt(run / 25M)) before a confirmed reset of Stardust,
   bodies, and upgrade levels, keeping the Index, pity counters, shards,
   and Dark Matter tree. Unspent Dark Matter multiplies income by 1.2
-  each.
+  each; the DM TREE panel spends it on the 7 permanent tree nodes
+  (20 DM total) over a validated, rate-limited remote -- the client
+  names a node only, and a two-click confirm shows the unspent
+  multiplier given up before buying.
 - **Balance tuning (#484):** headless greedy-bot simulation in
   `tools/balance_sim.luau`; each Index milestone grants +1 luck point
   and each Forge level multiplies income by x1.12, bringing simulated

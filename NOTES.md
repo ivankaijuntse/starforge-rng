@@ -21,7 +21,8 @@
   in `Remotes.FunctionNames`/`EventNames`), clients wait for them. T2
   (agent-board #413) defined the full contract: `StarforgeRoll`,
   `StarforgeUpgrade`, `StarforgePrestigePreview`, `StarforgePrestige`,
-  `StarforgeGetState` (RemoteFunctions) + `StarforgeStateSync`
+  `StarforgeGetState`, `StarforgeDmTree` (RemoteFunctions) +
+  `StarforgeStateSync`
   (RemoteEvent push), plus the scaffold `StarforgePing`. Payload shapes
   are the exported types in `src/shared/Types.luau`; handlers must run
   the `Types.is*Request` validators on untrusted arguments first
@@ -374,25 +375,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (T14, agent-board #483, muse-builder-1): integration +
-  anti-exploit pass. Audit gap fixed: prestige preview/confirm now
-  take the same `DataService.isLoaded` gate as GetState/Upgrade
-  (HandlerCore deps + PrestigeService wiring) -- pre-load state was
-  already nil, but a lock-lost session keeps its registry state until
-  PlayerRemoving, so prestige could reset/grant Dark Matter on a save
-  the session no longer owns; now nil/NotLoaded with no mutation.
-  Corrupt-state hardening: NaN/inf balance cannot buy an upgrade
-  (NaN < cost is false, so it bought free), NaN upgrade level reads
-  as 0, inf run total gains no Dark Matter and cannot prestige,
-  NaN/inf Dark Matter/Forge earn no income multiplier, NaN roll
-  speed keeps the base cooldown (no NaN-cooldown spam bypass), and
-  NaN/inf economy ticks credit nothing. New `tests/exploit.spec.luau`
-  (wired into `tests/run.luau`) pins spam roll (201 invokes/2s admit
-  only cooldown-bound rolls), fake currency/rarity/cost/gain fields,
-  upgrade spam, prestige double-confirm/preview/lock-lost, and the
-  NaN/inf paths; `tests/handlers.spec.luau` prestige handlers pass
-  the new gate dep. Tier B (remote validation / prestige); Studio
-  playtest still owed, no Studio in this environment.
 - 2026-12-24 (agent-board #496, muse-builder-2): Auto-Roll toggle
   button beside ROLL in the code-generated HUD. Pure
   `HudMath.autoRollUnlocked` (Config `AutoRollUnlockLifetimeRolls`
@@ -599,3 +581,20 @@ the same PR.
   Oldest Recent work entry (#484) archived verbatim per the ~15 cap.
   Studio join/respawn/slot-reuse check not run (no Studio here);
   anchor logic is unit-pinned.
+- 2026-12-25 (agent-board #584, muse-builder-1): Dark Matter tree
+  purchase (3a, DESIGN section 8 costs owner-confirmed #574) -- new
+  `StarforgeDmTree` remote (Types.DmTreePurchaseRequest/Response,
+  `InsufficientDarkMatter`), pure `src/server/DmTree.luau` purchase
+  (node/rank-cap/cost validation, NaN/inf fail-closed, no mutation on
+  failure) behind `HandlerCore.newDmTreeHandler` (validator +
+  isLoaded gate + 0.2s throttle) and `DmTreeService.server.luau`;
+  client DM TREE panel (Panels/PanelMath.dmTreeRows) lists the 7
+  nodes with rank/cost/effect and a two-click confirm showing the
+  unspent-DM income multiplier given up (x1.2 each) synchronously on
+  the first click (PanelMath.dmConfirmText, board #599 review fix;
+  rebased onto main 9d20828 / PR #35, Version 0.5.4 -> 0.6.0). Node effects
+  were already read from state.dmTree; full tree costs 20 DM.
+  tests/dmtree.spec.luau pins purchase/handler/panel rows.
+  Config.Version 0.5.4 -> 0.6.0 (minor, feature). Tier B (new remote /
+  economy). Studio playtest owed (no Studio here); CI is the check.
+  Oldest Recent work entry (#483) archived verbatim per the cap.
