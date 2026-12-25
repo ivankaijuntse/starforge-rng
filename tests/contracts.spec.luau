@@ -152,11 +152,11 @@ local function run(): number
 	-- StateSync guard (#586): client validates server pushes before render.
 	local function validSync(): any
 		local syncState = Types.defaultPlayerState()
-		syncState.ownedBodies = { ember = { bestMutation = "Ringed", timesRolled = 3 } }
+		syncState.ownedBodies["ember"] = { bestMutation = "Ringed", timesRolled = 3 }
 		syncState.slottedBodyIds = { "ember" }
-		syncState.dmTree = { LuckPlus2 = 1 }
-		syncState.indexDiscoveries = { ember = true }
-		syncState.mutationDiscoveries = { Ringed = true }
+		syncState.dmTree.LuckPlus2 = 1
+		syncState.indexDiscoveries["ember"] = true
+		syncState.mutationDiscoveries.Ringed = true
 		return {
 			state = syncState,
 			serverTime = 1_700_000_000,
