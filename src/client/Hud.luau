@@ -304,6 +304,53 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	forgeMarker.Parent = forgeTrack
 	outline(forgeMarker, 1)
 
+	-- Anvil (top plate, stem, base) with the planet resting on it.
+	forgePart("AnvilBase", UDim2.fromScale(0.56, 0.82), UDim2.fromScale(0.34, 0.07), Color3.fromRGB(90, 95, 110), 5)
+	forgePart("AnvilStem", UDim2.fromScale(0.56, 0.76), UDim2.fromScale(0.12, 0.08), Color3.fromRGB(70, 75, 90), 5)
+	forgePart("AnvilTop", UDim2.fromScale(0.56, 0.71), UDim2.fromScale(0.44, 0.06), Color3.fromRGB(120, 128, 145), 5)
+	local forgePlanet =
+		forgePart("Planet", UDim2.fromScale(0.56, 0.56), UDim2.fromOffset(52, 52), Color3.fromRGB(168, 158, 145), 6)
+	local planetCorner = Instance.new("UICorner")
+	planetCorner.CornerRadius = UDim.new(0.5, 0)
+	planetCorner.Parent = forgePlanet
+	outline(forgePlanet, 2)
+
+	-- Hammer: handle frame the controller swings (Rotation tween),
+	-- head across its top. Pivot is the handle centre.
+	local forgeHammer =
+		forgePart("Hammer", UDim2.fromScale(0.84, 0.5), UDim2.fromOffset(14, 96), Color3.fromRGB(150, 105, 60), 7)
+	forgeHammer.Rotation = -35
+	local hammerHead = Instance.new("Frame")
+	hammerHead.Name = "HammerHead"
+	hammerHead.AnchorPoint = Vector2.new(0.5, 0.5)
+	hammerHead.Position = UDim2.fromScale(0.5, 0.02)
+	hammerHead.Size = UDim2.fromOffset(58, 24)
+	hammerHead.BackgroundColor3 = Color3.fromRGB(140, 148, 165)
+	hammerHead.BorderSizePixel = 0
+	hammerHead.ZIndex = 7
+	hammerHead.Parent = forgeHammer
+	outline(hammerHead, 2)
+
+	local forgeFeedbackLabel =
+		label(forgePanel, "ForgeFeedback", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.96, 0.16), 24)
+	forgeFeedbackLabel.Text = "Strike the green zone!"
+	forgeFeedbackLabel.ZIndex = 8
+	local forgeTierLabel = label(forgePanel, "ForgeTier", UDim2.fromScale(0.56, 0.93), UDim2.fromScale(0.72, 0.12), 20)
+	forgeTierLabel.Text = ""
+	forgeTierLabel.ZIndex = 8
+
+	-- Whole-panel strike target (click/tap); space is wired in the
+	-- controller. Transparent, above the art, below the labels' text
+	-- visually since it draws nothing.
+	local forgeStrikeButton = Instance.new("TextButton")
+	forgeStrikeButton.Name = "StrikeButton"
+	forgeStrikeButton.Size = UDim2.fromScale(1, 1)
+	forgeStrikeButton.BackgroundTransparency = 1
+	forgeStrikeButton.Text = ""
+	forgeStrikeButton.AutoButtonColor = false
+	forgeStrikeButton.ZIndex = 9
+	forgeStrikeButton.Parent = forgePanel
+
 	-- Welcome Back modal (#525 visuals + #526 session payload,
 	-- unified #535): purple header, exact server offline math for
 	-- earnings already credited, CLAIM dismisses (never re-grants,
