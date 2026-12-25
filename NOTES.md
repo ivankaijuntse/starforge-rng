@@ -572,5 +572,8 @@ the same PR.
   older entries archived verbatim to `docs/NOTES-archive-2026-12.md`,
   stale `Config.Version` restatement dropped from Reference, README
   Status split into per-system bullets. Config.Version 0.5.0 -> 0.5.1
-  (patch, cleanup). No behavior/mechanics change; Studio playtest not
-  run (no Studio here), CI is the verification.
+  (patch, cleanup). CI globalTypes checksum pin bumped in the same PR:
+  upstream definitions changed after 2026-12-24, so the typecheck step
+  failed at the checksum on every PR; local luau-lsp against the new
+  definitions is clean. No behavior/mechanics change; Studio playtest
+  not run (no Studio here), CI is the verification.
