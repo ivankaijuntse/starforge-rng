@@ -48,6 +48,27 @@ local function run(): number
 	check(capped[#capped].tierRank >= 4, "cap keeps Epic-or-better when all owned")
 	check(#OrbitSelection.select(full, Config.Bodies, Config.RarityTiers, 0) == 0, "cap zero renders nothing")
 
+	-- Signature guard (#582): balance-only pushes re-select the same
+	-- bodies, so the signature must be stable across re-selection and
+	-- change on mutation, slot order, membership, and quality.
+	local signature = OrbitSelection.signature(picked, "High")
+	local unslotted = Types.defaultPlayerState()
+	unslotted.ownedBodies["pebble-asteroid"] = { bestMutation = "None", timesRolled = 3 }
+	unslotted.ownedBodies["pulsar"] = { bestMutation = "Ringed", timesRolled = 1 }
+	unslotted.ownedBodies["ocean-world"] = { bestMutation = "Binary", timesRolled = 2 }
+	local reselected = OrbitSelection.select(unslotted, Config.Bodies, Config.RarityTiers, 14)
+	check(OrbitSelection.signature(reselected, "High") == signature, "signature stable on re-selection")
+	unslotted.ownedBodies["pulsar"].bestMutation = "VoidTouched"
+	local mutated = OrbitSelection.select(unslotted, Config.Bodies, Config.RarityTiers, 14)
+	check(OrbitSelection.signature(mutated, "High") ~= signature, "signature changes on mutation")
+	check(OrbitSelection.signature(picked, "Low") ~= signature, "signature changes on quality")
+	local reordered = { picked[2], picked[1], picked[3] }
+	check(OrbitSelection.signature(reordered, "High") ~= signature, "signature changes on slot order")
+	local subset = { picked[1], picked[2] }
+	check(OrbitSelection.signature(subset, "High") ~= signature, "signature changes on membership")
+	check(OrbitSelection.signature({}, "High") ~= signature, "empty signature differs")
+	check(OrbitSelection.signature({}, "High") == OrbitSelection.signature({}, "High"), "empty signature stable")
+
 	-- Binary companion separation (#431): radii + surface gap, so the
 	-- companion clears even the largest primary (6 studs, companion
 	-- 0.45x) instead of hiding inside it at the old fixed 1.6 offset.

@@ -115,6 +115,19 @@ function OrbitSelection.select(
 	return selected
 end
 
+-- Stable signature of everything render() depends on (agent-board
+-- #582): body id + mutation in slot order, plus the quality setting
+-- (it scales particle rates). Balance-only StateSync pushes select
+-- the same bodies, so an unchanged signature lets the renderer skip
+-- destroying and rebuilding every orbit instance each tick.
+function OrbitSelection.signature(selected: { SelectedBody }, quality: string?): string
+	local parts: { string } = { quality or "" }
+	for _, item in ipairs(selected) do
+		table.insert(parts, item.body.id .. ":" .. item.mutation)
+	end
+	return table.concat(parts, "|")
+end
+
 -- Centre-to-centre distance for a Binary companion: both radii plus a
 -- fixed surface gap, so the companion stays outside (visible beside)
 -- large primaries instead of hiding inside them at a fixed offset.

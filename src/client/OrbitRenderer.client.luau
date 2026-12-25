@@ -51,6 +51,7 @@ folder.Parent = Workspace
 local entries: { Entry } = {}
 local centre: Vector3? = nil
 local latestRevision = -1
+local lastSignature: string? = nil
 
 local function plotCentre(): Vector3?
 	if centre ~= nil then
@@ -90,12 +91,11 @@ local function makePart(name: string, size: Vector3, color: Color3, material: En
 	return part
 end
 
-local function render(state: PlayerState)
+local function render(state: PlayerState, selected: { OrbitSelection.SelectedBody })
 	for _, child in ipairs(folder:GetChildren()) do
 		child:Destroy()
 	end
 	entries = {}
-	local selected = OrbitSelection.select(state, Config.Bodies, Config.RarityTiers, Config.MaxRenderedBodiesPerPlot)
 	local radii = Config.OrbitRingRadiiStuds
 	for index, item in ipairs(selected) do
 		-- Visual params come from RarityData (T3) so the renderer and the
@@ -316,7 +316,17 @@ local function applySync(sync: any)
 		return -- stale push; a newer response already rendered
 	end
 	latestRevision = sync.revision
-	render(sync.state :: PlayerState)
+	local state = sync.state :: PlayerState
+	local selected = OrbitSelection.select(state, Config.Bodies, Config.RarityTiers, Config.MaxRenderedBodiesPerPlot)
+	-- Signature guard (#582): balance-only pushes (the 1s economy
+	-- tick) select the same bodies; skip the full instance rebuild
+	-- unless the selection, mutation, order, or quality changed.
+	local signature = OrbitSelection.signature(selected, state.settings.quality)
+	if signature == lastSignature then
+		return
+	end
+	lastSignature = signature
+	render(state, selected)
 end
 
 -- Bind GetState/StateSync when the server creates them (later tasks);
