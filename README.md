@@ -38,12 +38,25 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   box at any aspect ratio; there is no next-upgrade HUD bar.
 - **Manual rolling only (#607):** one centred ROLL button; there is
   no auto-roll toggle, unlock, Dark Matter node, or pass. Every roll
-  is a player press sending the same empty intent, and the server
-  validates cooldown/rate and decides every outcome.
-- **Roll handler (T5):** the roll button sends empty intent; the server
-  validates cooldown and invoke rate, draws rarity/mutation with the
-  disclosed luck/pity odds, grants bodies or duplicate salvage/shards,
-  auto-slots, and returns the reveal plus fresh state.
+  is a player-timed forge strike (below); the server validates
+  cooldown/rate and decides every outcome.
+- **Timing-slider forge roll (#606):** pressing ROLL starts a slider
+  whose marker oscillates up and down past a green zone; strike
+  (click/tap/space) as close to the zone centre as you can. The
+  server owns the slider (start time, speed, zone position) and
+  scores the strike from its own clock — a centre strike grants the
+  maximum +5 one-roll luck points, inside the zone scales down with
+  distance, outside is no bonus and no penalty (PERFECT/GREAT/GOOD/
+  MISS feedback shows the bonus). The anvil then strikes the planet
+  once per tier, Common first, upgrading tier by tier to the rolled
+  rarity. Timing skill is free and never sold; the 40-point luck cap
+  still applies.
+- **Roll handler (T5):** the client sends only start/strike intent;
+  the server validates shape, cooldown/animation lock, and invoke
+  rate, scores the strike, draws rarity/mutation with the disclosed
+  luck/pity odds plus the strike bonus, grants bodies or duplicate
+  salvage/shards exactly once at strike time, auto-slots, and returns
+  the reveal plus fresh state.
 - **Economy (T6):** Stardust/sec ticks from slotted bodies
   (mutation/Forge/Dark Matter multipliers), capped offline gains (60%
   rate, 4h base cap) credited against the loaded save from server

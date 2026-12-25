@@ -1,11 +1,20 @@
 --!strict
 -- Roll system (T5, agent-board #436; design docs/DESIGN.md #406
--- sections 3-6, breakdown #408). Server-authoritative: the client sends
--- empty roll intent only, the server validates shape, cooldown and
--- invoke rate, then draws tier/body/mutation itself via the shared
--- Odds math the odds panel discloses. Client-supplied rarities,
--- amounts or timestamps are rejected by Types.isEmptyRequest before
--- any state is touched.
+-- sections 3-6, breakdown #408; timing-slider forge roll agent-board
+-- #606). Server-authoritative and two-phase: "start" begins a
+-- server-owned timing slider (server-chosen green-zone centre and
+-- start time), "strike" has the server score the marker position
+-- from its own elapsed time (ForgeMath, with the stated latency
+-- tolerance) and draw tier/body/mutation itself via the shared Odds
+-- math the odds panel discloses, plus the strike's one-roll luck
+-- bonus. Client-supplied positions, accuracies, rarities, amounts or
+-- timestamps are rejected by Types.isRollRequest before any state is
+-- touched. The grant is applied exactly once at strike time, before
+-- the client plays the anvil reveal, so disconnecting or resetting
+-- mid-animation can neither lose nor duplicate it; the roll lock
+-- (max of cooldown and animation seconds) is enforced here, not by
+-- the client. A slider left unstuck past its window completes as a
+-- no-bonus strike (completeExpiredRoll, driven by RollService).
 --
 -- This ModuleScript is the pure core (cooldown/luck/slots/mutation/
 -- dupe handling and the attempt gate) with injected random01 values
@@ -32,6 +41,11 @@ local RarityData = (
 		then require(game:GetService("ReplicatedStorage"):WaitForChild("RarityData"))
 		else require("../shared/RarityData")
 ) :: typeof(require("../shared/RarityData"))
+local ForgeMath = (
+	if script
+		then require(game:GetService("ReplicatedStorage"):WaitForChild("ForgeMath"))
+		else require("../shared/ForgeMath")
+) :: typeof(require("../shared/ForgeMath"))
 
 -- Mirrors Types.PlayerState / Types.RollOutcome (exported module types
 -- do not resolve through the conditional requires above; keep in sync).
@@ -71,20 +85,49 @@ export type RollOutcome = {
 	duplicateStardust: number,
 	shardsGained: number,
 	slotted: boolean,
+	strikeGrade: string,
+	luckBonusPoints: number,
+	animationStrikes: number,
+	animationSeconds: number,
+}
+
+-- A slider the server has started and not yet scored (#606). Held
+-- only in the gate (never persisted): disconnecting before the
+-- strike abandons the roll with nothing granted and no cooldown
+-- consumed, exactly like never pressing ROLL.
+export type PendingSlider = {
+	startedAt: number,
+	zoneCenter: number,
+	expiresAt: number,
+}
+
+-- Slider parameters handed to the client on "start" for display.
+export type SliderInfo = {
+	zoneCenter: number,
+	zoneHalfWidth: number,
+	periodSeconds: number,
+	windowSeconds: number,
+	maxLuckBonusPoints: number,
 }
 
 -- Per-player invoke gate. lastInvokeAt is the last invoke that was not
--- rate-limited (valid or not); lastRollAt is the last accepted roll.
+-- rate-limited (valid or not); lastRollAt is the last completed roll
+-- (strike) and lockSeconds how long rolling stays locked after it
+-- (max of the roll cooldown and the anvil animation, #606); pending
+-- is the unscored slider, if any.
 export type Gate = {
 	lastInvokeAt: number?,
 	lastRollAt: number?,
+	lockSeconds: number?,
+	pending: PendingSlider?,
 }
 
 export type AttemptResult = {
 	ok: boolean,
 	error: string?,
+	slider: SliderInfo?,
 	outcome: RollOutcome?,
-	-- Full cooldown after an accepted roll, seconds remaining otherwise
+	-- Full lock after a completed roll, seconds remaining otherwise
 	-- (what the HUD counts down from).
 	cooldownSeconds: number,
 }
@@ -250,9 +293,13 @@ end
 -- downgrades. Pity counters update via Odds.nextPity.
 function RollCore.performRoll(
 	state: PlayerState,
-	randoms: { tier: number, body: number, mutation: number }
+	randoms: { tier: number, body: number, mutation: number },
+	strike: { grade: string, luckBonusPoints: number }?
 ): RollOutcome
-	local tier = Odds.rollTier(randoms.tier, RollCore.luckPoints(state), state.pity, {
+	-- The strike bonus is one-roll luck on top of earned points; the
+	-- 40-point cap in Odds.luckMultiplier still applies to the sum.
+	local bonus = if strike ~= nil then math.max(strike.luckBonusPoints, 0) else 0
+	local tier = Odds.rollTier(randoms.tier, RollCore.luckPoints(state) + bonus, state.pity, {
 		epicHardPityRolls = RollCore.epicHardPityRolls(state),
 	})
 	local body = Odds.pickBody(tier, randoms.body)
@@ -291,6 +338,7 @@ function RollCore.performRoll(
 		end
 	end
 
+	local tierIndex = RarityData.tierIndex(tier :: RarityData.RarityTier)
 	return {
 		bodyId = body.id,
 		tier = tier,
@@ -300,31 +348,41 @@ function RollCore.performRoll(
 		duplicateStardust = duplicateStardust,
 		shardsGained = shardsGained,
 		slotted = RollCore.autoSlot(state, body.id),
+		strikeGrade = if strike ~= nil then strike.grade else "MISS",
+		luckBonusPoints = bonus,
+		animationStrikes = #ForgeMath.tierSequence(tierIndex),
+		animationSeconds = ForgeMath.animationSeconds(tierIndex),
 	}
 end
 
--- Full invoke gate, in order: loaded check, spam rate limit, request
--- shape, roll cooldown. Rejected attempts never mutate state or
--- consume the cooldown; invalid invokes still count toward the rate
--- limit. loaded is nil/true when no DataService gates the roll
--- (pre-T8); false returns NotLoaded before the gate is touched, so
--- neither the rate limit nor the cooldown is consumed.
-function RollCore.attemptRoll(
+-- Seconds rolling stays locked at `now` (cooldown/animation lock
+-- from the last completed roll; 0 when free to start a slider).
+local function lockRemaining(state: PlayerState, gate: Gate, now: number): number
+	if gate.lastRollAt == nil then
+		return 0
+	end
+	local lock = gate.lockSeconds or RollCore.cooldownSeconds(state)
+	return math.max(lock - (now - gate.lastRollAt), 0)
+end
+
+-- Shared invoke gate for both phases, in order: loaded check, spam
+-- rate limit, request shape. Returns an error result, or nil when
+-- the invoke may proceed (and records it for the rate limit).
+-- Rejected invokes never mutate state, consume the cooldown, or
+-- touch a pending slider; invalid invokes still count toward the
+-- rate limit. loaded=false returns NotLoaded before the gate is
+-- touched, so neither limit is consumed.
+local function invokeGate(
 	state: PlayerState,
 	gate: Gate,
 	requestValid: boolean,
-	randoms: { tier: number, body: number, mutation: number },
 	now: number,
 	loaded: boolean?
-): AttemptResult
-	local cooldown = RollCore.cooldownSeconds(state)
+): AttemptResult?
 	if loaded == false then
-		return { ok = false, error = "NotLoaded", cooldownSeconds = cooldown }
+		return { ok = false, error = "NotLoaded", cooldownSeconds = RollCore.cooldownSeconds(state) }
 	end
-	local remaining = 0
-	if gate.lastRollAt ~= nil then
-		remaining = math.max(cooldown - (now - gate.lastRollAt), 0)
-	end
+	local remaining = lockRemaining(state, gate, now)
 	if gate.lastInvokeAt ~= nil and now - gate.lastInvokeAt < MIN_INVOKE_INTERVAL_SECONDS then
 		return { ok = false, error = "RateLimited", cooldownSeconds = remaining }
 	end
@@ -332,11 +390,120 @@ function RollCore.attemptRoll(
 	if not requestValid then
 		return { ok = false, error = "InvalidRequest", cooldownSeconds = remaining }
 	end
+	return nil
+end
+
+-- Phase 1 (#606): start the timing slider. The server picks the
+-- green-zone centre from its own random01 and stamps the start time;
+-- nothing is granted and no cooldown is consumed until the strike.
+-- Starting while a slider is pending or the lock is running is
+-- rejected without touching the pending slider.
+function RollCore.beginRoll(
+	state: PlayerState,
+	gate: Gate,
+	requestValid: boolean,
+	zoneRandom01: number,
+	now: number,
+	loaded: boolean?
+): AttemptResult
+	local rejected = invokeGate(state, gate, requestValid, now, loaded)
+	if rejected ~= nil then
+		return rejected
+	end
+	if gate.pending ~= nil then
+		return { ok = false, error = "RollInProgress", cooldownSeconds = lockRemaining(state, gate, now) }
+	end
+	local remaining = lockRemaining(state, gate, now)
 	if remaining > 0 then
 		return { ok = false, error = "Cooldown", cooldownSeconds = remaining }
 	end
+	local zoneCenter = ForgeMath.zoneCenterFor(zoneRandom01)
+	gate.pending = {
+		startedAt = now,
+		zoneCenter = zoneCenter,
+		expiresAt = now + Config.ForgeSliderWindowSeconds,
+	}
+	return {
+		ok = true,
+		slider = {
+			zoneCenter = zoneCenter,
+			zoneHalfWidth = Config.ForgeGreenZoneHalfWidth,
+			periodSeconds = Config.ForgeSliderPeriodSeconds,
+			windowSeconds = Config.ForgeSliderWindowSeconds,
+			maxLuckBonusPoints = Config.ForgeMaxLuckBonusPoints,
+		},
+		cooldownSeconds = 0,
+	}
+end
+
+-- Complete a pending slider exactly once: clear it BEFORE granting,
+-- so a duplicate strike, a racing timeout, or a disconnect during
+-- the reveal can never grant twice. `bonus`/`grade` are the scored
+-- strike (0/MISS on timeout). Sets the post-roll lock to the longer
+-- of the roll cooldown and the anvil animation.
+local function completeRoll(
+	state: PlayerState,
+	gate: Gate,
+	randoms: { tier: number, body: number, mutation: number },
+	grade: string,
+	bonus: number,
+	now: number
+): AttemptResult
+	gate.pending = nil
+	local outcome = RollCore.performRoll(state, randoms, { grade = grade, luckBonusPoints = bonus })
 	gate.lastRollAt = now
-	return { ok = true, outcome = RollCore.performRoll(state, randoms), cooldownSeconds = cooldown }
+	local lock = math.max(RollCore.cooldownSeconds(state), outcome.animationSeconds)
+	gate.lockSeconds = lock
+	return { ok = true, outcome = outcome, cooldownSeconds = lock }
+end
+
+-- Phase 2 (#606): score the strike from server elapsed time and
+-- roll. A strike arriving after the window still completes the roll
+-- exactly once, as a no-bonus MISS (timeout). Striking with no
+-- pending slider (never started, already struck, or timed out and
+-- completed by the server) is rejected and grants nothing.
+function RollCore.strikeRoll(
+	state: PlayerState,
+	gate: Gate,
+	requestValid: boolean,
+	randoms: { tier: number, body: number, mutation: number },
+	now: number,
+	loaded: boolean?
+): AttemptResult
+	local rejected = invokeGate(state, gate, requestValid, now, loaded)
+	if rejected ~= nil then
+		return rejected
+	end
+	local pending = gate.pending
+	if pending == nil then
+		return { ok = false, error = "NoPendingRoll", cooldownSeconds = lockRemaining(state, gate, now) }
+	end
+	if now > pending.expiresAt then
+		return completeRoll(state, gate, randoms, "MISS", 0, now)
+	end
+	local scored = ForgeMath.evaluateStrike(now - pending.startedAt, pending.zoneCenter)
+	return completeRoll(state, gate, randoms, scored.grade, scored.luckBonusPoints, now)
+end
+
+-- Timeout backstop (#606), driven by RollService when the slider
+-- window expires: completes the pending roll as a no-bonus strike
+-- exactly once, so an idle-but-connected player still gets their
+-- roll. Not an invoke: no rate limit, and a slider that is not yet
+-- expired (or already completed) is left untouched.
+function RollCore.completeExpiredRoll(
+	state: PlayerState,
+	gate: Gate,
+	randoms: { tier: number, body: number, mutation: number },
+	now: number
+): AttemptResult
+	local pending = gate.pending
+	if pending == nil then
+		return { ok = false, error = "NoPendingRoll", cooldownSeconds = lockRemaining(state, gate, now) }
+	end
+	if now < pending.expiresAt then
+		return { ok = false, error = "RollInProgress", cooldownSeconds = lockRemaining(state, gate, now) }
+	end
+	return completeRoll(state, gate, randoms, "MISS", 0, now)
 end
 
 return RollCore

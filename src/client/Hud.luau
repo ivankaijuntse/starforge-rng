@@ -29,6 +29,17 @@ export type HudRefs = {
 	revealStroke: UIStroke,
 	statusLabel: TextLabel,
 	rollButton: TextButton,
+	-- Timing-slider forge panel (#606): vertical slider with green
+	-- zone + marker on the left, anvil/hammer/planet on the right,
+	-- feedback + tier labels inside the panel frame (#604 pattern).
+	forgePanel: Frame,
+	forgeGreenZone: Frame,
+	forgeMarker: Frame,
+	forgePlanet: Frame,
+	forgeHammer: Frame,
+	forgeFeedbackLabel: TextLabel,
+	forgeTierLabel: TextLabel,
+	forgeStrikeButton: TextButton,
 }
 
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -228,6 +239,140 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	corner.Parent = rollButton
 	outline(rollButton, 4)
 
+	-- Timing-slider forge panel (#606): shown while a roll's slider
+	-- runs and during the anvil reveal. Every child is positioned by
+	-- scale inside this frame (text wraps/scales via label(), #604),
+	-- so nothing drifts outside the box at any aspect. The marker
+	-- oscillates up/down the left track past the green zone; the
+	-- planet sits on the anvil and transforms tier by tier as the
+	-- hammer strikes. Code-built primitives only, no copied assets.
+	local forgePanel = Instance.new("Frame")
+	forgePanel.Name = "ForgePanel"
+	forgePanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	forgePanel.Position = UDim2.fromScale(0.5, 0.42)
+	forgePanel.Size = UDim2.fromScale(0.44, 0.36)
+	forgePanel.BackgroundColor3 = color(Theme.CounterDark)
+	forgePanel.BackgroundTransparency = 0.1
+	forgePanel.BorderSizePixel = 0
+	forgePanel.ClipsDescendants = true
+	forgePanel.Visible = false
+	forgePanel.ZIndex = 4
+	forgePanel.Parent = screenGui
+	local forgeCorner = Instance.new("UICorner")
+	forgeCorner.CornerRadius = UDim.new(0, 14)
+	forgeCorner.Parent = forgePanel
+	outline(forgePanel, 3)
+
+	local function forgePart(
+		name: string,
+		position: UDim2,
+		size: UDim2,
+		partColor: Color3,
+		zIndex: number
+	): Frame
+		local part = Instance.new("Frame")
+		part.Name = name
+		part.AnchorPoint = Vector2.new(0.5, 0.5)
+		part.Position = position
+		part.Size = size
+		part.BackgroundColor3 = partColor
+		part.BorderSizePixel = 0
+		part.ZIndex = zIndex
+		part.Parent = forgePanel
+		return part
+	end
+
+	-- Vertical slider track + green zone + marker (controller sets
+	-- the zone band and marker height from the server slider).
+	local forgeTrack = forgePart(
+		"SliderTrack",
+		UDim2.fromScale(0.1, 0.56),
+		UDim2.fromScale(0.06, 0.74),
+		Color3.fromRGB(40, 40, 52),
+		5
+	)
+	local trackCorner = Instance.new("UICorner")
+	trackCorner.CornerRadius = UDim.new(0.5, 0)
+	trackCorner.Parent = forgeTrack
+	local forgeGreenZone = Instance.new("Frame")
+	forgeGreenZone.Name = "GreenZone"
+	forgeGreenZone.AnchorPoint = Vector2.new(0.5, 0.5)
+	forgeGreenZone.Position = UDim2.fromScale(0.5, 0.5)
+	forgeGreenZone.Size = UDim2.fromScale(1, 0.18)
+	forgeGreenZone.BackgroundColor3 = Color3.fromRGB(60, 220, 90)
+	forgeGreenZone.BackgroundTransparency = 0.25
+	forgeGreenZone.BorderSizePixel = 0
+	forgeGreenZone.ZIndex = 6
+	forgeGreenZone.Parent = forgeTrack
+	local forgeMarker = Instance.new("Frame")
+	forgeMarker.Name = "Marker"
+	forgeMarker.AnchorPoint = Vector2.new(0.5, 0.5)
+	forgeMarker.Position = UDim2.fromScale(0.5, 1)
+	forgeMarker.Size = UDim2.new(1.9, 0, 0, 6)
+	forgeMarker.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	forgeMarker.BorderSizePixel = 0
+	forgeMarker.ZIndex = 7
+	forgeMarker.Parent = forgeTrack
+	outline(forgeMarker, 1)
+
+	-- Anvil (top plate, stem, base) with the planet resting on it.
+	forgePart("AnvilBase", UDim2.fromScale(0.56, 0.82), UDim2.fromScale(0.34, 0.07), Color3.fromRGB(90, 95, 110), 5)
+	forgePart("AnvilStem", UDim2.fromScale(0.56, 0.76), UDim2.fromScale(0.12, 0.08), Color3.fromRGB(70, 75, 90), 5)
+	forgePart("AnvilTop", UDim2.fromScale(0.56, 0.71), UDim2.fromScale(0.44, 0.06), Color3.fromRGB(120, 128, 145), 5)
+	local forgePlanet = forgePart(
+		"Planet",
+		UDim2.fromScale(0.56, 0.56),
+		UDim2.fromOffset(52, 52),
+		Color3.fromRGB(168, 158, 145),
+		6
+	)
+	local planetCorner = Instance.new("UICorner")
+	planetCorner.CornerRadius = UDim.new(0.5, 0)
+	planetCorner.Parent = forgePlanet
+	outline(forgePlanet, 2)
+
+	-- Hammer: handle frame the controller swings (Rotation tween),
+	-- head across its top. Pivot is the handle centre.
+	local forgeHammer = forgePart(
+		"Hammer",
+		UDim2.fromScale(0.84, 0.5),
+		UDim2.fromOffset(14, 96),
+		Color3.fromRGB(150, 105, 60),
+		7
+	)
+	forgeHammer.Rotation = -35
+	local hammerHead = Instance.new("Frame")
+	hammerHead.Name = "HammerHead"
+	hammerHead.AnchorPoint = Vector2.new(0.5, 0.5)
+	hammerHead.Position = UDim2.fromScale(0.5, 0.02)
+	hammerHead.Size = UDim2.fromOffset(58, 24)
+	hammerHead.BackgroundColor3 = Color3.fromRGB(140, 148, 165)
+	hammerHead.BorderSizePixel = 0
+	hammerHead.ZIndex = 7
+	hammerHead.Parent = forgeHammer
+	outline(hammerHead, 2)
+
+	local forgeFeedbackLabel =
+		label(forgePanel, "ForgeFeedback", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.96, 0.16), 24)
+	forgeFeedbackLabel.Text = "Strike the green zone!"
+	forgeFeedbackLabel.ZIndex = 8
+	local forgeTierLabel =
+		label(forgePanel, "ForgeTier", UDim2.fromScale(0.56, 0.93), UDim2.fromScale(0.72, 0.12), 20)
+	forgeTierLabel.Text = ""
+	forgeTierLabel.ZIndex = 8
+
+	-- Whole-panel strike target (click/tap); space is wired in the
+	-- controller. Transparent, above the art, below the labels' text
+	-- visually since it draws nothing.
+	local forgeStrikeButton = Instance.new("TextButton")
+	forgeStrikeButton.Name = "StrikeButton"
+	forgeStrikeButton.Size = UDim2.fromScale(1, 1)
+	forgeStrikeButton.BackgroundTransparency = 1
+	forgeStrikeButton.Text = ""
+	forgeStrikeButton.AutoButtonColor = false
+	forgeStrikeButton.ZIndex = 9
+	forgeStrikeButton.Parent = forgePanel
+
 	-- Welcome Back modal (#525 visuals + #526 session payload,
 	-- unified #535): purple header, exact server offline math for
 	-- earnings already credited, CLAIM dismisses (never re-grants,
@@ -298,6 +443,14 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 		revealStroke = revealStroke,
 		statusLabel = statusLabel,
 		rollButton = rollButton,
+		forgePanel = forgePanel,
+		forgeGreenZone = forgeGreenZone,
+		forgeMarker = forgeMarker,
+		forgePlanet = forgePlanet,
+		forgeHammer = forgeHammer,
+		forgeFeedbackLabel = forgeFeedbackLabel,
+		forgeTierLabel = forgeTierLabel,
+		forgeStrikeButton = forgeStrikeButton,
 	}
 end
 

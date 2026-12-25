@@ -11,8 +11,8 @@
   No wally/packages until a dependency is actually needed.
 - Rojo tree: `src/server` -> `ServerScriptService/Server` (script),
   `src/client` -> `StarterPlayerScripts/Client` (LocalScript),
-  `src/shared` -> `ReplicatedStorage` (modules at root: Config, Odds,
-  PlotLayout, RarityData, Remotes, Types). The HUD controller/modules
+  `src/shared` -> `ReplicatedStorage` (modules at root: Config,
+  ForgeMath, Odds, PlotLayout, RarityData, Remotes, Types). The HUD controller/modules
   live in `src/client` (StarterPlayerScripts, persistent across respawn;
   code-generated UI parented to PlayerGui at runtime,
   ResetOnSpawn = false).
@@ -274,10 +274,33 @@
   replace weakest only when strictly beaten), duplicate salvage
   (15x Common-Rare / 3x Epic+ body income x rolled mutation) + Epic+
   Star Shards, better-mutation upgrade in place (never downgrade).
-  `attemptRoll` gates in order: loaded check, 20 invokes/sec rate
-  limit, request shape (`Types.isEmptyRequest`; client
-  rarities/amounts rejected), cooldown; rejections never mutate state
-  or consume the cooldown. Every rolled mutation (including None) is
+  Timing-slider forge roll (#606): two-phase `beginRoll`/`strikeRoll`
+  over `StarforgeRoll` (`Types.isRollRequest` exact `{action}` shape;
+  client positions/accuracies/rarities/amounts rejected). Begin
+  server-draws the green-zone centre (`ForgeMath.zoneCenterFor`,
+  [0.15, 0.85]) and stamps the start; strike scores the marker from
+  server elapsed time (`ForgeMath.evaluateStrike`: 1.8s triangle-wave
+  period, green half-width 0.09, +5 luck at centre scaling to 0 at
+  the edge, 0/no-penalty outside, PERFECT/GREAT/GOOD/MISS, 0.12s
+  latency tolerance) and grants exactly once at strike time, before
+  the client anvil reveal (one strike per tier Common->final,
+  0.45s/strike capped 3.6s total; `ForgeMath.tierSequence`/
+  `animationSeconds`), so disconnect/reset mid-animation can neither
+  lose nor duplicate the grant (StateSync push + DataService
+  autosave/save-on-leave). Post-roll lock = max(cooldown, animation),
+  enforced server-side. A 6s window timeout completes as a no-bonus
+  MISS exactly once (late strike, or RollService's
+  `completeExpiredRoll` backstop); disconnecting before the strike
+  abandons the pending slider with nothing granted. Both phases gate
+  in order: loaded check, 20 invokes/sec rate limit, request shape;
+  rejections never mutate state, consume the cooldown, or touch a
+  pending slider. Client: `Hud` forge panel (vertical slider/green
+  zone/marker, anvil/hammer/planet primitives, feedback+tier labels
+  inside the frame, #604) + `HudController` strike input
+  (panel click/tap or space) and tier-by-tier animation ending in
+  the existing `showReveal`. Pinned in `tests/forge.spec.luau`,
+  `tests/roll.spec.luau`, `tests/exploit.spec.luau`,
+  `tests/contracts.spec.luau`. Every rolled mutation (including None) is
   recorded in `mutationDiscoveries`, so the Mutation Index can reach
   5/5. Wiring (Roblox only; `script` is nil under Lune) creates only
   `StarforgeRoll` and get-or-creates the shared `StarforgeGetState` +
@@ -405,18 +428,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #521, muse-builder-1): genre research doc
-  `docs/research/steal-chop-snipe-genre-teardown.md` -- public-source
-  teardown of Steal An Egg, Chop a Tree and Grow an Egg, and Snipe For
-  Animals (world layout, UI, loop, monetization, apparent tooling;
-  no game joined, nothing copied), mapped to Starforge as
-  adopt/adapt/reject with a suggested task order. Headline: add a
-  visible next-goal bar, staged reveal beats, Index set rewards,
-  daily bounties, and clock-aligned events; refuse paid random
-  items, PvP stealing, hatch timers, and template kits per DESIGN
-  pillars. Flags the #497 hidden-pity/exaggerated-odds tension with
-  the genre's disclosed-odds boards as an owner decision. Docs only;
-  Config.Version 0.2.0 -> 0.2.1 (patch).
 - 2026-12-24 (agent-board #522, muse-builder-2): NEXT-goal bar,
   genre teardown (`docs/research/steal-chop-snipe-genre-teardown.md`,
   #521) suggested step 1 (HUD only, no economy/remote change) --
@@ -640,3 +651,27 @@ the same PR.
   (patch). Tier B (save schema + DM economy). Studio playtest owed:
   ROLL only, no AUTO, version v0.7.3 bottom-right. Oldest Recent
   work entry (#519) archived verbatim per the cap.
+- 2026-12-25 (agent-board #606, muse-builder-2): timing-slider
+  forge roll (owner correction: it IS a timing minigame; sequenced
+  after #604 HUD containment and #607 auto-roll removal, resumed on
+  #607/PR #40 merge 28ea205) -- ROLL starts a server-owned vertical
+  slider (1.8s up/down period, green zone half-width 0.09, centre
+  server-drawn in [0.15, 0.85], 6s window); strike by panel
+  click/tap or space is scored server-side from elapsed time with
+  0.12s latency tolerance (client position/accuracy fields rejected
+  by `Types.isRollRequest`), granting +5 one-roll luck at the centre
+  scaling to 0 at the zone edge, no penalty outside, with
+  PERFECT/GREAT/GOOD/MISS feedback; timeout completes exactly once
+  as a no-bonus MISS (late strike or server backstop). Grant lands
+  at strike time, then the anvil strikes the planet Common->final
+  tier (strikes = tier index + 1, 0.45s/strike, 3.6s cap) with
+  hammer swing + tier colour/size/label per strike, ending in the
+  existing reveal; server lock = max(cooldown, animation). New
+  pure `src/shared/ForgeMath.luau`; `RollCore.beginRoll/strikeRoll/
+  completeExpiredRoll` replace `attemptRoll`; Hud forge panel
+  (#604 containment). Config.Version 0.7.3 -> 0.8.0 (minor,
+  feature). Tier B (remote contract + RNG/luck outcome logic).
+  Studio playtest owed: slider feel/zone readability, per-tier
+  anvil sequence, version v0.8.0 bottom-right (no Studio here); CI
+  is the check. Oldest Recent work entry (#521) archived verbatim
+  per the ~15 cap.

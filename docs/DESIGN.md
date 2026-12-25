@@ -173,6 +173,26 @@ Server enforces cooldown per player. Rolling is manual only
 (agent-board #607 removed the auto-roll toggle/unlock/node/pass);
 no offline rolls, ever.
 
+**Timing-slider forge roll (agent-board #606, owner correction
+2026-12-25):** pressing ROLL starts a server-owned slider whose
+marker oscillates up and down (1.8s full cycle) past a green zone
+(half-width 0.09 of the track, centre server-drawn in [0.15, 0.85]);
+the player strikes (click/tap/space) within a 6s window. The server
+computes the marker position from its own elapsed time when the
+strike arrives (0.12s latency tolerance; a client-reported position
+is rejected by the exact-shape validator) and grants a one-roll luck
+bonus: +5 Luck Points at the zone centre, scaling linearly to 0 at
+the zone edge, 0 outside with no penalty below base luck
+(PERFECT <= 0.02, GREAT <= 0.05, GOOD inside the zone, else MISS).
+The bonus feeds the section 3 luck formula for that roll only; the
+40-point cap still applies, and it is free skill — never sold. A
+window timeout completes the roll exactly once as a no-bonus strike.
+After the strike, the anvil animation strikes the planet once per
+tier from Common up to the rolled tier (strikes = tier index + 1) at
+0.45s per strike, capped at 3.6s total; the grant is applied at
+strike time (animation is reveal-only) and rolling stays locked for
+the longer of the cooldown and the animation.
+
 ## 7. Index
 
 30 bodies; discovered = owned at any mutation. Index UI: silhouette + "???"
