@@ -305,28 +305,28 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
+-- Validate the whole payload shape (#586) before rendering any of it:
+-- a malformed push is ignored, never partially applied.
 local function applySync(sync: any)
-	if typeof(sync) ~= "table" or typeof(sync.state) ~= "table" or typeof(sync.revision) ~= "number" then
+	if not Types.isStateSync(sync) then
 		return
 	end
-	if sync.state.version ~= Types.SchemaVersion then
-		return
-	end
-	if sync.revision < latestRevision then
+	local payload = sync :: Types.StateSync
+	if payload.revision < latestRevision then
 		return -- stale push; a newer response already rendered
 	end
-	latestRevision = sync.revision
-	local state = sync.state :: PlayerState
-	local selected = OrbitSelection.select(state, Config.Bodies, Config.RarityTiers, Config.MaxRenderedBodiesPerPlot)
+	latestRevision = payload.revision
+	local selected =
+		OrbitSelection.select(payload.state, Config.Bodies, Config.RarityTiers, Config.MaxRenderedBodiesPerPlot)
 	-- Signature guard (#582): balance-only pushes (the 1s economy
 	-- tick) select the same bodies; skip the full instance rebuild
 	-- unless the selection, mutation, order, or quality changed.
-	local signature = OrbitSelection.signature(selected, state.settings.quality)
+	local signature = OrbitSelection.signature(selected, payload.state.settings.quality)
 	if signature == lastSignature then
 		return
 	end
 	lastSignature = signature
-	render(state, selected)
+	render(payload.state, selected)
 end
 
 -- Bind GetState/StateSync when the server creates them (later tasks);
