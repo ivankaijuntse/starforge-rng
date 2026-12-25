@@ -122,6 +122,15 @@
   neutral spawn pad (neutral so it stays eligible without teams), waits
   for the character to enter Workspace before teleporting it to the
   plot, and destroys the model / frees the slot on leave.
+  World sign text (#605) is anchored to its board: BEST PULL /
+  TOP MONEY and SELL/FUSE signs are SurfaceGuis on the board
+  part's own faces (heading band above entry band, geometry pure
+  in `PlotLayout.LeaderboardBoard`/`StationSignBoard`, pixels per
+  stud capped), and the owner nameplate is a stud-sized,
+  distance-capped BillboardGui adorning the forge core -- no
+  pixel-sized billboards, so sign text scales with distance and
+  does not overlap from spawn (`tests/plot.spec.luau` pins the
+  geometry).
 - Orbit display (T10): `src/client/OrbitRenderer.client.luau` renders
   server state only (GetState/StateSync, bound when handlers land);
   visual params come from `src/shared/RarityData.luau` so renderer and
@@ -397,15 +406,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #495, muse-builder-3): version label --
-  `Config.Version` (`"0.1.0"`) is the single version constant, shown as
-  small `v<version>` text in the bottom-right corner by the new
-  standalone `src/client/VersionLabel.client.luau` (own ScreenGui,
-  ResetOnSpawn = false, stale copies destroyed; HUD files untouched).
-  AGENTS.md now requires bumping `Config.Version` in the same PR as
-  every merged change (patch = fixes, minor = features);
-  `tests/config.spec.luau` pins the semver shape. Studio playtest for
-  corner placement still owed, no Studio in this environment.
 - 2026-12-24 (agent-board #498, muse-builder-3): model/graphics restyle
   after the Roblox RNG genre (Sol's RNG etc. as language reference only;
   no copied assets, original code-generated primitives, no flashing) --
@@ -608,3 +608,22 @@ the same PR.
   remote / economy). Studio playtest owed (no Studio here); CI is
   the check. Oldest two Recent work entries (#496/#497) archived
   verbatim per the ~15 cap.
+- 2026-12-25 (agent-board #605, muse-builder-1): world board
+  sign anchoring (owner v0.7.0 screenshot) -- BEST PULL / TOP
+  MONEY headings+entries and SELL/FUSE "coming soon" text were
+  pixel-sized BillboardGuis (constant screen size), so they
+  overlapped each other and the owner sign from spawn. Now each
+  sign is a SurfaceGui on its board part's own faces (leaderboard
+  panels moved to x +/-17, 13x7; new SELL/FUSE sign boards on
+  posts above the counters, both faces), heading and entry in
+  disjoint bands, pixels-per-stud capped at 50; owner nameplate
+  is stud-sized (11x2.2, MaxDistance 120) adorning the forge
+  core. Geometry pure in `PlotLayout` sign tables, pinned in
+  `tests/plot.spec.luau` (boards inside plot, gaps, spawn-view
+  nameplate cone clear of leaderboard inner edges). No economy/
+  odds/HUD/roll changes. Config.Version 0.7.0 -> 0.7.2 (patch;
+  0.7.1 is #604/PR #38, assumed merged first -- integrator
+  renumbers if this merges first). Tier A. Studio playtest owed
+  (spawn view: each sign on its board, no overlap; no Studio
+  here); CI is the check. Oldest Recent work entry (#495)
+  archived verbatim per the ~15 cap.

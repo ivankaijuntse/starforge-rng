@@ -84,25 +84,40 @@ local function buildOrbitRing(model: Model, center: { x: number, z: number }, ri
 	end
 end
 
--- Chunky sign label (#525): big outlined text on a billboard.
-local function signLabel(parent: Instance, text: string, size: UDim2, offsetY: number, color: Color3): TextLabel
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Sign"
-	billboard.Size = size
-	billboard.StudsOffset = Vector3.new(0, offsetY, 0)
-	billboard.MaxDistance = 160
-	billboard.AlwaysOnTop = false
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0
-	label.Font = Enum.Font.LuckiestGuy
-	label.TextScaled = true
-	label.Parent = billboard
-	billboard.Parent = parent
-	return label
+-- Board sign text (#605): a SurfaceGui on the board part's own
+-- face, sized relative to the part (PlotLayout sign geometry), so
+-- text sits on its board and scales with distance instead of
+-- floating at a constant pixel size over neighbouring signs.
+-- Heading and entry get disjoint bands of the face; returns the
+-- entry label so callers can refresh the entry without ever
+-- re-rendering (or overlapping) the heading.
+local function boardSign(part: Part, face: Enum.NormalId, heading: string, entry: string, accent: Color3): TextLabel
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Sign"
+	gui.Adornee = part
+	gui.Face = face
+	gui.PixelsPerStud = PlotLayout.SignPixelsPerStud
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	local function band(text: string, topScale: number, heightScale: number): TextLabel
+		local label = Instance.new("TextLabel")
+		label.Position = UDim2.fromScale(0.04, topScale)
+		label.Size = UDim2.fromScale(0.92, heightScale)
+		label.BackgroundTransparency = 1
+		label.Text = text
+		label.TextColor3 = accent
+		label.TextStrokeTransparency = 0
+		label.Font = Enum.Font.LuckiestGuy
+		label.TextScaled = true
+		label.TextWrapped = true
+		label.Parent = gui
+		return label
+	end
+	local headingFraction = PlotLayout.SignHeadingFraction
+	band(heading, 0.02, headingFraction - 0.02)
+	local entryLabel = band(entry, headingFraction, 1 - headingFraction - 0.02)
+	gui.Parent = part
+	return entryLabel
 end
 
 -- Checker-grass floor with chunky studs (#525): 8x8 alternating
@@ -232,7 +247,30 @@ local function buildStation(model: Model, name: string, cx: number, cz: number, 
 		Enum.Material.Neon
 	)
 	top.Parent = model
-	signLabel(counter, name .. "\ncoming soon", UDim2.fromOffset(240, 90), 5.5, accent)
+	-- Sign board on posts above the counter (#605): the text is a
+	-- SurfaceGui on this board's faces (both sides, so it reads from
+	-- the pen approach and from spawn), never floating beside the pad.
+	local sign = PlotLayout.StationSignBoard
+	for _, postX in ipairs({ cx - sign.widthStuds / 2 + 0.8, cx + sign.widthStuds / 2 - 0.8 }) do
+		local post = makePart(
+			name .. "SignPost",
+			Vector3.new(0.5, sign.centerHeightStuds, 0.5),
+			CFrame.new(postX, baseTopY + sign.centerHeightStuds / 2, cz + 3),
+			FENCE_WOOD,
+			Enum.Material.Wood
+		)
+		post.Parent = model
+	end
+	local signBoard = makePart(
+		name .. "SignBoard",
+		Vector3.new(sign.widthStuds, sign.heightStuds, 0.4),
+		CFrame.new(cx, baseTopY + sign.centerHeightStuds, cz + 3),
+		Color3.fromRGB(24, 22, 44),
+		Enum.Material.SmoothPlastic
+	)
+	signBoard.Parent = model
+	boardSign(signBoard, Enum.NormalId.Front, name, "coming soon", accent)
+	boardSign(signBoard, Enum.NormalId.Back, name, "coming soon", accent)
 	buildFencePen(model, cx, cz, baseTopY)
 end
 
@@ -240,17 +278,18 @@ end
 -- and TOP MONEY (lifetime Stardust), from the owner's real server
 -- state, refreshed while the plot exists. Not a global ranking.
 local function buildLeaderboards(model: Model, player: Player, center: { x: number, z: number }, baseTopY: number)
-	local labels: { [string]: TextLabel } = {}
+	local labels: { [string]: { TextLabel } } = {}
+	local sign = PlotLayout.LeaderboardBoard
 	for _, board in ipairs({
-		{ key = "best", title = "BEST PULL", x = center.x - 15, accent = Color3.fromRGB(255, 196, 40) },
-		{ key = "money", title = "TOP MONEY", x = center.x + 15, accent = Color3.fromRGB(46, 204, 84) },
+		{ key = "best", title = "BEST PULL", x = center.x - sign.centerOffsetX, accent = Color3.fromRGB(255, 196, 40) },
+		{ key = "money", title = "TOP MONEY", x = center.x + sign.centerOffsetX, accent = Color3.fromRGB(46, 204, 84) },
 	}) do
-		local z = center.z - 23
-		for _, postX in ipairs({ board.x - 4.5, board.x + 4.5 }) do
+		local z = center.z + sign.zOffsetStuds
+		for _, postX in ipairs({ board.x - sign.widthStuds / 2 + 1.5, board.x + sign.widthStuds / 2 - 1.5 }) do
 			local post = makePart(
 				"LeaderboardPost",
-				Vector3.new(0.8, 7, 0.8),
-				CFrame.new(postX, baseTopY + 3.5, z),
+				Vector3.new(0.8, sign.centerHeightStuds, 0.8),
+				CFrame.new(postX, baseTopY + sign.centerHeightStuds / 2, z),
 				FENCE_WOOD,
 				Enum.Material.Wood
 			)
@@ -258,13 +297,18 @@ local function buildLeaderboards(model: Model, player: Player, center: { x: numb
 		end
 		local panel = makePart(
 			"Leaderboard" .. board.title,
-			Vector3.new(12, 6.5, 0.6),
-			CFrame.new(board.x, baseTopY + 8, z),
+			Vector3.new(sign.widthStuds, sign.heightStuds, 0.6),
+			CFrame.new(board.x, baseTopY + sign.centerHeightStuds, z),
 			Color3.fromRGB(24, 22, 44),
 			Enum.Material.SmoothPlastic
 		)
 		panel.Parent = model
-		labels[board.key] = signLabel(panel, board.title .. "\n-", UDim2.fromOffset(300, 150), 0, board.accent)
+		-- Text on the panel's own faces (#605), heading band above
+		-- entry band; both faces so it reads from either side.
+		labels[board.key] = {
+			boardSign(panel, Enum.NormalId.Back, board.title, "-", board.accent),
+			boardSign(panel, Enum.NormalId.Front, board.title, "-", board.accent),
+		}
 	end
 	-- Gate on destruction, not Parent: buildPlot parents the model only
 	-- after buildLeaderboards returns, so task.spawn resuming here would
@@ -293,11 +337,17 @@ local function buildLeaderboards(model: Model, player: Player, center: { x: numb
 						end
 					end
 				end
-				labels.best.Text = if bestName ~= nil
-					then string.format("BEST PULL\n%s\n%s", bestName, bestTierName)
-					else "BEST PULL\nno pulls yet"
-				labels.money.Text =
-					string.format("TOP MONEY\n%s Stardust", string.format("%.0f", state.lifetime.stardustAllTime))
+				local bestEntry = if bestName ~= nil
+					then string.format("%s\n%s", bestName, bestTierName)
+					else "no pulls yet"
+				local moneyEntry =
+					string.format("%s Stardust", string.format("%.0f", state.lifetime.stardustAllTime))
+				for _, label in ipairs(labels.best) do
+					label.Text = bestEntry
+				end
+				for _, label in ipairs(labels.money) do
+					label.Text = moneyEntry
+				end
 			end
 			task.wait(5)
 		end
@@ -450,11 +500,16 @@ local function buildPlot(player: Player, slotIndex: number): Model
 		buildOrbitRing(model, center, ringIndex)
 	end
 
-	-- Owner nameplate floating over the forge.
+	-- Owner nameplate over the forge (#605): stud-sized (scale, not
+	-- pixel offset) and adorning the core, so it shrinks with
+	-- distance like the boards instead of covering them from spawn.
+	local nameplate = PlotLayout.Nameplate
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Nameplate"
-	billboard.Size = UDim2.fromOffset(220, 44)
-	billboard.StudsOffset = Vector3.new(0, 6, 0)
+	billboard.Adornee = core
+	billboard.Size = UDim2.fromScale(nameplate.widthStuds, nameplate.heightStuds)
+	billboard.StudsOffset = Vector3.new(0, nameplate.offsetYStuds, 0)
+	billboard.MaxDistance = nameplate.maxDistanceStuds
 	billboard.AlwaysOnTop = false
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -464,6 +519,7 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	label.TextStrokeTransparency = 0.2
 	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
+	label.TextWrapped = true
 	label.Parent = billboard
 	billboard.Parent = core
 

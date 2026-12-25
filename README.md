@@ -85,7 +85,9 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
 - **World/art (#498/#525):** the Roblox RNG genre language in original
   code-generated primitives only — bright per-rarity accent colors,
   checker-grass plots with studs, cliff walls, fenced Sell/Fuse station
-  pens (coming soon), BEST PULL / TOP MONEY owner boards.
+  pens (coming soon), BEST PULL / TOP MONEY owner boards. Board
+  text is anchored to each board's own face, so signs stay on
+  their boards and do not overlap from spawn.
 - **Version:** `Config.Version`, bumped with every merged change, shows
   in the bottom-right corner.
 
