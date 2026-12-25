@@ -2,8 +2,10 @@
 
 A Roblox RNG collection game: every roll creates a star, rare rolls create
 black holes, and your best bodies orbit your plot where other players can
-see them. Free core rolls always — no paid rolls, luck, or pity — with odds
-disclosed in-game at all times.
+see them. Free core rolls always — no paid rolls, luck, or pity — with the true
+base and effective odds disclosed in the odds panel/Index at all times
+(pity counters are hidden; the Rare+ reveal "1 in X" is
+presentation-exaggerated 10x rarer than the true base odds).
 
 Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
 (agent-board #406). Build plan and task breakdown: agent-board #407/#408.
@@ -24,9 +26,11 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   labels. The orbit centre is still a first-spawn fixture until wired
   to the assigned plot.
 - **HUD (T11):** Stardust, luck points (pity counters are hidden; the
-  pity mechanic still runs server-side), base -> effective odds from
-  the shared odds math (summing to exactly 100.0000%), a roll button
-  with a tier-scaled reveal (Rare+ reveals also show "1 in X" odds), a
+  pity mechanic still runs server-side and feeds the effective odds),
+  base -> effective true odds from the shared odds math (summing to
+  exactly 100.0000%) in the odds panel/Index, a roll button with a
+  tier-scaled reveal (Rare+ reveals also show "1 in X" odds,
+  presentation-exaggerated 10x rarer than the true base odds), a
   NEXT-goal bar, and chunky genre UI (left-rail Shop/Index modals,
   bottom-left counters, bottom-right friend-boost + version labels).
 - **Auto-Roll (#496):** a toggle beside the roll button, unlocked free

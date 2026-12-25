@@ -365,3 +365,18 @@ to the next month's archive) in the same PR.
   envelope round-trip, both caps, and corrupt-currency defaults.
   Tier B (save-parsing); Studio playtest still owed, no Studio in
   this environment.
+- 2026-12-24 (agent-board #485, muse-builder-3): client polish pass,
+  code-only, no server/Config changes -- reveal feel scales with tier
+  (`HudMath.revealProfile`: Common-Rare quick/small/no backdrop,
+  Epic/Legendary/Mythic+ progressively bigger pop, longer hold,
+  tier-tinted backdrop, then a generation-guarded fade so a stale
+  fade never clears a newer roll); orbit layout is pure in
+  `OrbitSelection.orbitSlot` (bodies alternate rings, phases evenly
+  spaced within each ring, outer ring half-step offset and slower by
+  sqrt(radius), shallow per-ring heights, gentle per-body bob;
+  PointLight range/brightness scale with tier rank); HUD readability
+  (dark semi-transparent backdrops behind the top bar and odds panel,
+  stronger text stroke 0.3 in Hud/Panels, pity/odds/status text +1).
+  `tests/hud.spec.luau` + `tests/orbit.spec.luau` pin the reveal bands
+  and orbit spacing/speed. Studio playtest for feel still owed, no
+  Studio in this environment.
