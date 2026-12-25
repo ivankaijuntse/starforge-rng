@@ -122,7 +122,7 @@ local mutations: { MutationConfig } = {
 
 -- Upgrade tracks (#406 section 6). Cost of level L is
 -- baseCost * costGrowth^(L-1), except OrbitSlots which lists explicit costs
--- for slots 7-12. Auto-Roll unlocks free at 250 lifetime rolls.
+-- for slots 7-12. Rolling is manual only (agent-board #607).
 local upgradeTracks: { UpgradeTrackConfig } = {
 	{ id = "RollSpeed", maxLevel = 10, baseCost = 400, costGrowth = 5 },
 	{ id = "Telescope", maxLevel = 20, baseCost = 500, costGrowth = 4 },
@@ -130,11 +130,10 @@ local upgradeTracks: { UpgradeTrackConfig } = {
 	{ id = "OrbitSlots", maxLevel = 6, explicitCosts = { 2_000, 15_000, 120_000, 1_000_000, 8_000_000, 60_000_000 } },
 }
 
--- Dark Matter tree (#406 section 8); total cost 20 DM.
+-- Dark Matter tree (#406 section 8); total cost 18 DM.
 local dmTree: { DmTreeNodeConfig } = {
 	{ id = "StartSlots8", cost = 1, maxRank = 1, description = "Start with 8 slots" },
 	{ id = "LuckPlus2", cost = 2, maxRank = 2, description = "+2 Luck Points" },
-	{ id = "AutoRollStart", cost = 2, maxRank = 1, description = "Auto-Roll from roll 1" },
 	{ id = "EpicPity40", cost = 3, maxRank = 1, description = "Epic hard pity 50 to 40" },
 	{ id = "ForgeStart3", cost = 3, maxRank = 1, description = "Forge starts at level 3" },
 	{ id = "OfflineCap16h", cost = 2, maxRank = 1, description = "Offline cap 4h to 16h" },
@@ -144,7 +143,6 @@ local dmTree: { DmTreeNodeConfig } = {
 -- Monetization (#406 section 9): deterministic items only, suggested prices
 -- (owner sets final Robux prices). None of these changes rarity odds.
 local monetization: { MonetizationConfig } = {
-	{ id = "AutoRollPass", name = "Auto-Roll Pass", priceRobux = 299 },
 	{ id = "PlusTwoOrbitSlots", name = "+2 Orbit Slots", priceRobux = 399 },
 	{ id = "DoubleStardust", name = "x2 Stardust", priceRobux = 499 },
 	{ id = "OfflineVault", name = "Offline Vault", priceRobux = 199 },
@@ -167,7 +165,7 @@ local Config = {
 	-- Single version constant (agent-board #495), shown bottom-right by
 	-- src/client/VersionLabel.client.luau. Bump this on every merged
 	-- change (see AGENTS.md): patch for fixes, minor for features.
-	Version = "0.7.2",
+	Version = "0.7.3",
 
 	RarityTiers = rarityTiers,
 	Bodies = bodies,
@@ -183,7 +181,6 @@ local Config = {
 	StartingOrbitSlots = 6,
 	MaxFreeOrbitSlots = 12,
 	MaxOrbitSlotsWithPass = 14,
-	AutoRollUnlockLifetimeRolls = 250,
 	-- Tuned 1.15 -> 1.12 by the #484 balance sim (appendix): with Index
 	-- luck included, shipped pacing beat the #406 targets (first prestige
 	-- 40.6m vs 48m); 1.12 + IndexMilestoneLuckPoints 1 lands at 48.3m.
