@@ -90,6 +90,9 @@ export type ErrorCode =
 	"Cooldown"
 	| "InsufficientStardust"
 	| "InsufficientDarkMatter"
+	| "InsufficientShards"
+	| "AlreadyOwned"
+	| "NotCraftable"
 	| "MaxLevel"
 	| "PrestigeLocked"
 	| "InvalidRequest"
@@ -148,6 +151,24 @@ export type DmTreePurchaseResponse = {
 	node: DmTreeNode?,
 	newRank: number?,
 	costPaid: number?,
+	state: PlayerState?,
+	serverTime: number,
+}
+
+-- Shard crafting (agent-board #585, DESIGN section 5): the client
+-- names a chosen missing body only; the server looks up its tier and
+-- craft cost in Config and checks ownership/shards from its own
+-- state. Costs confirmed by owner (#574 item 3b); Event Horizon and
+-- Common-Rare bodies have no craft cost and are not craftable.
+export type CraftRequest = {
+	bodyId: string,
+}
+export type CraftResponse = {
+	ok: boolean,
+	error: ErrorCode?,
+	bodyId: string?,
+	costPaid: number?,
+	slotted: boolean?,
 	state: PlayerState?,
 	serverTime: number,
 }
@@ -392,6 +413,18 @@ function Types.isDmTreePurchaseRequest(value: any): boolean
 		return false
 	end
 	return typeof(value.node) == "string" and dmTreeNodes[value.node] == true
+end
+
+-- Body ids are Config-owned (not enumerated here); exact shape and a
+-- bounded string only -- Craft.craft rejects unknown ids server-side.
+function Types.isCraftRequest(value: any): boolean
+	if typeof(value) ~= "table" then
+		return false
+	end
+	if not hasOnlyKeys(value, { bodyId = true }) then
+		return false
+	end
+	return typeof(value.bodyId) == "string" and #value.bodyId >= 1 and #value.bodyId <= 64
 end
 
 function Types.isPrestigeRequest(value: any): boolean

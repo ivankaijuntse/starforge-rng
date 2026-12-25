@@ -47,6 +47,7 @@ local currentState: PlayerState? = nil
 local rollRemote: RemoteFunction? = nil
 local upgradeRemote: RemoteFunction? = nil
 local dmTreeRemote: RemoteFunction? = nil
+local craftRemote: RemoteFunction? = nil
 local rolling = false
 local autoRolling = false
 local autoGeneration = 0
@@ -92,6 +93,7 @@ end
 -- Assigned below; renderState passes it to the upgrade panel buttons.
 local buyUpgrade: (PanelMath.TrackName) -> ()
 local buyDmNode: (PanelMath.DmTreeNodeName) -> ()
+local craftBody: (string) -> ()
 
 local function renderState(state: PlayerState)
 	currentState = state
@@ -171,7 +173,9 @@ local function renderState(state: PlayerState)
 		PanelMath.indexCompletion(state, Config),
 		PanelMath.mutationEntries(state, Config),
 		TIER_COLORS,
-		HudMath.formatNumber
+		HudMath.formatNumber,
+		craftRemote ~= nil and not buying,
+		craftBody
 	)
 	Panels.renderUpgrades(
 		panels,
@@ -266,6 +270,48 @@ buyDmNode = function(node: PanelMath.DmTreeNodeName)
 			renderState(currentState)
 		end
 		hud.statusLabel.Text = "DM purchase failed: no response from server"
+	end
+end
+
+-- Craft one chosen missing body with Star Shards (agent-board #585):
+-- the Index panel already ran its two-click confirm showing the
+-- exact cost; send the body id only, the server computes tier/cost
+-- and checks ownership/shards, returning fresh state.
+craftBody = function(bodyId: string)
+	if buying or craftRemote == nil then
+		return
+	end
+	buying = true
+	if currentState ~= nil then
+		renderState(currentState)
+	end
+	local remote = craftRemote :: RemoteFunction
+	local ok, response = pcall(function(): any
+		return remote:InvokeServer({ bodyId = bodyId })
+	end)
+	buying = false
+	if ok and typeof(response) == "table" then
+		if typeof(response.state) == "table" then
+			renderState(response.state :: PlayerState)
+		elseif currentState ~= nil then
+			renderState(currentState)
+		end
+		if response.ok then
+			local body = Config.bodyById(bodyId)
+			hud.statusLabel.Text = string.format(
+				"Crafted %s (-%s Shards)%s",
+				if body ~= nil then body.name else bodyId,
+				HudMath.formatNumber(if typeof(response.costPaid) == "number" then response.costPaid else 0),
+				if response.slotted == true then " - slotted" else ""
+			)
+		else
+			hud.statusLabel.Text = "Craft failed: " .. tostring(response.error or "unknown")
+		end
+	else
+		if currentState ~= nil then
+			renderState(currentState)
+		end
+		hud.statusLabel.Text = "Craft failed: no response from server"
 	end
 end
 
@@ -576,6 +622,23 @@ task.spawn(function()
 		local upgrade = ReplicatedStorage:FindFirstChild(Remotes.UpgradeName)
 		if upgrade ~= nil and upgrade:IsA("RemoteFunction") then
 			upgradeRemote = upgrade :: RemoteFunction
+			local state = currentState
+			if state ~= nil then
+				renderState(state)
+			end
+			return
+		end
+		task.wait(1)
+	end
+end)
+
+-- Bind Craft separately, same pattern as Upgrade (#585): the Index
+-- craft button stays inert until the server handler exists.
+task.spawn(function()
+	while true do
+		local craft = ReplicatedStorage:FindFirstChild(Remotes.CraftName)
+		if craft ~= nil and craft:IsA("RemoteFunction") then
+			craftRemote = craft :: RemoteFunction
 			local state = currentState
 			if state ~= nil then
 				renderState(state)

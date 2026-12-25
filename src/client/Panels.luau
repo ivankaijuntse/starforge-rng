@@ -1,5 +1,5 @@
 --!strict
--- Code-generated Index + upgrade-shop + Dark Matter tree panels (agent-board #439;
+-- Code-generated Index (+ shard crafting, agent-board #585) + upgrade-shop + Dark Matter tree panels (agent-board #439;
 -- chunky genre restyle #525): left-rail green SHOP / blue INDEX
 -- buttons, centered modal panels with purple/green headers and a red
 -- X, an Index grid of rarity-outlined silhouette cells (??? + 1-in-N)
@@ -25,6 +25,7 @@ export type PanelRefs = {
 	upgradeList: ScrollingFrame,
 	indexCells: { TextButton },
 	indexDetail: TextLabel,
+	craftButton: TextButton,
 	mutationLabel: TextLabel,
 	upgradeButtons: { TextButton },
 	dmList: ScrollingFrame,
@@ -158,7 +159,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	-- Index grid (#525): 4 columns of silhouette cells; the list sits
 	-- below completion/progress and above the detail pane.
 	indexList.Position = UDim2.fromScale(0.5, 0.24)
-	indexList.Size = UDim2.fromScale(0.94, 0.52)
+	indexList.Size = UDim2.fromScale(0.94, 0.46)
 	local grid = Instance.new("UIGridLayout")
 	grid.CellSize = UDim2.new(0.235, 0, 0, 74)
 	grid.CellPadding = UDim2.fromOffset(8, 8)
@@ -217,11 +218,34 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	-- Detail pane under the grid: tapped cell's 1-in-N / odds / income.
 	local indexDetail = makeLabel(indexPanel, "Detail", 17)
 	indexDetail.AnchorPoint = Vector2.new(0.5, 0)
-	indexDetail.Position = UDim2.fromScale(0.5, 0.775)
-	indexDetail.Size = UDim2.fromScale(0.94, 0.1)
+	indexDetail.Position = UDim2.fromScale(0.5, 0.71)
+	indexDetail.Size = UDim2.fromScale(0.94, 0.08)
 	indexDetail.Text = "Tap a body for details"
 	indexDetail.TextWrapped = true
 	indexDetail.ZIndex = 10
+	-- Shard-craft button for the tapped Index cell (#585): two-click
+	-- confirm like the DM tree; inert until a craftable missing body
+	-- is selected and affordable. Wiring in renderIndex below.
+	local craftButton = Instance.new("TextButton")
+	craftButton.Name = "CraftButton"
+	craftButton.AnchorPoint = Vector2.new(0.5, 0)
+	craftButton.Position = UDim2.fromScale(0.5, 0.795)
+	craftButton.Size = UDim2.fromScale(0.66, 0.07)
+	craftButton.BackgroundColor3 = color(Theme.PanelBody)
+	craftButton.Font = Enum.Font.LuckiestGuy
+	craftButton.Text = "CRAFT: tap a missing Epic+ body"
+	craftButton.TextColor3 = color(Theme.White)
+	craftButton.TextSize = 16
+	craftButton.TextWrapped = true
+	craftButton.Active = false
+	craftButton.AutoButtonColor = false
+	craftButton.ZIndex = 10
+	craftButton.Parent = indexPanel
+	local craftCorner = Instance.new("UICorner")
+	craftCorner.CornerRadius = UDim.new(0, 12)
+	craftCorner.Parent = craftButton
+	outline(craftButton, 3)
+
 	local mutationLabel = makeLabel(indexPanel, "Mutations", 14)
 	mutationLabel.AnchorPoint = Vector2.new(0.5, 0)
 	mutationLabel.Position = UDim2.fromScale(0.5, 0.885)
@@ -268,6 +292,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 		upgradeList = upgradeList,
 		indexCells = {},
 		indexDetail = indexDetail,
+		craftButton = craftButton,
 		mutationLabel = mutationLabel,
 		upgradeButtons = {},
 		dmList = dmList,
@@ -281,24 +306,105 @@ local lastFormat: (number) -> string = function(value: number): string
 	return tostring(value)
 end
 local selectedCell = 0
+-- Body armed for craft confirm (first click), crafted on second
+-- click (#585), mirroring pendingDmNode below.
+local pendingCraftBodyId: string? = nil
+local lastCraftEnabled = false
+local lastOnCraft: (string) -> () = function(_bodyId: string) end
 
 local function detailText(entry: PanelMath.IndexEntry): string
 	local oneIn = Theme.oneIn(entry.displayOddsPercent)
 	local oddsText = if oneIn ~= nil
 		then string.format("1 in %s (%.4f%%)", lastFormat(math.floor(oneIn + 0.5)), entry.displayOddsPercent)
 		else string.format("%.4f%%", entry.displayOddsPercent)
+	local craftText = ""
+	if entry.craftCost ~= nil then
+		craftText = string.format(
+			" - craft %s Shards%s",
+			lastFormat(entry.craftCost),
+			if entry.craftAffordable then "" else " (not enough)"
+		)
+	end
 	if entry.discovered then
 		return string.format(
-			"%s (%s) - %s - %s/s - best %s - rolled %d",
+			"%s (%s) - %s - %s/s - best %s - rolled %d%s",
 			entry.displayName,
 			entry.tierDisplayName,
 			oddsText,
 			lastFormat(entry.incomePerSecond),
 			entry.bestMutation or "None",
-			entry.timesRolled
+			entry.timesRolled,
+			craftText
 		)
 	end
-	return string.format("??? (%s) - %s - undiscovered", entry.tierDisplayName, oddsText)
+	return string.format("??? (%s) - %s - undiscovered%s", entry.tierDisplayName, oddsText, craftText)
+end
+
+-- Refresh the craft button from the selected cell (#585). Armed
+-- state survives StateSync re-renders only while the same body
+-- stays selected, unowned, and affordable.
+local function refreshCraftButton(refs: PanelRefs)
+	local button = refs.craftButton
+	local entry = if selectedCell >= 1 then lastEntries[selectedCell] else nil
+	if entry == nil or entry.craftCost == nil or not entry.craftAffordable then
+		pendingCraftBodyId = nil
+	end
+	if entry == nil then
+		button.Text = "CRAFT: tap a missing Epic+ body"
+	elseif entry.owned then
+		button.Text = "OWNED"
+	elseif entry.craftCost == nil then
+		button.Text = string.format("NOT CRAFTABLE (%s)", entry.tierDisplayName)
+	elseif not entry.craftAffordable then
+		button.Text = string.format(
+			"CRAFT %s (%s) - %s Shards (not enough)",
+			entry.displayName,
+			entry.tierDisplayName,
+			lastFormat(entry.craftCost)
+		)
+	elseif pendingCraftBodyId == entry.bodyId then
+		button.Text = PanelMath.craftConfirmText(entry) or "CRAFT"
+	else
+		button.Text = string.format(
+			"CRAFT %s (%s) - %s Shards",
+			entry.displayName,
+			entry.tierDisplayName,
+			lastFormat(entry.craftCost)
+		)
+	end
+	local active = lastCraftEnabled and entry ~= nil and entry.craftAffordable
+	button.Active = active
+	button.AutoButtonColor = active
+	button.BackgroundColor3 = if entry ~= nil
+			and pendingCraftBodyId == entry.bodyId
+			and active
+		then color(Theme.CloseRed)
+		elseif active then color(Theme.ShopGreen)
+		else color(Theme.PanelBody)
+	button:SetAttribute("CraftBodyId", if entry ~= nil then entry.bodyId else nil)
+	local confirmText = if entry ~= nil and entry.craftAffordable then PanelMath.craftConfirmText(entry) else nil
+	button:SetAttribute("CraftArmedText", confirmText)
+	if button:GetAttribute("CraftBound") ~= true then
+		button:SetAttribute("CraftBound", true)
+		button.Activated:Connect(function()
+			local bodyId = button:GetAttribute("CraftBodyId")
+			if typeof(bodyId) == "string" and button.Active then
+				if pendingCraftBodyId == bodyId then
+					pendingCraftBodyId = nil
+					lastOnCraft(bodyId)
+				else
+					-- Arm only with the exact cost already on screen
+					-- (same rule as the DM confirm, #599).
+					local armedText = button:GetAttribute("CraftArmedText")
+					if typeof(armedText) == "string" then
+						pendingCraftBodyId = bodyId
+						button.BackgroundColor3 = color(Theme.CloseRed)
+						button.Text = armedText
+					end
+				end
+			end
+		end)
+	end
 end
 
 local function indexCell(refs: PanelRefs, index: number): TextButton
@@ -323,8 +429,12 @@ local function indexCell(refs: PanelRefs, index: number): TextButton
 			selectedCell = index
 			local entry = lastEntries[index]
 			if entry ~= nil then
+				if pendingCraftBodyId ~= entry.bodyId then
+					pendingCraftBodyId = nil
+				end
 				refs.indexDetail.Text = detailText(entry)
 			end
+			refreshCraftButton(refs)
 		end)
 	end
 	return cell
@@ -340,10 +450,14 @@ function Panels.renderIndex(
 	completion: { discovered: number, total: number, percent: number, milestonesReached: number },
 	mutations: { PanelMath.MutationEntry },
 	tierColors: { [string]: Color3 },
-	formatNumber: (number) -> string
+	formatNumber: (number) -> string,
+	craftEnabled: boolean,
+	onCraft: (string) -> ()
 )
 	lastEntries = entries
 	lastFormat = formatNumber
+	lastCraftEnabled = craftEnabled
+	lastOnCraft = onCraft
 	refs.completionLabel.Text = string.format(
 		"Index %d/%d (%.1f%%)  milestones %d",
 		completion.discovered,
@@ -373,6 +487,7 @@ function Panels.renderIndex(
 	if selectedCell >= 1 and entries[selectedCell] ~= nil then
 		refs.indexDetail.Text = detailText(entries[selectedCell])
 	end
+	refreshCraftButton(refs)
 	local mutationLines = {}
 	for _, mutation in ipairs(mutations) do
 		table.insert(

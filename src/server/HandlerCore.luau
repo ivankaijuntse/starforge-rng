@@ -1,7 +1,8 @@
 --!strict
 -- Pure remote-handler cores for GetState (EconomyService),
 -- StarforgeUpgrade (UpgradeService), StarforgeDmTree
--- (DmTreeService, agent-board #584), and StarforgePrestigePreview /
+-- (DmTreeService, agent-board #584), StarforgeCraft (CraftService,
+-- agent-board #585), and StarforgePrestigePreview /
 -- StarforgePrestige (PrestigeService, agent-board #461), extracted for
 -- agent-board #449 so Lune can pin the reject/throttle paths headless:
 -- the .server.luau scripts are DataModel-bound and not Lune-loadable.
@@ -34,6 +35,8 @@ local GET_STATE_MIN_INTERVAL_SECONDS = 1
 local UPGRADE_MIN_INTERVAL_SECONDS = 0.2
 -- DM tree purchases are confirm-dialog clicks; same 5/s bound as upgrades.
 local DM_TREE_MIN_INTERVAL_SECONDS = 0.2
+-- Crafting is a two-click confirm in the Index panel; same 5/s bound.
+local CRAFT_MIN_INTERVAL_SECONDS = 0.2
 -- Preview is a dialog open/refresh pull (1/s/player, like GetState);
 -- prestige itself is a rare, destructive confirm, so 1/s/player still
 -- leaves the preview-then-confirm flow unthrottled while bounding
@@ -97,6 +100,28 @@ export type DmTreeHandler = {
 	forget: (key: any) -> (),
 }
 
+export type CraftResultLike = {
+	ok: boolean,
+	error: string?,
+	costPaid: number?,
+	slotted: boolean?,
+}
+
+export type CraftDeps = {
+	isCraftRequest: (request: any) -> boolean,
+	isLoaded: (key: any) -> boolean,
+	getState: (key: any) -> any,
+	craft: (state: any, bodyId: string) -> CraftResultLike,
+	-- Called only after a successful craft (revision bump +
+	-- StateSync push in CraftService).
+	onSuccess: (key: any) -> (),
+}
+
+export type CraftHandler = {
+	invoke: (key: any, request: any, now: number, serverTime: () -> number) -> any,
+	forget: (key: any) -> (),
+}
+
 -- Prestige.preview minus serverTime (the handler stamps that).
 export type PrestigePreviewLike = {
 	canPrestige: boolean,
@@ -137,6 +162,7 @@ local HandlerCore = {
 	GetStateMinIntervalSeconds = GET_STATE_MIN_INTERVAL_SECONDS,
 	UpgradeMinIntervalSeconds = UPGRADE_MIN_INTERVAL_SECONDS,
 	DmTreeMinIntervalSeconds = DM_TREE_MIN_INTERVAL_SECONDS,
+	CraftMinIntervalSeconds = CRAFT_MIN_INTERVAL_SECONDS,
 	PrestigePreviewMinIntervalSeconds = PRESTIGE_PREVIEW_MIN_INTERVAL_SECONDS,
 	PrestigeMinIntervalSeconds = PRESTIGE_MIN_INTERVAL_SECONDS,
 }
@@ -241,6 +267,39 @@ function HandlerCore.newDmTreeHandler(deps: DmTreeDeps): DmTreeHandler
 			node = request.node,
 			newRank = result.newRank,
 			costPaid = result.costPaid,
+			state = state,
+			serverTime = serverTime(),
+		}
+	end
+	return { invoke = invoke, forget = forget }
+end
+
+function HandlerCore.newCraftHandler(deps: CraftDeps): CraftHandler
+	local throttled, forget = newThrottle(CRAFT_MIN_INTERVAL_SECONDS)
+	local function invoke(key: any, request: any, now: number, serverTime: () -> number): any
+		if throttled(key, now) then
+			return { ok = false, error = "RateLimited", serverTime = serverTime() }
+		end
+		if not deps.isCraftRequest(request) then
+			return { ok = false, error = "InvalidRequest", serverTime = serverTime() }
+		end
+		if not deps.isLoaded(key) then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
+		end
+		local state = deps.getState(key)
+		if state == nil then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
+		end
+		local result = deps.craft(state, request.bodyId)
+		if result.ok then
+			deps.onSuccess(key)
+		end
+		return {
+			ok = result.ok,
+			error = result.error,
+			bodyId = request.bodyId,
+			costPaid = result.costPaid,
+			slotted = result.slotted,
 			state = state,
 			serverTime = serverTime(),
 		}

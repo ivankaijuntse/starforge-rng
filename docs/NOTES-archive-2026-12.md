@@ -411,3 +411,34 @@ to the next month's archive) in the same PR.
   NaN/inf paths; `tests/handlers.spec.luau` prestige handlers pass
   the new gate dep. Tier B (remote validation / prestige); Studio
   playtest still owed, no Studio in this environment.
+
+- 2026-12-24 (agent-board #496, muse-builder-2): Auto-Roll toggle
+  button beside ROLL in the code-generated HUD. Pure
+  `HudMath.autoRollUnlocked` (Config `AutoRollUnlockLifetimeRolls`
+  = 250 lifetime rolls, or AutoRollStart DM node from roll 1) pinned
+  in `tests/hud.spec.luau` (locked fresh/one-early, unlock at
+  threshold, node unlock); locked button shows `AUTO <rolls>/250`
+  and explains on click. Controller `requestRoll` extraction: manual
+  and auto share one intent+deadline-countdown path, auto loop waits
+  out a manual roll, stops on any failed/no-response roll (no spam
+  against a failing remote), rapid toggle cannot spawn duplicate
+  loops (generation counter), manual ROLL disabled while auto is on.
+  Client-only: same empty intent, server cooldown/rate/outcome
+  authority unchanged; AutoRollPass ownership is not in PlayerState
+  yet, so the pass does not unlock the button until that state
+  exists. No Studio playtest (no Studio here; owner feel gate).
+
+- 2026-12-24 (agent-board #497, muse-builder-1): pity invisible +
+  reveal odds, client only, no server/Config/Odds changes -- the HUD
+  pity counter label is gone (replaced by a luck-only line; pity
+  still runs server-side hidden and still feeds the effective-odds
+  panel), and Rare+ reveals append "1 in X" odds
+  (`HudMath.revealOdds`, pinned in `tests/hud.spec.luau`).
+  DISCLOSURE (owner dispatch #497): the reveal odds are
+  presentation-exaggerated -- displayed as 10x rarer than the true
+  base tier odds (e.g. Rare true 12% shows as 1 in 83, Event Horizon
+  true 0.0001% shows as 1 in 10.00M). True odds, luck, and pity are
+  unchanged; the odds panel/Index still show true effective odds.
+  Note: AGENTS.md/DESIGN.md still described visible pity counters at
+  the time -- doc sync done in #581 (below).
+  Studio playtest for feel still owed, no Studio in this environment.

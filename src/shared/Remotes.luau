@@ -6,6 +6,7 @@
 --   StarforgePrestigePreview RemoteFunction  PrestigePreviewRequest -> PrestigePreview
 --   StarforgePrestige        RemoteFunction  PrestigeRequest -> PrestigeResponse
 --   StarforgeDmTree          RemoteFunction  DmTreePurchaseRequest -> DmTreePurchaseResponse
+--   StarforgeCraft           RemoteFunction  CraftRequest -> CraftResponse
 --   StarforgeGetState        RemoteFunction  GetStateRequest -> StateSync
 --   StarforgeStateSync       RemoteEvent     server -> client StateSync push
 --   StarforgePing            RemoteFunction  PingRequest -> PingResponse
@@ -23,6 +24,7 @@ local Remotes = {
 	PrestigePreviewName = "StarforgePrestigePreview",
 	PrestigeName = "StarforgePrestige",
 	DmTreeName = "StarforgeDmTree",
+	CraftName = "StarforgeCraft",
 	GetStateName = "StarforgeGetState",
 	StateSyncName = "StarforgeStateSync",
 
@@ -34,6 +36,7 @@ local Remotes = {
 		"StarforgePrestigePreview",
 		"StarforgePrestige",
 		"StarforgeDmTree",
+		"StarforgeCraft",
 		"StarforgeGetState",
 	},
 	EventNames = {
@@ -67,6 +70,10 @@ end
 
 function Remotes.getDmTree(): RemoteFunction
 	return getFunction(Remotes.DmTreeName)
+end
+
+function Remotes.getCraft(): RemoteFunction
+	return getFunction(Remotes.CraftName)
 end
 
 function Remotes.getGetState(): RemoteFunction

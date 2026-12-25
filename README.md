@@ -69,6 +69,14 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   (20 DM total) over a validated, rate-limited remote -- the client
   names a node only, and a two-click confirm shows the unspent
   multiplier given up before buying.
+- **Shard crafting (#585):** Epic+ duplicates grant Star Shards;
+  from the Index panel, spend them to craft a chosen missing body
+  (no mutation) at the DESIGN section 5 costs (Epic 20, Legendary
+  60, Mythic 200, Cosmic 800, Singularity 5,000; Event Horizon and
+  Common-Rare bodies are not craftable) over a validated,
+  rate-limited remote -- the client names a body only, a two-click
+  confirm shows the exact cost, and the server checks ownership
+  and shards before granting and auto-slotting it.
 - **Balance tuning (#484):** headless greedy-bot simulation in
   `tools/balance_sim.luau`; each Index milestone grants +1 luck point
   and each Forge level multiplies income by x1.12, bringing simulated

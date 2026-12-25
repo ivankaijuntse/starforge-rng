@@ -58,12 +58,23 @@ export type TrackConfigLike = {
 	explicitCosts: { number }?,
 }
 
+-- Exact record like Config.CraftCostByTier (a string indexer would
+-- reject the real Config under luau-lsp); absent tier = not craftable.
+export type CraftCostsLike = {
+	Epic: number,
+	Legendary: number,
+	Mythic: number,
+	Cosmic: number,
+	Singularity: number,
+}
+
 export type ConfigLike = {
 	RarityTiers: { TierLike },
 	Bodies: { BodyLike },
 	Mutations: { MutationLike },
 	UpgradeTracks: { TrackConfigLike },
 	DmTree: { DmTreeNodeConfigLike },
+	CraftCostByTier: CraftCostsLike,
 	UnspentDarkMatterIncomeBonus: number,
 	BaseRollCooldownSeconds: number,
 	RollCooldownReductionPerLevel: number,
@@ -93,6 +104,7 @@ export type DmTreeNodeName =
 
 export type StateLike = {
 	stardust: number,
+	shards: number,
 	darkMatter: number,
 	dmTree: { [DmTreeNodeName]: number },
 	ownedBodies: { [string]: { bestMutation: MutationName, timesRolled: number } },
@@ -121,6 +133,12 @@ export type IndexEntry = {
 	-- Odds.effectiveOdds displayPercent) so the displayed per-body
 	-- values sum to exactly 100.0000% (AGENTS.md odds disclosure).
 	displayOddsPercent: number,
+	-- Currently owned (not just Index-discovered): owned bodies and
+	-- tiers with no Config craft cost (Common-Rare, Event Horizon)
+	-- have craftCost nil. Display copy of the server cost (#585).
+	owned: boolean,
+	craftCost: number?,
+	craftAffordable: boolean,
 }
 
 export type MutationEntry = {
@@ -212,12 +230,29 @@ function PanelMath.indexEntries(
 	for _, body in ipairs(config.Bodies) do
 		bodiesInTier[body.tier] = (bodiesInTier[body.tier] or 0) + 1
 	end
+	local heldShards = state.shards
+	if heldShards ~= heldShards or heldShards == math.huge or heldShards < 0 then
+		heldShards = 0
+	end
 	local entries: { IndexEntry } = {}
 	for _, body in ipairs(config.Bodies) do
 		local tier = tierByName[body.tier]
 		local owned = state.ownedBodies[body.id]
 		local discovered = state.indexDiscoveries[body.id] == true or owned ~= nil
 		local tierPercent = tierPercents[body.tier] or 0
+		local costs = config.CraftCostByTier
+		local tierCost: number? = nil
+		if body.tier == "Epic" then
+			tierCost = costs.Epic
+		elseif body.tier == "Legendary" then
+			tierCost = costs.Legendary
+		elseif body.tier == "Mythic" then
+			tierCost = costs.Mythic
+		elseif body.tier == "Cosmic" then
+			tierCost = costs.Cosmic
+		elseif body.tier == "Singularity" then
+			tierCost = costs.Singularity
+		end
 		table.insert(entries, {
 			bodyId = body.id,
 			displayName = if discovered then body.name else "???",
@@ -229,6 +264,9 @@ function PanelMath.indexEntries(
 			timesRolled = if owned ~= nil then owned.timesRolled else 0,
 			oddsPercent = tierPercent / math.max(bodiesInTier[body.tier] or 1, 1),
 			displayOddsPercent = 0,
+			owned = owned ~= nil,
+			craftCost = if owned == nil then tierCost else nil,
+			craftAffordable = owned == nil and tierCost ~= nil and heldShards >= tierCost,
 		})
 	end
 	local remainders: { { index: number, remainder: number } } = {}
@@ -419,6 +457,23 @@ function PanelMath.dmConfirmText(row: DmTreeRow): string?
 		row.cost,
 		row.multiplierBefore,
 		row.multiplierAfter
+	)
+end
+
+-- Armed (first-click) confirm line for crafting an Index entry
+-- (agent-board #585): exact shard cost, shown synchronously on the
+-- first click like dmConfirmText, so a fast second click cannot
+-- spend unseen. Undiscovered bodies stay "???" until crafted.
+-- Nil when the entry cannot be crafted.
+function PanelMath.craftConfirmText(entry: IndexEntry): string?
+	if entry.craftCost == nil then
+		return nil
+	end
+	return string.format(
+		"CONFIRM: craft %s (%s) for %d Shards? No mutation (click again)",
+		entry.displayName,
+		entry.tierDisplayName,
+		entry.craftCost
 	)
 end
 
