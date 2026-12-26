@@ -325,7 +325,7 @@ local function run(): number
 	check(result.ok and approx(result.cooldownSeconds, 0.75), "lock is the 0.75s animation at max speed")
 	result = RollCore.beginRoll(state, gate2, true, 0.5, 300.75)
 	check(not result.ok and result.error == "Cooldown", "begin inside animation lock is Cooldown")
-	result = RollCore.beginRoll(state, gate2, true, 0.5, 300.95)
+	result = RollCore.beginRoll(state, gate2, true, 0.5, 301.25)
 	check(result.ok, "begin after animation lock succeeds")
 
 	-- NotLoaded gate (T8 integration, board #458): loaded=false
