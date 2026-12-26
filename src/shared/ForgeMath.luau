@@ -178,9 +178,7 @@ function ForgeMath.shouldStrike(processed: boolean, inputType: string, keyCode: 
 	if processed then
 		return false
 	end
-	return inputType == "MouseButton1"
-		or inputType == "Touch"
-		or (inputType == "Keyboard" and keyCode == "Space")
+	return inputType == "MouseButton1" or inputType == "Touch" or (inputType == "Keyboard" and keyCode == "Space")
 end
 
 -- Shoulder/hammer swing offset in radians at `phase` (0..1) through

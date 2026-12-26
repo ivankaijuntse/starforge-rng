@@ -176,9 +176,7 @@ end
 -- World position for the owner's HumanoidRootPart while forging:
 -- south of the anvil, facing the forge (north, -Z).
 function PlotLayout.forgeStandPosition(center: PlotCenter): (number, number, number)
-	return center.x,
-		PlotLayout.BaseTopYStuds + 3.4,
-		center.z + PlotLayout.ForgeAnvil.standZOffsetStuds
+	return center.x, PlotLayout.BaseTopYStuds + 3.4, center.z + PlotLayout.ForgeAnvil.standZOffsetStuds
 end
 
 -- Spawn point for a plot owner: inside the plot's south edge, clear of
