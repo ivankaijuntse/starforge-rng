@@ -1,8 +1,9 @@
 --!strict
 -- Stardust tick + offline gains wiring (T6, agent-board #437) and the
--- friend boost (agent-board #526: +15% income per friend in this
--- server, counted here from the roster via IsFriendsWithAsync -- the
--- client only displays the count/percent pushed in session info).
+-- friend boost (agent-board #526/#635: +15% income per friend in
+-- this server, capped at +50%, counted here from the roster via
+-- IsFriendsWithAsync -- the client only displays the count/percent
+-- pushed in session info, and can never claim a boost itself).
 -- The math is pure in Economy.luau; this script owns the 1s tick loop, the
 -- GetState/StateSync remotes, and every timestamp (server clock only --
 -- clients never supply amounts or times, AGENTS.md).
@@ -48,9 +49,9 @@ end
 local friendPairs: { [string]: boolean } = {}
 local friendCounts: { [Player]: number } = {}
 
-local function pairKey(a: Player, b: Player): string
-	local low = math.min(a.UserId, b.UserId)
-	local high = math.max(a.UserId, b.UserId)
+local function pairKey(aUserId: number, bUserId: number): string
+	local low = math.min(aUserId, bUserId)
+	local high = math.max(aUserId, bUserId)
 	return string.format("%d:%d", low, high)
 end
 
@@ -71,15 +72,20 @@ local function publishFriendBoost(player: Player)
 end
 
 local function recountFriends(excluding: Player?)
-	for _, player in ipairs(Players:GetPlayers()) do
+	local roster = Players:GetPlayers()
+	local rosterUserIds: { number } = {}
+	for _, player in ipairs(roster) do
 		if player ~= excluding then
-			local count = 0
-			for _, other in ipairs(Players:GetPlayers()) do
-				if other ~= player and other ~= excluding and friendPairs[pairKey(player, other)] then
-					count += 1
-				end
-			end
-			friendCounts[player] = count
+			table.insert(rosterUserIds, player.UserId)
+		end
+	end
+	for _, player in ipairs(roster) do
+		if player ~= excluding then
+			-- Pure counting (Economy.countFriendsInServer, #635): only
+			-- server-checked friend pairs in this roster count.
+			friendCounts[player] = Economy.countFriendsInServer(player.UserId, rosterUserIds, function(a, b)
+				return friendPairs[pairKey(a, b)] == true
+			end)
 			publishFriendBoost(player)
 		end
 	end
@@ -90,13 +96,13 @@ end
 -- as a boost. Negative UserIds are Studio simulations: skip the call.
 local function checkFriendPair(a: Player, b: Player)
 	if a.UserId <= 0 or b.UserId <= 0 then
-		friendPairs[pairKey(a, b)] = false
+		friendPairs[pairKey(a.UserId, b.UserId)] = false
 		return
 	end
 	local ok, areFriends = pcall(function(): boolean
 		return a:IsFriendsWithAsync(b.UserId)
 	end)
-	friendPairs[pairKey(a, b)] = ok and areFriends == true
+	friendPairs[pairKey(a.UserId, b.UserId)] = ok and areFriends == true
 end
 
 -- Reject/throttle logic is pure in HandlerCore (board #449) so Lune

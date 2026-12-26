@@ -243,16 +243,21 @@
   a Welcome Back modal once per join when the settled amount is
   positive (exact math via `HudMath.welcomeBackText`; credit already
   landed at load, button only dismisses, no paid multiplier).
-  Friend boost is +15% Stardust income per friend in the same server
-  (`Config.FriendBoostPercentPerFriend`, `Economy.friendBoostPercent`
-  / tick multiplier; tick only -- never odds/luck/pity, salvage, or
-  offline): EconomyService counts from the roster via
-  `IsFriendsWithAsync` (pairs re-checked fresh for a joining player,
-  cached by UserId pair for leave recounts; API failure / Studio
-  simulated players count as not-friends), publishes count/percent in
-  session info on change, and the HUD renders it bottom-right above
-  the version label (`HudMath.friendBoostText`) with the income
-  estimate including the boost. No paid 10x/offline doubler, ever.
+  Friend boost is +15% Stardust income per friend in the same server,
+  capped at +50% total (#635; `Config.FriendBoostPercentPerFriend` /
+  `Config.FriendBoostMaxPercent`, `Economy.friendBoostPercent` / tick
+  multiplier; tick only -- never odds/luck/pity, salvage, or offline,
+  so no friend boost on offline gains): EconomyService counts from
+  the roster via `IsFriendsWithAsync` (pairs re-checked fresh for a
+  joining player, cached by UserId pair for leave recounts; API
+  failure / Studio simulated players count as not-friends) through
+  the pure `Economy.countFriendsInServer` (self/duplicates/invalid
+  ids and non-friends/alts in the server add nothing; no client
+  input exists on this path), publishes count/percent in session
+  info on change, and the HUD renders it bottom-right above the
+  version label (`HudMath.friendBoostText`, invite wording only at
+  +0%) with the income estimate including the boost. No paid
+  10x/offline doubler, ever.
   Studio playtest owed: modal placement/dismiss, two-account friend
   boost join/leave, offline rejoin after 5+ min.
 - Index + upgrade shop (agent-board #439): code-generated panels in
@@ -833,3 +838,24 @@ the same PR.
   effective -> perfect strike (`PanelMath` base column, residuals
   allocated so it sums to exactly 100.0000%, pinned in
   tests/panels.spec.luau). Version stays 0.9.1.
+
+- 2026-12-26 (agent-board #635, muse-builder-2): working friend
+  boost audit + cap. Audit verdict: the boost was already real
+  (#526), not a placeholder -- server `IsFriendsWithAsync` roster
+  counting in EconomyService, join/leave recounts, session-info
+  publish, HUD live percent/count, income tick + HUD estimate both
+  boosted, offline unboosted; +0% invite wording is the correct
+  solo/Studio-simulated display. What was missing vs the packet:
+  the +50% cap (DESIGN specced +15%/friend, silent on a cap) and
+  tested counting. Added `Config.FriendBoostMaxPercent = 50`
+  (4+ friends = +50%, not +60%+), capped
+  `Economy.friendBoostPercent`, extracted pure
+  `Economy.countFriendsInServer` (non-friends/alts/self/duplicates/
+  simulated ids add nothing; no client claim path) used by
+  EconomyService recounts, pinned cap/counting/label in
+  economy/contracts/hud specs, DESIGN/README synced.
+  Config.Version 0.9.1 -> 0.10.0 (minor, feature). Studio playtest
+  owed: solo shows +0% invite (correct), friend joining the same
+  live server shows +15% (1 friend) and +N/sec rises, friend
+  leaving drops back to +0%, v0.10.0 bottom-right (no Studio here);
+  CI is the check.

@@ -187,6 +187,7 @@ local function run(): number
 	check(HudMath.friendBoostText(0, 0) == "Friend boost: +0% (invite friends!)", "solo friend boost label")
 	check(HudMath.friendBoostText(1, 15) == "Friend boost: +15% (1 friend in server)", "one-friend boost label")
 	check(HudMath.friendBoostText(3, 45) == "Friend boost: +45% (3 friends in server)", "three-friend boost label")
+	check(HudMath.friendBoostText(10, 50) == "Friend boost: +50% (10 friends in server)", "capped boost label (#635)")
 	check(HudMath.formatDuration(5 * 60) == "5m", "duration minutes")
 	check(HudMath.formatDuration(2 * 3600 + 5 * 60) == "2h 05m", "duration hours+minutes")
 	check(HudMath.formatDuration(4 * 3600) == "4h", "duration whole hours")

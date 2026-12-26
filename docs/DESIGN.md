@@ -284,10 +284,14 @@ visibility: settings page shows total Robux spent in-game and lifetime rolls.
   and shown in a Welcome Back modal with the exact math (amount,
   credited time, rate, cap; no paid multiplier button). No
   rolls/pity/shards offline.
-- **Friend boost (#526):** +15% Stardust income per friend in the same
-  server, counted server-side, shown bottom-right above the version
-  label. Free for everyone, never sold; applies to the income tick
-  only -- never odds/luck/pity, salvage, or offline gains.
+- **Friend boost (#526, cap #635):** +15% Stardust income per friend
+  in the same server, capped at +50% total, counted server-side
+  (friends actually in the server; non-friends/alts add nothing),
+  shown bottom-right above the version label with the live percent
+  and friend count (invite wording only at +0%). Free for everyone,
+  never sold; applies to the income tick only -- never
+  odds/luck/pity, salvage, or offline gains (no friend boost
+  offline).
 - **Supernova:** server-wide, every 45 min, lasts 5 min: +5 Luck Points for
   everyone (cap 40 still applies), announced 1 min ahead, skybox tint +
   banner. Odds UI updates live; pity counters unaffected.

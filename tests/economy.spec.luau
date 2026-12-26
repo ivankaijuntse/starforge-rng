@@ -154,6 +154,30 @@ local function run(): number
 	check(Economy.friendBoostPercent(0 / 0, Config) == 0, "NaN friend count boosts 0")
 	check(Economy.friendBoostPercent(math.huge, Config) == 0, "inf friend count boosts 0")
 	check(Economy.friendBoostPercent(1.9, Config) == 15, "fractional friend count floors")
+	-- Cap (#635): +15%/friend capped at +50% total.
+	check(Economy.friendBoostPercent(4, Config) == 50, "four friends capped at +50% (not +60%)")
+	check(Economy.friendBoostPercent(10, Config) == 50, "ten friends still capped at +50%")
+	check(approx(Economy.friendBoostMultiplier(10, Config), 1.5), "capped friend boost x1.50 income")
+	local cappedTick = stateWith({ "dust-comet" }) -- 1/sec base
+	check(approx(Economy.tick(cappedTick, Config, 10, 10), 15), "tick with 10 friends credits capped +50%")
+	-- Pure server counting (#635): only server-checked friend pairs in
+	-- the roster count -- non-friends/alts, self, duplicates, and
+	-- Studio-simulated ids add nothing, whatever a client might claim
+	-- (there is no client input to this path at all).
+	local friendPairs: { [string]: boolean } = { ["1:2"] = true, ["1:3"] = true }
+	local function areFriends(a: number, b: number): boolean
+		return friendPairs[string.format("%d:%d", math.min(a, b), math.max(a, b))] == true
+	end
+	check(Economy.countFriendsInServer(1, { 1, 2, 3, 4 }, areFriends) == 2, "counts friends in server only")
+	check(Economy.countFriendsInServer(1, { 1, 4, 5 }, areFriends) == 0, "non-friends in server add no boost")
+	check(Economy.countFriendsInServer(1, { 2, 2, 3 }, areFriends) == 2, "duplicate roster ids count once")
+	check(Economy.countFriendsInServer(1, { -1, 0, 2 }, areFriends) == 1, "simulated/invalid ids never count")
+	check(Economy.countFriendsInServer(1, {}, areFriends) == 0, "solo roster counts zero friends")
+	check(Economy.countFriendsInServer(-1, { 2, 3 }, areFriends) == 0, "simulated player gets no friend boost")
+	check(
+		Economy.countFriendsInServer(4, { 1, 2, 3, 4 }, areFriends) == 0,
+		"friendship is per-player: non-friend of the group counts zero"
+	)
 	local boosted = stateWith({ "dust-comet" }) -- 1/sec base
 	check(approx(Economy.tick(boosted, Config, 10, 2), 13), "tick with 2 friends credits +30%")
 	check(approx(boosted.stardust, 13), "boosted tick credits balance")

@@ -75,7 +75,8 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   (mutation/Forge/Dark Matter multipliers), capped offline gains (60%
   rate, 4h base cap) credited against the loaded save from server
   timestamps and shown in a Welcome Back modal, a friend boost of +15%
-  Stardust income per friend in the same server, and StateSync balance
+  Stardust income per friend in the same server (capped at +50%,
+  server-counted, no boost offline), and StateSync balance
   pushes. Rolls, income, and upgrades all operate on the one
   PlayerStates registry state.
 - **Persistence (T8):** session-locked DataStore saves with autosave
