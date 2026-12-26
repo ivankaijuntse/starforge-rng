@@ -173,8 +173,9 @@
   it is now a Studio-only dev window (`HudMath.oddsPanelVisible(
   RunService:IsStudio())` passed to `Hud.build`, backdrop Visible
   gated; panel text still computed in Studio). Players still get
-  true odds in the Index and the Rare+ reveal line (separate
-  surfaces, unchanged). Planet floating labels show the stardust
+  true odds in the Index (base + effective range in the detail
+  pane, #649) and the Rare+ reveal line (separate surfaces).
+  Planet floating labels show the stardust
   amount only (`HudMath.planetStardustLabel`, "+3 stardust", no
   /s or per-second wording); income mechanics and the HUD +N/sec
   total are unchanged. BEST PULL / TOP MONEY world boards were
@@ -260,10 +261,14 @@
   display math in `src/client/PanelMath.luau` (Config/state injected
   like HudMath; `tests/panels.spec.luau` pins it). Index shows
   completion % + progress bar + milestones, undiscovered bodies as
-  "???" with tier + current effective per-body odds as a no-bonus ->
-  perfect-strike range (tier percents from `Odds.strikeOddsRange`
-  split evenly across the tier's bodies, #619; cells show the 1-in-N
-  range, the detail pane both percents; `displayOddsPercent` /
+  "???" with tier + true base per-body odds beside the current
+  effective odds as a no-bonus -> perfect-strike range (base tier
+  percents from `Odds.effectiveOdds(0, no pity)`, effective from
+  `Odds.strikeOddsRange`, each split evenly across the tier's
+  bodies, #619/#649; cells show the 1-in-N range, the detail pane
+  base + both effective percents -- the player-facing base
+  disclosure since the odds panel went Studio-only, #633;
+  `displayBaseOddsPercent` / `displayOddsPercent` /
   `displayMaxBonusOddsPercent` allocate 4-decimal rounding residuals
   across body entries by largest remainder, like `Odds`
   displayPercent, so each displayed per-body column sums to exactly
@@ -821,3 +826,10 @@ the same PR.
   on plot, planet labels, no odds panel in live server / panel
   present in Studio, v0.9.1 bottom-right (no Studio here); CI is
   the check.
+  Fix round (agent-board #649, PR #43 Tier B review): gating the
+  odds panel had removed the only player-facing true base-odds
+  display while docs claimed the Index discloses base + effective;
+  Index detail now shows per-body base (no luck/pity) beside
+  effective -> perfect strike (`PanelMath` base column, residuals
+  allocated so it sums to exactly 100.0000%, pinned in
+  tests/panels.spec.luau). Version stays 0.9.1.

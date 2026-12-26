@@ -193,8 +193,10 @@ the zone edge, 0 outside with no penalty below base luck
 (PERFECT <= 0.02, GREAT <= 0.05, GOOD inside the zone, else MISS).
 The bonus feeds the section 3 luck formula for that roll only; the
 40-point cap still applies, and it is free skill — never sold. Because
-the bonus is conditional on strike accuracy, the Index discloses the true effective odds as a range (agent-board #619):
-no-bonus effective -> perfect-strike effective (+5 luck), computed
+the bonus is conditional on strike accuracy, the Index detail
+discloses the true base odds (no luck, no pity, #649) beside the
+true effective odds as a range (agent-board #619):
+base -> no-bonus effective -> perfect-strike effective (+5 luck), computed
 with the same `Odds` math the server rolls with
 (`Odds.strikeOddsRange`), each column summing to exactly 100.0000%;
 in-between strikes scale between the ends. The server stamps the

@@ -140,17 +140,21 @@ local function renderState(state: PlayerState)
 	table.insert(lines, "(excl. temporary Supernova luck)")
 	hud.oddsLabel.Text = table.concat(lines, "\n")
 	-- Index + upgrade shop (#439): display from the same state/odds.
-	-- Per-body odds split the tier's exact effective percent evenly,
-	-- at both ends of the strike-bonus range (#619).
+	-- Per-body odds split the tier's exact percent evenly: true base
+	-- (no luck/pity, #649 -- the Index detail is the player-facing
+	-- base disclosure now the odds panel is Studio-only) and the
+	-- effective percent at both ends of the strike-bonus range (#619).
 	local tierPercents: { [string]: number } = {}
 	local maxBonusTierPercents: { [string]: number } = {}
+	local baseTierPercents: { [string]: number } = {}
 	for index, odds in ipairs(effectiveOdds) do
 		tierPercents[odds.tier] = odds.percent
 		maxBonusTierPercents[odds.tier] = strikeOdds.maxBonus[index].percent
+		baseTierPercents[odds.tier] = baseOdds[index].percent
 	end
 	Panels.renderIndex(
 		panels,
-		PanelMath.indexEntries(state, Config, tierPercents, maxBonusTierPercents),
+		PanelMath.indexEntries(state, Config, tierPercents, maxBonusTierPercents, baseTierPercents),
 		PanelMath.indexCompletion(state, Config),
 		PanelMath.mutationEntries(state, Config),
 		TIER_COLORS,
