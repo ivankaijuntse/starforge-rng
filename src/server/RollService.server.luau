@@ -102,7 +102,8 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 			local slider = result.slider
 			local windowSeconds = if slider ~= nil then slider.windowSeconds else 0
 			task.delay(windowSeconds + 0.5, function()
-				if gates[player] ~= gate or gate.pending == nil or gate.pending.startedAt ~= startedAt then
+				local currentPending = gate.pending
+				if gates[player] ~= gate or currentPending == nil or currentPending.startedAt ~= startedAt then
 					return
 				end
 				if PlayerStates.get(player) ~= state then
