@@ -129,8 +129,8 @@ local function run(): number
 	check(range.maxBonus[4].percent > range.noBonus[4].percent, "perfect strike raises Epic odds")
 	check(range.maxBonus[1].percent < range.noBonus[1].percent, "perfect strike lowers Common odds")
 	check(range.maxBonus[9].percent > range.noBonus[9].percent, "perfect strike raises Event Horizon odds")
-	local capped = Odds.strikeOddsRange(40, NO_PITY)
-	check(approx(capped.maxBonus[4].percent, capped.noBonus[4].percent), "at the 40 cap the range collapses")
+	local cappedRange = Odds.strikeOddsRange(40, NO_PITY)
+	check(approx(cappedRange.maxBonus[4].percent, cappedRange.noBonus[4].percent), "at the 40 cap the range collapses")
 
 	-- Soft pity: next roll 29 (sinceEpic 28) no factor; roll 30 factor
 	-- 1.25 on Epic+ only; roll 40 factor 1 + 0.25*11 = 3.75.
