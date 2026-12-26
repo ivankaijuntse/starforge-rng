@@ -122,6 +122,15 @@ export type IndexEntry = {
 	incomePerSecond: number,
 	bestMutation: string?,
 	timesRolled: number,
+	-- True base chance of this body (no luck, no pity), percent: tier
+	-- base percent split evenly across the bodies in the tier. The
+	-- Index detail discloses it beside the effective odds (#649: the
+	-- base -> effective -> perfect-strike panel is Studio-only since
+	-- #633, so the Index is the player-facing base-odds surface).
+	-- Display variant allocates 4-decimal residuals like the others,
+	-- so the base column also sums to exactly 100.0000%.
+	baseOddsPercent: number,
+	displayBaseOddsPercent: number,
 	-- Current effective chance of this body on the next roll, percent:
 	-- tier percent split evenly across the bodies in the tier.
 	oddsPercent: number,
@@ -215,6 +224,9 @@ end
 -- One entry per Config body, in Config order. `tierPercents` is the
 -- effective per-tier percent (Odds.effectiveOdds percent, keyed by tier
 -- name) so each body shows its current effective odds (DESIGN s7).
+-- `baseTierPercents` is the true base per-tier percent (no luck, no
+-- pity, #649); when omitted it falls back to the effective percents
+-- (test callers only -- HudController always passes the real base).
 -- displayOddsPercent allocates 4-decimal rounding residuals across the
 -- body entries by largest remainder (ties keep Config order), so the
 -- displayed values sum to the tier total at exactly 4 decimals --
@@ -225,7 +237,8 @@ function PanelMath.indexEntries(
 	state: StateLike,
 	config: ConfigLike,
 	tierPercents: { [string]: number },
-	maxBonusTierPercents: { [string]: number }?
+	maxBonusTierPercents: { [string]: number }?,
+	baseTierPercents: { [string]: number }?
 ): { IndexEntry }
 	local tierByName: { [string]: TierLike } = {}
 	for _, tier in ipairs(config.RarityTiers) do
@@ -245,6 +258,7 @@ function PanelMath.indexEntries(
 		local owned = state.ownedBodies[body.id]
 		local discovered = state.indexDiscoveries[body.id] == true or owned ~= nil
 		local tierPercent = tierPercents[body.tier] or 0
+		local baseTierPercent = if baseTierPercents ~= nil then baseTierPercents[body.tier] or 0 else tierPercent
 		local maxBonusTierPercent = if maxBonusTierPercents ~= nil
 			then maxBonusTierPercents[body.tier] or 0
 			else tierPercent
@@ -270,6 +284,8 @@ function PanelMath.indexEntries(
 			incomePerSecond = (if tier ~= nil then tier.baseIncomePerSecond else 0) * body.incomeMultiplier,
 			bestMutation = if owned ~= nil then owned.bestMutation else nil,
 			timesRolled = if owned ~= nil then owned.timesRolled else 0,
+			baseOddsPercent = baseTierPercent / math.max(bodiesInTier[body.tier] or 1, 1),
+			displayBaseOddsPercent = 0,
 			oddsPercent = tierPercent / math.max(bodiesInTier[body.tier] or 1, 1),
 			displayOddsPercent = 0,
 			maxBonusOddsPercent = maxBonusTierPercent / math.max(bodiesInTier[body.tier] or 1, 1),
@@ -280,8 +296,8 @@ function PanelMath.indexEntries(
 		})
 	end
 	-- Largest-remainder allocation for one odds column (#468, #619):
-	-- run for both the no-bonus and the max-bonus columns so each
-	-- displayed column sums to its total at exactly 4 decimals.
+	-- run for the base, no-bonus and max-bonus columns so each
+	-- displayed column sums to its total at exactly 100.0000%.
 	local function allocateDisplay(
 		percentOf: (IndexEntry) -> number,
 		getDisplay: (IndexEntry) -> number,
@@ -313,6 +329,13 @@ function PanelMath.indexEntries(
 			setDisplay(entry, getDisplay(entry) + 0.0001)
 		end
 	end
+	allocateDisplay(function(entry: IndexEntry): number
+		return entry.baseOddsPercent
+	end, function(entry: IndexEntry): number
+		return entry.displayBaseOddsPercent
+	end, function(entry: IndexEntry, value: number)
+		entry.displayBaseOddsPercent = value
+	end)
 	allocateDisplay(function(entry: IndexEntry): number
 		return entry.oddsPercent
 	end, function(entry: IndexEntry): number

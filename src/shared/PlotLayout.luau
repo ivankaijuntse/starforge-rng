@@ -112,14 +112,6 @@ export type SignBoard = {
 	zOffsetStuds: number, -- relative to plot center
 }
 
-PlotLayout.LeaderboardBoard = {
-	centerOffsetX = 17,
-	widthStuds = 13,
-	heightStuds = 7,
-	centerHeightStuds = 8,
-	zOffsetStuds = -23,
-} :: SignBoard
-
 -- SELL/FUSE sign board mounted on posts above the station counter
 -- (station centers at x = +/-20, z = +15; counter 3 studs south).
 PlotLayout.StationSignBoard = {
@@ -148,9 +140,8 @@ PlotLayout.SignPixelsPerStud = 50
 PlotLayout.SignHeadingFraction = 0.32
 
 -- Horizontal half-angle (radians) a centered rect of halfWidth at
--- the given distance subtends from the spawn pad; used to pin that
--- the nameplate cone and the leaderboard inner edges do not meet
--- in the spawn/default camera view.
+-- the given distance subtends from the spawn pad; used to pin the
+-- nameplate cone in the spawn/default camera view.
 function PlotLayout.spawnHalfAngle(halfWidthStuds: number, distanceStuds: number): number
 	return math.atan2(halfWidthStuds, distanceStuds)
 end

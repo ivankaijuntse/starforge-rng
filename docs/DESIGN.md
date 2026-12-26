@@ -12,7 +12,8 @@ bodies permanently orbit your plot where other players can see them.
 
 **Design pillars**
 1. Free core rolls, always. No paid rolls, no paid luck, no paid pity (§9).
-2. True odds disclosed in the odds panel/Index at all times: base *and*
+2. True odds disclosed in the Index at all times (odds panel is a
+   Studio-only dev window, #633): base *and*
    current effective odds, summing to exactly 100% -- including the
    timing strike's conditional luck bonus as a disclosed no-bonus ->
    perfect-strike (+5 luck) range (§6), each column summing to exactly
@@ -112,12 +113,12 @@ confirmed #574 option B, 2026-12-25: no progress bars or "guaranteed in
 ≤N rolls" label; the HUD shows luck only), persisted in the save,
 **never reset by prestige, events, or logging out** — only by hitting
 the tier. The mechanic is unchanged and soft pity still feeds the
-displayed effective odds in the odds panel/Index, which always show the
-true odds. Separately, the Rare+ reveal appends a "1 in X" figure that
+displayed effective odds in the Index, which always shows the
+true odds (odds panel Studio-only, #633). Separately, the Rare+ reveal appends a "1 in X" figure that
 is presentation-exaggerated 10x rarer than the true base tier odds
 (e.g. Rare true 12% reveals as 1 in 83; Event Horizon true 0.0001%
 reveals as 1 in 10.00M); it is display-only (`HudMath.revealOdds`) and
-never changes the rolled or panel-disclosed odds:
+never changes the rolled or Index-disclosed odds:
 
 - **Epic+ pity:** soft pity from roll 30 since last Epic+: Epic+ weights are
   multiplied by `1 + 0.25×(rollsSinceEpic − 29)` before renormalization
@@ -135,7 +136,7 @@ path (§5) instead, so the top chase stays a chase with a hidden floor.
 ## 5. Mutations, duplicates, shards (deterministic floor)
 
 Every roll also makes an independent mutation roll (does not affect rarity
-odds; mutation odds shown in the same odds panel):
+odds; mutation odds shown in the Studio-only odds panel, #633):
 
 | Mutation | Odds | Income multiplier | Visual |
 |---|---:|---:|---|
@@ -192,9 +193,10 @@ the zone edge, 0 outside with no penalty below base luck
 (PERFECT <= 0.02, GREAT <= 0.05, GOOD inside the zone, else MISS).
 The bonus feeds the section 3 luck formula for that roll only; the
 40-point cap still applies, and it is free skill — never sold. Because
-the bonus is conditional on strike accuracy, the odds panel/Index
-disclose the true effective odds as a range (agent-board #619):
-no-bonus effective -> perfect-strike effective (+5 luck), computed
+the bonus is conditional on strike accuracy, the Index detail
+discloses the true base odds (no luck, no pity, #649) beside the
+true effective odds as a range (agent-board #619):
+base -> no-bonus effective -> perfect-strike effective (+5 luck), computed
 with the same `Odds` math the server rolls with
 (`Odds.strikeOddsRange`), each column summing to exactly 100.0000%;
 in-between strikes scale between the ends. The server stamps the
@@ -314,12 +316,12 @@ but unslotted-display-only — decide in scaffold task; recommendation: ship
 full 30-body table immediately since bodies are data rows, the cost is
 visuals, and Event Horizon 1-in-1M is the marketing hook. 3 upgrade tracks
 (Speed, Telescope, Slots), Epic pity (soft+hard), mutations, Index,
-DataStore save, odds panel.
+DataStore save, Index odds disclosure.
 **Out until v1:** prestige/Big Bang, Forge track, shards/crafting, offline
 gains, supernova/daily/weekly events, all monetization, trading, leaderboards
 beyond best-body flex, multiple places.
 **Done-when (first playable):** 2-player Studio server test — both roll,
-slot, upgrade, save, rejoin with state intact; odds panel sums to 100.0000%;
+slot, upgrade, save, rejoin with state intact; Index odds sum to 100.0000%;
 seeded pity test forces Epic at roll 50; CI green (StyLua/Selene/luau-lsp/
 headless logic tests/rojo build per #402). Owner playtests feel/visuals.
 

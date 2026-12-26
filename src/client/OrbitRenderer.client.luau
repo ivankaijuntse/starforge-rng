@@ -20,6 +20,7 @@ local RarityData = require(ReplicatedStorage:WaitForChild("RarityData"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local OrbitSelection = require(script.Parent:WaitForChild("OrbitSelection"))
+local HudMath = require(script.Parent:WaitForChild("HudMath"))
 
 type PlayerState = Types.PlayerState
 type Entry = {
@@ -261,9 +262,10 @@ local function render(state: PlayerState, selected: { OrbitSelection.SelectedBod
 			orb.Parent = folder
 			table.insert(orbs, orb)
 		end
-		-- Floating label (#525): every body shows its base $/s
-		-- (body income x mutation, before Forge/DM); Rare+ also
-		-- shows the chunky name/tier title (#498).
+		-- Floating label (#525, #633): every body shows its stardust
+		-- amount only ("+3 stardust", body income x mutation, before
+		-- Forge/DM; no per-second wording); Rare+ also shows the
+		-- chunky name/tier title (#498).
 		do
 			local mutationMultiplier = 1
 			for _, mutation in ipairs(Config.Mutations) do
@@ -272,7 +274,7 @@ local function render(state: PlayerState, selected: { OrbitSelection.SelectedBod
 				end
 			end
 			local income = (if bodyData then bodyData.incomePerSecond else 0) * mutationMultiplier
-			local incomeText = string.format("+%.0f/s", income)
+			local incomeText = HudMath.planetStardustLabel(income)
 			local titleText = incomeText
 			if visual.showFloatingTitle then
 				local tierDisplay = item.body.tier

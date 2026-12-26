@@ -7,7 +7,8 @@
 -- server decides every outcome, and disclosed odds come from
 -- Odds.effectiveOdds so they match the odds actually rolled. Temporary
 -- Supernova luck is server-event state the client cannot see, so it is
--- excluded from displayed odds and the odds panel says so.
+-- excluded from displayed odds; the odds panel is Studio-only (#633)
+-- and says so there, while the Index discloses odds to players.
 
 export type TierName =
 	"Common"
@@ -145,6 +146,22 @@ function HudMath.incomePerSecond(state: StateLike, config: ConfigLike, friendBoo
 	end
 	total *= 1 + boost / 100
 	return total
+end
+
+-- Odds panel visibility (#633): the base -> effective -> perfect
+-- strike panel is a dev window only, shown in Studio and never to
+-- players in a live server. True odds stay disclosed to players in
+-- the Index (per-body range, #619); the Rare+ reveal line is a
+-- separate surface and is unchanged.
+function HudMath.oddsPanelVisible(isStudio: boolean): boolean
+	return isStudio
+end
+
+-- Planet floating label (#633): amount only, e.g. "+3 stardust" --
+-- no per-second wording on the planet display. Income mechanics
+-- (Stardust/sec tick, HUD +N/sec total) are unchanged.
+function HudMath.planetStardustLabel(amount: number): string
+	return string.format("+%.0f stardust", amount)
 end
 
 function HudMath.cooldownSeconds(state: StateLike, config: ConfigLike): number

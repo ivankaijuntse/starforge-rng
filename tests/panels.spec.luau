@@ -80,6 +80,28 @@ local function run(): number
 		local luckEntries = PanelMath.indexEntries(state, Config, tierPercents(luckPoints))
 		check(displayedUnits(luckEntries) == 1_000_000, "displayed odds sum to 100.0000 at luck " .. luckPoints)
 	end
+	-- True base odds (#649): with luck applied to the effective and
+	-- max-bonus columns, the base column stays the no-luck/no-pity
+	-- odds (Common 55/4 per body, Event Horizon 0.0001), displayed
+	-- base values sum to exactly 100.0000%, and base sits on the
+	-- opposite side of effective from the luck shift (Common base
+	-- above effective, Event Horizon base below it). This is the
+	-- player-facing base disclosure since the odds panel went
+	-- Studio-only (#633).
+	local baseEntries = PanelMath.indexEntries(state, Config, tierPercents(10), tierPercents(15), tierPercents(0))
+	check(approx(baseEntries[1].baseOddsPercent, 55 / 4), "common body base odds split base tier percent")
+	check(approx(baseEntries[30].baseOddsPercent, 0.0001), "event horizon body base odds")
+	check(baseEntries[1].baseOddsPercent > baseEntries[1].oddsPercent, "common base odds above lucky effective")
+	check(baseEntries[30].baseOddsPercent < baseEntries[30].oddsPercent, "event horizon base below lucky effective")
+	local baseUnits = 0
+	local baseSum = 0
+	for _, entry in ipairs(baseEntries) do
+		baseUnits += math.floor(entry.displayBaseOddsPercent * 10_000 + 0.5)
+		baseSum += entry.baseOddsPercent
+	end
+	check(baseUnits == 1_000_000, "displayed base per-body odds sum to exactly 100.0000")
+	check(approx(baseSum, 100), "per-body base odds sum to 100")
+	check(approx(baseEntries[30].displayBaseOddsPercent, 0.0001), "event horizon displayed base odds")
 
 	-- Discovered via Index flag (kept through prestige, not owned) and
 	-- via ownership; income/best/times come from the owned record.

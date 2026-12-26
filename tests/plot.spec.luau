@@ -100,18 +100,16 @@ local function run(): number
 	-- and heading/entry bands are disjoint, so sign text anchored
 	-- to its board face cannot overlap neighbouring sign text.
 	local half = PlotLayout.PlotSizeStuds / 2
-	local board = PlotLayout.LeaderboardBoard
 	local station = PlotLayout.StationSignBoard
 	local nameplate = PlotLayout.Nameplate
-	for _, sign in ipairs({ board, station }) do
+	for _, sign in ipairs({ station }) do
 		check(sign.centerOffsetX + sign.widthStuds / 2 < half, "sign board inside plot edge")
 		check(sign.centerOffsetX - sign.widthStuds / 2 > 0, "sign boards clear the plot center line")
 		check(math.abs(sign.zOffsetStuds) < half, "sign board z inside plot")
 		check(sign.centerHeightStuds - sign.heightStuds / 2 > 0, "sign board bottom above plot base")
 	end
-	-- The two leaderboard boards and the two station signs are
-	-- separated by a positive gap across the center line.
-	check(2 * (board.centerOffsetX - board.widthStuds / 2) > 0, "leaderboard boards do not meet")
+	-- The two station signs are separated by a positive gap across
+	-- the center line. (BEST PULL / TOP MONEY boards removed, #633.)
 	check(2 * (station.centerOffsetX - station.widthStuds / 2) > 0, "station signs do not meet")
 	-- Station sign bottom clears the counter top (base + 3.6).
 	check(station.centerHeightStuds - station.heightStuds / 2 > 3.6, "station sign sits above its counter")
@@ -120,14 +118,9 @@ local function run(): number
 	check(PlotLayout.SignHeadingFraction > 0 and PlotLayout.SignHeadingFraction < 1, "heading band inside face")
 	-- Text resolution is capped, not unbounded.
 	check(PlotLayout.SignPixelsPerStud > 0 and PlotLayout.SignPixelsPerStud <= 100, "sign pixels-per-stud capped")
-	-- From spawn (south edge looking north), the nameplate's
-	-- half-angle cone does not reach either leaderboard board's
-	-- inner edge, so the owner sign cannot cover board text.
-	local spawnZOffset = half - PlotLayout.SpawnEdgeInsetStuds
-	local nameplateAngle = PlotLayout.spawnHalfAngle(nameplate.widthStuds / 2, spawnZOffset)
-	local boardInnerAngle =
-		PlotLayout.spawnHalfAngle(board.centerOffsetX - board.widthStuds / 2, spawnZOffset - board.zOffsetStuds)
-	check(nameplateAngle < boardInnerAngle, "nameplate cone clear of leaderboard boards from spawn")
+	-- Spawn-view half-angle sanity for the nameplate cone.
+	check(PlotLayout.spawnHalfAngle(0, 10) == 0, "zero-width rect subtends no angle")
+	check(PlotLayout.spawnHalfAngle(nameplate.widthStuds / 2, half) > 0, "nameplate cone has positive angle")
 	-- Nameplate is stud-sized and distance-capped.
 	check(nameplate.widthStuds > 0 and nameplate.heightStuds > 0, "nameplate has stud size")
 	check(nameplate.maxDistanceStuds > 0 and nameplate.maxDistanceStuds <= 160, "nameplate max distance capped")

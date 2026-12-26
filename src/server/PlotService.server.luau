@@ -19,10 +19,8 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local PlotLayout = require(ReplicatedStorage:WaitForChild("PlotLayout"))
 local ForgeMath = require(ReplicatedStorage:WaitForChild("ForgeMath"))
-local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
 
 local BASE_COLOR = Color3.fromRGB(16, 16, 30)
 local TRIM_COLOR = Color3.fromRGB(90, 200, 255)
@@ -275,85 +273,6 @@ local function buildStation(model: Model, name: string, cx: number, cz: number, 
 	buildFencePen(model, cx, cz, baseTopY)
 end
 
--- Owner leaderboard boards (#525): BEST PULL (rarest discovered body)
--- and TOP MONEY (lifetime Stardust), from the owner's real server
--- state, refreshed while the plot exists. Not a global ranking.
-local function buildLeaderboards(model: Model, player: Player, center: { x: number, z: number }, baseTopY: number)
-	local labels: { [string]: { TextLabel } } = {}
-	local sign = PlotLayout.LeaderboardBoard
-	for _, board in ipairs({
-		{ key = "best", title = "BEST PULL", x = center.x - sign.centerOffsetX, accent = Color3.fromRGB(255, 196, 40) },
-		{ key = "money", title = "TOP MONEY", x = center.x + sign.centerOffsetX, accent = Color3.fromRGB(46, 204, 84) },
-	}) do
-		local z = center.z + sign.zOffsetStuds
-		for _, postX in ipairs({ board.x - sign.widthStuds / 2 + 1.5, board.x + sign.widthStuds / 2 - 1.5 }) do
-			local post = makePart(
-				"LeaderboardPost",
-				Vector3.new(0.8, sign.centerHeightStuds, 0.8),
-				CFrame.new(postX, baseTopY + sign.centerHeightStuds / 2, z),
-				FENCE_WOOD,
-				Enum.Material.Wood
-			)
-			post.Parent = model
-		end
-		local panel = makePart(
-			"Leaderboard" .. board.title,
-			Vector3.new(sign.widthStuds, sign.heightStuds, 0.6),
-			CFrame.new(board.x, baseTopY + sign.centerHeightStuds, z),
-			Color3.fromRGB(24, 22, 44),
-			Enum.Material.SmoothPlastic
-		)
-		panel.Parent = model
-		-- Text on the panel's own faces (#605), heading band above
-		-- entry band; both faces so it reads from either side.
-		labels[board.key] = {
-			boardSign(panel, Enum.NormalId.Back, board.title, "-", board.accent),
-			boardSign(panel, Enum.NormalId.Front, board.title, "-", board.accent),
-		}
-	end
-	-- Gate on destruction, not Parent: buildPlot parents the model only
-	-- after buildLeaderboards returns, so task.spawn resuming here would
-	-- see Parent == nil and exit before the first refresh (#531).
-	local destroyed = false
-	model.Destroying:Connect(function()
-		destroyed = true
-	end)
-	task.spawn(function()
-		while not destroyed do
-			local state = PlayerStates.get(player)
-			if typeof(state) == "table" then
-				local bestName: string? = nil
-				local bestTier = -1
-				local bestTierName = ""
-				for index, tier in ipairs(Config.RarityTiers) do
-					for _, body in ipairs(Config.Bodies) do
-						if body.tier == tier.name and index > bestTier then
-							local discovered = state.indexDiscoveries[body.id] == true
-								or state.ownedBodies[body.id] ~= nil
-							if discovered then
-								bestTier = index
-								bestName = body.name
-								bestTierName = tier.displayName
-							end
-						end
-					end
-				end
-				local bestEntry = if bestName ~= nil
-					then string.format("%s\n%s", bestName, bestTierName)
-					else "no pulls yet"
-				local moneyEntry = string.format("%s Stardust", string.format("%.0f", state.lifetime.stardustAllTime))
-				for _, label in ipairs(labels.best) do
-					label.Text = bestEntry
-				end
-				for _, label in ipairs(labels.money) do
-					label.Text = moneyEntry
-				end
-			end
-			task.wait(5)
-		end
-	end)
-end
-
 local function buildPlot(player: Player, slotIndex: number): Model
 	local center = PlotLayout.slotCenter(slotIndex)
 	local size = PlotLayout.PlotSizeStuds
@@ -381,12 +300,12 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	base.Parent = model
 
 	-- Chunky world dressing (#525): checker grass + studs, cliff
-	-- walls, Sell/Fuse station pens, owner leaderboard boards.
+	-- walls, Sell/Fuse station pens. No BEST PULL / TOP MONEY boards
+	-- (removed #633, owner dispatch).
 	buildCheckerGrass(model, center, size, baseTopY)
 	buildCliffs(model, center, half, baseTopY)
 	buildStation(model, "SELL", center.x - 20, center.z + 15, baseTopY, Color3.fromRGB(46, 204, 84))
 	buildStation(model, "FUSE", center.x + 20, center.z + 15, baseTopY, Color3.fromRGB(180, 90, 255))
-	buildLeaderboards(model, player, center, baseTopY)
 
 	-- Neon edge trim so plot boundaries read at a glance.
 	for _, edge in ipairs({

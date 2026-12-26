@@ -314,17 +314,22 @@ local lastOnCraft: (string) -> () = function(_bodyId: string) end
 
 local function detailText(entry: PanelMath.IndexEntry): string
 	local oneIn = Theme.oneIn(entry.displayOddsPercent)
-	-- True odds range (#619): no strike bonus -> perfect strike
-	-- (+5 luck); in-between strikes scale between the two.
+	-- True odds (#649 base, #619 range): base (no luck/pity) ->
+	-- effective (no strike bonus) -> perfect strike (+5 luck);
+	-- in-between strikes scale between the effective ends. The
+	-- base -> effective -> perfect-strike panel is Studio-only
+	-- since #633, so this detail line is where players see base.
 	local oddsText = if oneIn ~= nil
 		then string.format(
-			"1 in %s (%.4f%%, perfect strike %.4f%%)",
+			"1 in %s (base %.4f%%, effective %.4f%%, perfect strike %.4f%%)",
 			lastFormat(math.floor(oneIn + 0.5)),
+			entry.displayBaseOddsPercent,
 			entry.displayOddsPercent,
 			entry.displayMaxBonusOddsPercent
 		)
 		else string.format(
-			"%.4f%% (perfect strike %.4f%%)",
+			"base %.4f%%, effective %.4f%% (perfect strike %.4f%%)",
+			entry.displayBaseOddsPercent,
 			entry.displayOddsPercent,
 			entry.displayMaxBonusOddsPercent
 		)
