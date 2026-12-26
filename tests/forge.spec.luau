@@ -1,0 +1,108 @@
+--!strict
+-- Pure-logic spec for the timing-slider forge roll (agent-board
+-- #606): marker motion, accuracy->bonus curve, server strike
+-- scoring with latency tolerance, and the anvil tier sequence /
+-- duration cap. Numbers pinned to Config (docs/DESIGN.md section 6).
+
+local Config = require("../src/shared/Config")
+local ForgeMath = require("../src/shared/ForgeMath")
+
+local function approx(actual: number, expected: number): boolean
+	return math.abs(actual - expected) < 1e-9
+end
+
+local function run(): number
+	local checks = 0
+	local function check(condition: boolean, message: string)
+		assert(condition, message)
+		checks += 1
+	end
+
+	-- Config pins (#606): slider speed/window, zone, bonus cap,
+	-- latency tolerance, strike interval + animation cap.
+	check(Config.ForgeSliderPeriodSeconds == 1.8, "slider period 1.8s up-and-down")
+	check(Config.ForgeSliderWindowSeconds == 6, "slider window 6s")
+	check(approx(Config.ForgeGreenZoneHalfWidth, 0.09), "green zone half width 0.09")
+	check(Config.ForgeMaxLuckBonusPoints == 5, "max strike bonus +5 luck points")
+	check(approx(Config.ForgeStrikeLatencyToleranceSeconds, 0.12), "latency tolerance 0.12s")
+	check(approx(Config.ForgeStrikeIntervalSeconds, 0.45), "anvil strike interval 0.45s")
+	check(approx(Config.ForgeAnimationCapSeconds, 3.6), "animation cap 3.6s")
+
+	-- Marker: triangle wave from the bottom, period 1.8s.
+	check(ForgeMath.markerPosition(0) == 0, "marker starts at bottom")
+	check(approx(ForgeMath.markerPosition(0.45), 0.5), "marker mid-rise at quarter period")
+	check(approx(ForgeMath.markerPosition(0.9), 1), "marker at top at half period")
+	check(approx(ForgeMath.markerPosition(1.35), 0.5), "marker mid-fall at three-quarter period")
+	check(approx(ForgeMath.markerPosition(1.8), 0), "marker back at bottom after one period")
+	check(approx(ForgeMath.markerPosition(2.25), 0.5), "marker oscillates into the next period")
+	check(ForgeMath.markerPosition(-1) == 0, "negative elapsed reads as start")
+	check(ForgeMath.markerPosition(0 / 0) == 0, "NaN elapsed reads as start, never NaN out")
+
+	-- Bonus curve: max at centre, linear to 0 at the zone edge,
+	-- 0 (never a penalty) outside.
+	check(ForgeMath.bonusForDistance(0) == 5, "centre strike grants max +5 luck")
+	check(approx(ForgeMath.bonusForDistance(0.045), 2.5), "halfway to edge grants half bonus")
+	check(ForgeMath.bonusForDistance(0.09) == 0, "zone edge grants no bonus")
+	check(ForgeMath.bonusForDistance(0.5) == 0, "outside zone grants no bonus and no penalty")
+	check(ForgeMath.bonusForDistance(0 / 0) == 0, "NaN distance grants no bonus")
+
+	-- Grades for immediate feedback.
+	check(ForgeMath.gradeForDistance(0) == "PERFECT", "centre is PERFECT")
+	check(ForgeMath.gradeForDistance(0.02) == "PERFECT", "perfect band edge is PERFECT")
+	check(ForgeMath.gradeForDistance(0.05) == "GREAT", "great band edge is GREAT")
+	check(ForgeMath.gradeForDistance(0.08) == "GOOD", "inside zone is GOOD")
+	check(ForgeMath.gradeForDistance(0.09) == "MISS", "zone edge is MISS")
+	check(ForgeMath.gradeForDistance(0.5) == "MISS", "outside zone is MISS")
+
+	-- Server scoring: position comes from server elapsed time only.
+	local scored = ForgeMath.evaluateStrike(0.45, 0.5)
+	check(scored.grade == "PERFECT" and scored.luckBonusPoints == 5, "strike at centre time scores PERFECT +5")
+	scored = ForgeMath.evaluateStrike(0, 0.85)
+	check(scored.grade == "MISS" and scored.luckBonusPoints == 0, "strike far from zone scores MISS +0")
+	-- Latency tolerance: at 0.54s the marker has passed the centre
+	-- (position 0.6, outside the zone), but within the 0.12s window
+	-- ending at arrival it crossed the centre, so it still scores.
+	scored = ForgeMath.evaluateStrike(0.54, 0.5)
+	check(scored.grade == "PERFECT", "latency window scores the closest approach")
+	-- Beyond the tolerance the pass no longer counts: at 0.72s the
+	-- window [0.60, 0.72] stays at position >= 0.667, outside.
+	scored = ForgeMath.evaluateStrike(0.72, 0.5)
+	check(scored.grade == "MISS" and scored.luckBonusPoints == 0, "past the latency window is a MISS")
+
+	-- Zone centre draw stays where the whole zone fits.
+	check(approx(ForgeMath.zoneCenterFor(0), 0.15), "zone centre min 0.15")
+	check(approx(ForgeMath.zoneCenterFor(1), 0.85), "zone centre max 0.85")
+	check(approx(ForgeMath.zoneCenterFor(0.5), 0.5), "zone centre mid draw 0.5")
+	check(approx(ForgeMath.zoneCenterFor(0 / 0), 0.15), "NaN zone draw clamps to min")
+
+	-- Anvil sequence: Common start, +1 tier per strike, stops
+	-- exactly at the final tier; strikes = final index + 1.
+	local sequence = ForgeMath.tierSequence(0)
+	check(#sequence == 1 and sequence[1] == 0, "Common sequence is one Common strike")
+	sequence = ForgeMath.tierSequence(3)
+	check(#sequence == 4 and sequence[1] == 0 and sequence[4] == 3, "Epic sequence climbs Common->Epic")
+	sequence = ForgeMath.tierSequence(8)
+	check(#sequence == 9 and sequence[9] == 8, "Event Horizon sequence is 9 strikes")
+	for index, tierIndex in ipairs(sequence) do
+		check(tierIndex == index - 1, "sequence step " .. index .. " is exactly one tier up")
+	end
+	check(#ForgeMath.tierSequence(99) == 9, "over-range final tier clamps to Event Horizon")
+	check(#ForgeMath.tierSequence(-2) == 1, "under-range final tier clamps to Common")
+
+	-- Animation timing: base interval, shortened only to respect
+	-- the total cap for top tiers.
+	check(approx(ForgeMath.animationSeconds(0), 0.45), "Common animation 0.45s")
+	check(approx(ForgeMath.animationSeconds(3), 1.8), "Epic animation 4 x 0.45s")
+	check(approx(ForgeMath.strikeIntervalSeconds(8), 0.4), "Event Horizon interval capped to 0.4s")
+	check(approx(ForgeMath.animationSeconds(8), 3.6), "Event Horizon animation capped at 3.6s")
+	for tierIndex = 0, 8 do
+		check(
+			ForgeMath.animationSeconds(tierIndex) <= Config.ForgeAnimationCapSeconds + 1e-9,
+			"animation within cap at tier " .. tierIndex
+		)
+	end
+
+	return checks
+end
+
+return run

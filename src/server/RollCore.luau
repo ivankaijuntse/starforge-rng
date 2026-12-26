@@ -338,7 +338,7 @@ function RollCore.performRoll(
 		end
 	end
 
-	local tierIndex = RarityData.tierIndex(tier :: RarityData.RarityTier)
+	local tierIndex = RarityData.tierIndex(tier)
 	return {
 		bodyId = body.id,
 		tier = tier,
