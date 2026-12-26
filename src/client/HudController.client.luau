@@ -581,10 +581,35 @@ local function requestRoll()
 		strikeConnection:Disconnect()
 		spaceConnection:Disconnect()
 		-- Strike (or window timeout, which the server scores as a
-		-- no-bonus MISS): intent only, no position sent.
-		local ok, response = pcall(function(): any
-			return remote:InvokeServer({ action = "strike" })
-		end)
+		-- no-bonus MISS): intent only, no position sent. A strike
+		-- inside the gate's 0.05s minimum invoke interval after start
+		-- returns RateLimited with the slider still pending (#621):
+		-- keep the panel up and retry the same intent-only strike
+		-- (bounded, HudMath.strikeRetryDelaySeconds) so the roll is
+		-- scored/collected here instead of granted unseen by the
+		-- timeout backstop. Any other result ends the loop as before.
+		-- any: untrusted wire response, shape-checked by the caller.
+		local function invokeStrike(): (boolean, any)
+			local strikeAttempt = 0
+			while true do
+				strikeAttempt += 1
+				local strikeOk, strikeResponse = pcall(function(): any
+					return remote:InvokeServer({ action = "strike" })
+				end)
+				local retryDelay: number? = nil
+				if strikeOk and typeof(strikeResponse) == "table" and not strikeResponse.ok then
+					retryDelay = HudMath.strikeRetryDelaySeconds(
+						strikeAttempt,
+						if typeof(strikeResponse.error) == "string" then strikeResponse.error else nil
+					)
+				end
+				if retryDelay == nil then
+					return strikeOk, strikeResponse
+				end
+				task.wait(retryDelay)
+			end
+		end
+		local ok, response = invokeStrike()
 		if ok and typeof(response) == "table" then
 			if typeof(response.state) == "table" then
 				renderState(response.state :: PlayerState)

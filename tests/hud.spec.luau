@@ -198,6 +198,18 @@ local function run(): number
 	check(string.find(welcomeShort, "capped", 1, true) == nil, "uncapped welcome omits cap line")
 	check(string.find(welcomeShort, "Already added to your balance.", 1, true) ~= nil, "welcome says credited")
 
+	-- Strike retry (#621): only a transient RateLimited strike is
+	-- retried, after a wait clearing the server gate's 0.05s minimum
+	-- invoke interval, and the retry budget is bounded so the panel
+	-- cannot spin forever; every other outcome stops immediately.
+	local firstRetry = HudMath.strikeRetryDelaySeconds(1, "RateLimited")
+	check(firstRetry ~= nil and firstRetry > 0.05, "rate-limited strike retries after the 0.05s gate")
+	check(HudMath.strikeRetryDelaySeconds(30, "RateLimited") ~= nil, "last bounded strike retry allowed")
+	check(HudMath.strikeRetryDelaySeconds(31, "RateLimited") == nil, "strike retry budget is bounded")
+	check(HudMath.strikeRetryDelaySeconds(1, "NoPendingRoll") == nil, "non-rate-limit strike error not retried")
+	check(HudMath.strikeRetryDelaySeconds(1, nil) == nil, "missing strike error not retried")
+	check(HudMath.strikeRetryDelaySeconds(0, "RateLimited") == nil, "attempt count is 1-based")
+
 	return checks
 end
 

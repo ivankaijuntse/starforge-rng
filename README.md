@@ -54,7 +54,9 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   the server-stamped start time (replicated server time), so network
   latency does not shift it behind the phase the server scores, and a
   window timeout's granted roll is still revealed when the client's
-  strike lands after the server backstop. The anvil then strikes the
+  strike lands after the server backstop, and an immediate strike
+  that hits the server's invoke rate limit is retried automatically
+  (bounded) instead of dropping the roll. The anvil then strikes the
   planet once per tier, Common first, upgrading tier by tier to the
   rolled rarity. Timing skill is free and never sold; the 40-point
   luck cap still applies.

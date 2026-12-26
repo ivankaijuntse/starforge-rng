@@ -308,7 +308,13 @@
   displayed marker from that stamp (`ForgeMath.elapsedSeconds`), so
   start-response latency cannot shift the display behind the
   server-scored phase; scoring still uses only the server clock and
-  the client sends no position/accuracy. Disconnecting before the
+  the client sends no position/accuracy. A strike sent within the
+  gate's 0.05s minimum invoke interval after start returns
+  `RateLimited` with the slider still pending; the client keeps the
+  panel up and retries the same intent-only strike (bounded: 0.1s
+  wait, 30 retries, `HudMath.strikeRetryDelaySeconds`, #621) so the
+  roll is collected instead of granted unseen by the timeout
+  backstop. Disconnecting before the
   strike abandons the pending slider with nothing granted. Both phases gate
   in order: loaded check, 20 invokes/sec rate limit, request shape;
   rejections never mutate state, consume the cooldown, or touch a
@@ -718,3 +724,18 @@ the same PR.
   Tier B (same PR: remote payload + RNG/luck disclosure). Studio
   playtest owed: odds range readability, slider feel under latency,
   timeout reveal (no Studio here); CI is the check.
+- 2026-12-26 (agent-board #621, muse-builder-2): PR #41 re-review
+  fix, same branch, no version bump (still 0.8.0) -- a strike sent
+  within the gate's 0.05s minimum invoke interval after start
+  returned `RateLimited` without clearing the pending slider, and
+  the client hid the panel without retrying, so the timeout
+  backstop later granted an unseen roll whose retained outcome was
+  never collected. `HudController` now keeps the panel up and
+  retries the same intent-only `{ action = "strike" }` on
+  `RateLimited` only (bounded via
+  `HudMath.strikeRetryDelaySeconds`: 0.1s wait clearing the gate,
+  30 retries; any other error stops as before). Server scoring,
+  exactly-once grant, and retained-outcome collection unchanged.
+  Pinned in `tests/hud.spec.luau`. Tier B (same PR). Studio
+  playtest owed: immediate click/space strike on low latency
+  (no Studio here); CI is the check.

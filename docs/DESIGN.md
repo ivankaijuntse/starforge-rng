@@ -203,7 +203,12 @@ remains, inside the 0.12s tolerance); the client still sends no
 position/accuracy. A window timeout completes the roll exactly once
 as a no-bonus strike; when the server backstop completes it first,
 the granted outcome is retained and returned to the client's strike
-invoke so the reveal still plays (never granted twice).
+invoke so the reveal still plays (never granted twice). A strike
+sent within the gate's 0.05s minimum invoke interval after start
+returns RateLimited with the slider still pending; the client keeps
+the panel up and retries the same intent-only strike (bounded:
+0.1s wait, 30 retries, agent-board #621) so the roll is collected
+rather than granted unseen by the backstop.
 After the strike, the anvil animation strikes the planet once per
 tier from Common up to the rolled tier (strikes = tier index + 1) at
 0.45s per strike, capped at 3.6s total; the grant is applied at
