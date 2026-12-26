@@ -83,7 +83,7 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 	-- validator passes; anything else is an invalid begin (counts
 	-- toward the rate limit, touches no pending slider).
 	local action = if valid then (request :: { action: string }).action else "start"
-	local result
+	local result: RollCore.AttemptResult
 	if action == "strike" then
 		result = RollCore.strikeRoll(state, gate, valid, {
 			tier = rng:NextNumber(),
