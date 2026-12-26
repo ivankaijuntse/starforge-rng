@@ -25,8 +25,8 @@ local function run(): number
 	check(approx(Config.ForgeGreenZoneHalfWidth, 0.09), "green zone half width 0.09")
 	check(Config.ForgeMaxLuckBonusPoints == 5, "max strike bonus +5 luck points")
 	check(approx(Config.ForgeStrikeLatencyToleranceSeconds, 0.12), "latency tolerance 0.12s")
-	check(approx(Config.ForgeStrikeIntervalSeconds, 0.45), "anvil strike interval 0.45s")
-	check(approx(Config.ForgeAnimationCapSeconds, 3.6), "animation cap 3.6s")
+	check(approx(Config.ForgeStrikeIntervalSeconds, 0.75), "anvil strike interval 0.75s (#632, was 0.45s)")
+	check(approx(Config.ForgeAnimationCapSeconds, 5.25), "animation cap 5.25s (#632, was 3.6s)")
 
 	-- Marker: triangle wave from the bottom, period 1.8s.
 	check(ForgeMath.markerPosition(0) == 0, "marker starts at bottom")
@@ -114,16 +114,52 @@ local function run(): number
 
 	-- Animation timing: base interval, shortened only to respect
 	-- the total cap for top tiers.
-	check(approx(ForgeMath.animationSeconds(0), 0.45), "Common animation 0.45s")
-	check(approx(ForgeMath.animationSeconds(3), 1.8), "Epic animation 4 x 0.45s")
-	check(approx(ForgeMath.strikeIntervalSeconds(8), 0.4), "Event Horizon interval capped to 0.4s")
-	check(approx(ForgeMath.animationSeconds(8), 3.6), "Event Horizon animation capped at 3.6s")
+	check(approx(ForgeMath.animationSeconds(0), 0.75), "Common animation 0.75s")
+	check(approx(ForgeMath.animationSeconds(3), 3.0), "Epic animation 4 x 0.75s")
+	check(approx(ForgeMath.strikeIntervalSeconds(8), 5.25 / 9), "Event Horizon interval capped to 5.25/9s")
+	check(approx(ForgeMath.animationSeconds(8), 5.25), "Event Horizon animation capped at 5.25s")
 	for tierIndex = 0, 8 do
 		check(
 			ForgeMath.animationSeconds(tierIndex) <= Config.ForgeAnimationCapSeconds + 1e-9,
 			"animation within cap at tier " .. tierIndex
 		)
 	end
+
+	-- Click-anywhere strike input (#632): click/tap/space strike,
+	-- processed (HUD button / chat) input never does.
+	check(ForgeMath.shouldStrike(false, "MouseButton1", "Unknown"), "mouse click anywhere strikes")
+	check(ForgeMath.shouldStrike(false, "Touch", "Unknown"), "tap anywhere strikes")
+	check(ForgeMath.shouldStrike(false, "Keyboard", "Space"), "space strikes")
+	check(not ForgeMath.shouldStrike(true, "MouseButton1", "Unknown"), "HUD button click does not strike")
+	check(not ForgeMath.shouldStrike(true, "Keyboard", "Space"), "processed space does not strike")
+	check(not ForgeMath.shouldStrike(false, "MouseButton2", "Unknown"), "right click does not strike")
+	check(not ForgeMath.shouldStrike(false, "Keyboard", "E"), "other keys do not strike")
+
+	-- Hammer swing (#632): raised -> fast hit by phase 0.25 -> slow
+	-- recover to raised by the end of the pause.
+	check(approx(ForgeMath.hammerSwingRadians(0), -0.85), "swing starts raised")
+	check(approx(ForgeMath.hammerSwingRadians(0.25), 0.45), "swing hits at phase 0.25")
+	check(approx(ForgeMath.hammerSwingRadians(1), -0.85), "swing recovers to raised")
+	check(ForgeMath.hammerSwingRadians(0.5) < 0.45, "swing is recovering mid-pause")
+	check(approx(ForgeMath.hammerSwingRadians(0 / 0), -0.85), "NaN phase reads as raised")
+
+	-- Anvil planet grows per tier, capped at the top tier.
+	check(approx(ForgeMath.planetDiameterStuds(0), 0.9), "Common planet 0.9 studs")
+	check(approx(ForgeMath.planetDiameterStuds(8), 0.9 + 8 * 0.18), "Event Horizon planet capped size")
+	check(approx(ForgeMath.planetDiameterStuds(99), ForgeMath.planetDiameterStuds(8)), "planet size clamps")
+	check(approx(ForgeMath.planetDiameterStuds(0 / 0), 0.9), "NaN tier reads as Common planet")
+
+	-- Session-bound playback (#639): only the exact session created
+	-- for the roll plays, and only once -- an ended session (death/
+	-- reset, or finished timeout playback behind a retained
+	-- outcome), a newer roll's session, no session, and an
+	-- already-playing session all skip.
+	check(ForgeMath.forgeSessionCanPlay(7, 7, false), "own session plays")
+	check(not ForgeMath.forgeSessionCanPlay(7, nil, false), "ended session does not play (no replacement freeze)")
+	check(not ForgeMath.forgeSessionCanPlay(7, 8, false), "newer roll's session does not play old outcome")
+	check(not ForgeMath.forgeSessionCanPlay(nil, 7, false), "no session created does not play")
+	check(not ForgeMath.forgeSessionCanPlay(nil, nil, false), "no session at all does not play")
+	check(not ForgeMath.forgeSessionCanPlay(7, 7, true), "already playing does not replay retained timeout")
 
 	return checks
 end

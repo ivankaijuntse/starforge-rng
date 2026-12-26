@@ -165,7 +165,7 @@ local Config = {
 	-- Single version constant (agent-board #495), shown bottom-right by
 	-- src/client/VersionLabel.client.luau. Bump this on every merged
 	-- change (see AGENTS.md): patch for fixes, minor for features.
-	Version = "0.8.0",
+	Version = "0.9.0",
 
 	RarityTiers = rarityTiers,
 	Bodies = bodies,
@@ -268,7 +268,7 @@ local Config = {
 	ParticleRateCapPerBody = 40,
 	RevealSeconds = 0.6,
 
-	-- Timing-slider forge roll (agent-board #606): pressing ROLL starts
+	-- Timing-slider forge roll (agent-board #606): pressing FORGE starts
 	-- a server-owned slider whose marker oscillates bottom->top->bottom
 	-- every ForgeSliderPeriodSeconds; the player strikes (click/tap/
 	-- space) and the server scores the marker position from its own
@@ -282,6 +282,9 @@ local Config = {
 	-- sequence strikes once per tier from Common to the final tier at
 	-- ForgeStrikeIntervalSeconds per strike, capped at
 	-- ForgeAnimationCapSeconds total (interval shortens for top tiers).
+	-- #632 lengthened the pauses between tier hits (0.45s -> 0.75s per
+	-- strike, cap 3.6s -> 5.25s) while the player's own character
+	-- hammers the plot anvil in the world (server-driven, replicated).
 	ForgeSliderPeriodSeconds = 1.8,
 	ForgeSliderWindowSeconds = 6,
 	ForgeGreenZoneHalfWidth = 0.09,
@@ -291,8 +294,8 @@ local Config = {
 	ForgeZoneCenterMax = 0.85,
 	ForgeMaxLuckBonusPoints = 5,
 	ForgeStrikeLatencyToleranceSeconds = 0.12,
-	ForgeStrikeIntervalSeconds = 0.45,
-	ForgeAnimationCapSeconds = 3.6,
+	ForgeStrikeIntervalSeconds = 0.75,
+	ForgeAnimationCapSeconds = 5.25,
 
 	totalRarityWeight = function(): number
 		local total = 0

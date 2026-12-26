@@ -39,13 +39,15 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   counters, bottom-right friend-boost + version labels). Panel text
   is parented inside its panel frame and wraps/scales to fit the
   box at any aspect ratio; there is no next-upgrade HUD bar.
-- **Manual rolling only (#607):** one centred ROLL button; there is
+- **Manual rolling only (#607):** one centred FORGE button; there is
   no auto-roll toggle, unlock, Dark Matter node, or pass. Every roll
   is a player-timed forge strike (below); the server validates
   cooldown/rate and decides every outcome.
-- **Timing-slider forge roll (#606):** pressing ROLL starts a slider
-  whose marker oscillates up and down past a green zone; strike
-  (click/tap/space) as close to the zone centre as you can. The
+- **Timing-slider forge roll (#606):** pressing FORGE starts a slider
+  whose marker oscillates up and down past a green zone; click
+  anywhere (or tap/space; HUD button clicks do not strike) as close
+  to the zone centre as you can. Your character steps to the anvil
+  at your plot forge, hammer in hand. The
   server owns the slider (start time, speed, zone position) and
   scores the strike from its own clock — a centre strike grants the
   maximum +5 one-roll luck points, inside the zone scales down with
@@ -56,9 +58,11 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   window timeout's granted roll is still revealed when the client's
   strike lands after the server backstop, and an immediate strike
   that hits the server's invoke rate limit is retried automatically
-  (bounded) instead of dropping the roll. The anvil then strikes the
-  planet once per tier, Common first, upgrading tier by tier to the
-  rolled rarity. Timing skill is free and never sold; the 40-point
+  (bounded) instead of dropping the roll. Your character then
+  hammers the planet on the plot anvil once per tier (0.75s between
+  hits, 5.25s cap), Common first, upgrading tier by tier to the
+  rolled rarity, visible to other players; position/control restore
+  after. Timing skill is free and never sold; the 40-point
   luck cap still applies.
 - **Roll handler (T5):** the client sends only start/strike intent;
   the server validates shape, cooldown/animation lock, and invoke

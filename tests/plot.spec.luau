@@ -135,6 +135,19 @@ local function run(): number
 	-- BaseTopY + 4, radius 1.5; offset is from the core center).
 	check(nameplate.offsetYStuds - nameplate.heightStuds / 2 > 1.5, "nameplate clears forge core")
 
+	-- Forge anvil + stance (#632): anvil clear of the forge plinth
+	-- (radius 3), stance south of the anvil and inside the plot.
+	local anvil = PlotLayout.ForgeAnvil
+	check(anvil.zOffsetStuds > 3, "anvil clear of forge plinth")
+	check(anvil.standZOffsetStuds > anvil.zOffsetStuds, "stance south of anvil")
+	check(anvil.standZOffsetStuds < half, "stance inside plot")
+	check(anvil.topHeightStuds > 0, "anvil top above base")
+	local ax, ay, az = PlotLayout.forgeAnvilPosition({ x = 10, z = 20 })
+	check(ax == 10 and az == 20 + anvil.zOffsetStuds, "anvil position offsets from centre")
+	check(ay == PlotLayout.BaseTopYStuds + anvil.topHeightStuds, "anvil top height from base top")
+	local sx, _sy, sz = PlotLayout.forgeStandPosition({ x = 10, z = 20 })
+	check(sx == 10 and sz > az, "stand position south of anvil")
+
 	return checks
 end
 

@@ -168,5 +168,62 @@ end
 function ForgeMath.animationSeconds(finalTierIndex: number): number
 	return #ForgeMath.tierSequence(finalTierIndex) * ForgeMath.strikeIntervalSeconds(finalTierIndex)
 end
+-- Click-anywhere strike input (agent-board #632): during the timing
+-- phase a mouse click, a tap, or space anywhere strikes. Input the
+-- game already processed (a HUD button click, chat typing) never
+-- strikes, so HUD buttons cannot double-fire the strike. Pure
+-- string-in/bool-out so Lune tests pin it; the client passes
+-- InputObject.UserInputType.Name / KeyCode.Name.
+function ForgeMath.shouldStrike(processed: boolean, inputType: string, keyCode: string): boolean
+	if processed then
+		return false
+	end
+	return inputType == "MouseButton1" or inputType == "Touch" or (inputType == "Keyboard" and keyCode == "Space")
+end
+
+-- Shoulder/hammer swing offset in radians at `phase` (0..1) through
+-- one strike interval (#632): raised (-0.85) at the start, a fast
+-- down-stroke to the hit (0.45) by phase 0.25, then a slow recover
+-- back to raised over the rest of the (lengthened) pause. The server
+-- tweens the character's shoulder/hammer joints through these
+-- offsets so every player sees the same swing; NaN reads as raised.
+function ForgeMath.hammerSwingRadians(phase: number): number
+	local raised = -0.85
+	local hit = 0.45
+	if phase ~= phase or phase <= 0 then
+		return raised
+	end
+	if phase < 0.25 then
+		return raised + (hit - raised) * (phase / 0.25)
+	end
+	local recover = math.min((phase - 0.25) / 0.75, 1)
+	return hit + (raised - hit) * recover
+end
+
+-- Diameter in studs of the planet resting on the plot anvil at a
+-- 0-based tier index (#632): grows one step per tier strike, capped
+-- at the top tier so it never swallows the anvil.
+function ForgeMath.planetDiameterStuds(tierIndex: number): number
+	local last = #Config.RarityTiers - 1
+	local clamped = if tierIndex == tierIndex then math.clamp(math.floor(tierIndex), 0, last) else 0
+	return 0.9 + clamped * 0.18
+end
+
+-- Session-bound forge playback (agent-board #639): play() may run
+-- only for the exact session begin() created for that roll, and
+-- only once. A nil expected id (begin created no session), a nil
+-- current id (that session already ended -- death/reset/disconnect,
+-- or its timeout playback already finished and this is the retained
+-- outcome being collected), a mismatched id (a newer roll's
+-- session is current), or an already-playing session all skip
+-- playback instead of teleporting/freezing a replacement character
+-- or replaying a retained timeout animation. Pure so Lune pins it;
+-- ForgeAnimation supplies the ids.
+function ForgeMath.forgeSessionCanPlay(expectedSessionId: number?, currentSessionId: number?, playing: boolean): boolean
+	return expectedSessionId ~= nil
+		and currentSessionId ~= nil
+		and expectedSessionId == currentSessionId
+		and not playing
+end
 
 return ForgeMath
