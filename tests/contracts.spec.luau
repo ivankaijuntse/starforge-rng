@@ -120,6 +120,7 @@ local function run(): number
 	check(approx(Config.OfflineRateFraction, 0.6), "offline rate is 60%")
 	check(Config.OfflineCapHours == 4 and Config.OfflinePassCapHours == 24, "offline caps 4h/24h (#526)")
 	check(Config.FriendBoostPercentPerFriend == 15, "friend boost +15% per friend (#526)")
+	check(Config.FriendBoostMaxPercent == 50, "friend boost capped at +50% total (#635)")
 	check(Config.SupernovaIntervalSeconds == 2_700 and Config.SupernovaLuckPoints == 5, "supernova cadence")
 
 	-- PlayerState schema v2 defaults, independent per call.
