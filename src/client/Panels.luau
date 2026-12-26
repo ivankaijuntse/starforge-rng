@@ -154,8 +154,14 @@ local function makePanel(parent: Instance, name: string, title: string, header: 
 end
 
 -- SELL/FUSE panel mode (#634), set by the rail toggles in build and
--- read by renderSellFuse below.
+-- read by renderSellFuse below. Mode switches re-render rows/action
+-- synchronously (#666) via these forwards, assigned where the render
+-- state lives below, so the displayed action always matches the
+-- operation a click dispatches instead of waiting for a StateSync.
 local sellFuseMode: "Sell" | "Fuse" = "Sell"
+local sellFuseRefs: PanelRefs? = nil
+local clearSellFuseConfirm: () -> () = function() end
+local renderSellFuseOnModeSwitch: ((PanelRefs) -> ())? = nil
 
 function Panels.build(playerGui: PlayerGui): PanelRefs
 	local screenGui = Instance.new("ScreenGui")
@@ -331,12 +337,36 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	end)
 	local function openSellFuse(mode: "Sell" | "Fuse")
 		local wasVisible = sellFusePanel.Visible and sellFuseMode == mode
+		local modeChanged = sellFuseMode ~= mode
 		sellFuseMode = mode
 		sellFusePanel.Visible = not wasVisible
 		if sellFusePanel.Visible then
 			indexPanel.Visible = false
 			upgradePanel.Visible = false
 			dmPanel.Visible = false
+			if modeChanged then
+				-- An armed confirm belongs to the other mode: drop
+				-- it, then re-render rows/action now (#666) rather
+				-- than on the next StateSync.
+				clearSellFuseConfirm()
+				local refs = sellFuseRefs
+				local renderOnSwitch = renderSellFuseOnModeSwitch
+				if refs ~= nil and renderOnSwitch ~= nil then
+					renderOnSwitch(refs)
+				else
+					-- No state rendered yet: still show this mode's
+					-- instruction/action, inert until data arrives.
+					sellFuseInstruction.Text = if mode == "Sell"
+						then "SELL: tap an owned body to see its Stardust value. Rare+ or mutated bodies ask to confirm."
+						else "FUSE: tap 3 owned bodies of the same tier to preview the next-tier result. Highest mutation carries."
+					sellFuseAction.Text = if mode == "Sell"
+						then "SELL: tap an owned body"
+						else "FUSE: tap 3 same-tier bodies (0/3)"
+					sellFuseAction.Active = false
+					sellFuseAction.AutoButtonColor = false
+					sellFuseAction.BackgroundColor3 = color(Theme.PanelBody)
+				end
+			end
 		end
 	end
 	sellToggle.Activated:Connect(function()
@@ -809,6 +839,10 @@ local selectedSellBodyId: string? = nil
 local selectedFuseBodyIds: { string } = {}
 local pendingSellBodyId: string? = nil
 local pendingFuseKey: string? = nil
+clearSellFuseConfirm = function()
+	pendingSellBodyId = nil
+	pendingFuseKey = nil
+end
 
 local TIER_DISPLAY: { [string]: string } = {
 	Common = "Common",
@@ -1026,6 +1060,7 @@ renderSellFuseRows = function(refs: PanelRefs)
 	refreshSellFuse(refs)
 end
 Panels.renderSellFuseRows = renderSellFuseRows
+renderSellFuseOnModeSwitch = renderSellFuseRows
 
 -- Render the SELL/FUSE panel from PanelMath rows (#634). Clicks send
 -- body ids only; the server recomputes value/result and checks
@@ -1050,6 +1085,7 @@ function Panels.renderSellFuse(
 	lastFuseEnabled = fuseEnabled
 	lastOnSell = onSell
 	lastOnFuse = onFuse
+	sellFuseRefs = refs
 	local action = refs.sellFuseAction
 	if action:GetAttribute("SellFuseBound") ~= true then
 		action:SetAttribute("SellFuseBound", true)

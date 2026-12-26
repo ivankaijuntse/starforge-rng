@@ -152,7 +152,10 @@
   `ForgeAnimation.isForging` session). Client: SELL/FUSE rail
   toggles open one Panels panel (owned-body rows from
   `PanelMath.sellFuseRows`, exact value/preview, armed confirms);
-  pad signs name the actions. Pinned in `tests/sellfuse.spec.luau`
+  switching SELL/FUSE mode re-renders rows/action synchronously and
+  clears any armed confirm, so the displayed action always matches
+  the dispatched operation (#666); pad signs name the actions.
+  Pinned in `tests/sellfuse.spec.luau`
   + contracts headline numbers.
 - Orbit display (T10): `src/client/OrbitRenderer.client.luau` renders
   server state only (GetState/StateSync, bound when handlers land);
@@ -879,3 +882,19 @@ the same PR.
   lines). Pinned in tests/sellfuse.spec.luau + contracts. Studio
   playtest owed: panel layout/toggles, sell/fuse flows, pad signs,
   mid-forge refusal (no Studio here); CI is the check.
+
+- 2026-12-26 (agent-board #666, muse-builder-3): SELL/FUSE mode
+  switch re-renders synchronously (PR #45 Codex P2, parent #634) --
+  `openSellFuse` flipped `sellFuseMode` without re-rendering, so
+  until the next StateSync the panel could display one mode's
+  rows/action while a click dispatched the other. Switching mode
+  now clears any armed sell/fuse confirm and re-renders rows +
+  instruction + action from the last rendered state immediately
+  (before the first render it shows the new mode's instruction /
+  inert action instead of the stale default). Client-only, no
+  mechanic/remote/save change; no pure seam (Panels is Instance
+  wiring), so no new spec. Config.Version 0.11.0 -> 0.11.1
+  (patch). Tier A. Studio playtest owed: open SELL, select/arm,
+  switch to FUSE (rows/action flip at once, confirm cleared),
+  switch back, v0.11.1 bottom-right (no Studio here); CI is the
+  check.
