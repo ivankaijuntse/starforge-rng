@@ -96,22 +96,36 @@ local function renderState(state: PlayerState)
 		HudMath.luckPoints(state, Config),
 		HudMath.formatNumber(state.lifetime.rolls)
 	)
-	-- Disclosed odds come from the shared Odds module (the same math the
-	-- server rolls with); displayPercent sums to exactly 100.0000.
+	-- Disclosed odds come from the shared Odds module (the same math
+	-- the server rolls with); each column's displayPercent sums to
+	-- exactly 100.0000. The timing strike adds a conditional
+	-- 0..+5 one-roll luck bonus (#619), so the true effective odds
+	-- are a range: no-bonus effective -> perfect-strike effective,
+	-- with in-between strikes scaling between them. Both ends are
+	-- disclosed; neither is presented as the single true odds.
 	local baseOdds = Odds.effectiveOdds(0, { sinceEpic = 0, sinceLegendary = 0 })
-	local effectiveOdds = Odds.effectiveOdds(HudMath.luckPoints(state, Config), state.pity, {
+	local strikeOdds = Odds.strikeOddsRange(HudMath.luckPoints(state, Config), state.pity, {
 		epicHardPityRolls = epicHardPity,
 	})
-	local lines = { "Odds (base -> effective)" }
+	local effectiveOdds = strikeOdds.noBonus
+	local lines = { "Odds: base -> effective -> perfect strike" }
 	for index, odds in ipairs(effectiveOdds) do
 		local line = string.format(
-			"%s %.4f%% -> %.4f%%",
+			"%s %.4f%% -> %.4f%% -> %.4f%%",
 			Config.RarityTiers[index].displayName,
 			baseOdds[index].displayPercent,
-			odds.displayPercent
+			odds.displayPercent,
+			strikeOdds.maxBonus[index].displayPercent
 		)
 		table.insert(lines, line)
 	end
+	table.insert(
+		lines,
+		string.format(
+			"(effective = no strike bonus; perfect strike = +%d luck, in-between strikes scale between)",
+			strikeOdds.maxBonusPoints
+		)
+	)
 	local mutations = {}
 	for _, mutation in ipairs(Config.Mutations) do
 		if mutation.id ~= "None" then
@@ -122,14 +136,17 @@ local function renderState(state: PlayerState)
 	table.insert(lines, "(excl. temporary Supernova luck)")
 	hud.oddsLabel.Text = table.concat(lines, "\n")
 	-- Index + upgrade shop (#439): display from the same state/odds.
-	-- Per-body odds split the tier's exact effective percent evenly.
+	-- Per-body odds split the tier's exact effective percent evenly,
+	-- at both ends of the strike-bonus range (#619).
 	local tierPercents: { [string]: number } = {}
-	for _, odds in ipairs(effectiveOdds) do
+	local maxBonusTierPercents: { [string]: number } = {}
+	for index, odds in ipairs(effectiveOdds) do
 		tierPercents[odds.tier] = odds.percent
+		maxBonusTierPercents[odds.tier] = strikeOdds.maxBonus[index].percent
 	end
 	Panels.renderIndex(
 		panels,
-		PanelMath.indexEntries(state, Config, tierPercents),
+		PanelMath.indexEntries(state, Config, tierPercents, maxBonusTierPercents),
 		PanelMath.indexCompletion(state, Config),
 		PanelMath.mutationEntries(state, Config),
 		TIER_COLORS,
@@ -521,6 +538,15 @@ local function requestRoll()
 		local windowSeconds = if typeof(slider) == "table" and typeof(slider.windowSeconds) == "number"
 			then slider.windowSeconds
 			else Config.ForgeSliderWindowSeconds
+		-- Server-stamped start in replicated server time (#619): the
+		-- displayed marker phases from this stamp, so however long
+		-- the start response took to arrive, what the player sees is
+		-- the phase the server scores. Nil only against an older
+		-- server; then fall back to local receipt time.
+		local startedAtServerTime = if typeof(slider) == "table"
+				and typeof(slider.startedAtServerTime) == "number"
+			then slider.startedAtServerTime
+			else nil
 		hud.forgeGreenZone.Position = UDim2.fromScale(0.5, 1 - zoneCenter)
 		hud.forgeGreenZone.Size = UDim2.fromScale(1, zoneHalfWidth * 2)
 		hud.forgeFeedbackLabel.Text = "Strike the green zone!"
@@ -540,8 +566,15 @@ local function requestRoll()
 			end
 		end)
 		local sliderStart = os.clock()
-		while not struck and os.clock() - sliderStart < windowSeconds do
-			local position = ForgeMath.markerPosition(os.clock() - sliderStart)
+		local function sliderElapsed(): number
+			local stamp = startedAtServerTime
+			if stamp ~= nil then
+				return ForgeMath.elapsedSeconds(workspace:GetServerTimeNow(), stamp)
+			end
+			return os.clock() - sliderStart
+		end
+		while not struck and sliderElapsed() < windowSeconds do
+			local position = ForgeMath.markerPosition(sliderElapsed())
 			hud.forgeMarker.Position = UDim2.fromScale(0.5, 1 - position)
 			task.wait()
 		end

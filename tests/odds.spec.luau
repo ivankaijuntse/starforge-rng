@@ -107,6 +107,31 @@ local function run(): number
 	check(approx(baseOdds[9].displayPercent, 0.0001), "Event Horizon displays 0.0001%")
 	check(approx(baseOdds[1].displayPercent, 55), "Common displays 55.0000%")
 
+	-- Strike-odds range (#619): disclosed effective odds include the
+	-- conditional timing-strike bonus as a no-bonus -> max-bonus
+	-- (+5 luck) range from the same effectiveOdds math; each column
+	-- sums to exactly 100.0000 and Epic+ rises / Common falls at the
+	-- max-bonus end. At the 40-point cap both ends coincide.
+	local range = Odds.strikeOddsRange(0, NO_PITY)
+	check(range.maxBonusPoints == 5, "strike range max bonus is +5 luck")
+	local noBonusTotal = 0
+	local maxBonusTotal = 0
+	for index, odds in ipairs(range.noBonus) do
+		noBonusTotal += odds.displayPercent
+		maxBonusTotal += range.maxBonus[index].displayPercent
+		check(
+			approx(range.maxBonus[index].percent, Odds.effectiveOdds(5, NO_PITY)[index].percent),
+			"max-bonus column is effectiveOdds(luck + 5) at tier " .. index
+		)
+	end
+	check(approx(noBonusTotal, 100, 1e-9), "no-bonus column sums to 100.0000")
+	check(approx(maxBonusTotal, 100, 1e-9), "max-bonus column sums to 100.0000")
+	check(range.maxBonus[4].percent > range.noBonus[4].percent, "perfect strike raises Epic odds")
+	check(range.maxBonus[1].percent < range.noBonus[1].percent, "perfect strike lowers Common odds")
+	check(range.maxBonus[9].percent > range.noBonus[9].percent, "perfect strike raises Event Horizon odds")
+	local capped = Odds.strikeOddsRange(40, NO_PITY)
+	check(approx(capped.maxBonus[4].percent, capped.noBonus[4].percent), "at the 40 cap the range collapses")
+
 	-- Soft pity: next roll 29 (sinceEpic 28) no factor; roll 30 factor
 	-- 1.25 on Epic+ only; roll 40 factor 1 + 0.25*11 = 3.75.
 	local beforeSoft = Odds.effectiveWeights(0, { sinceEpic = 28, sinceLegendary = 28 })

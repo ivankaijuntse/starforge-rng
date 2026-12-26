@@ -52,6 +52,31 @@ function ForgeMath.markerPosition(elapsedSeconds: number): number
 	return 2 - phase * 2
 end
 
+-- Slider elapsed seconds from the server-owned start timestamp
+-- (agent-board #619): the server stamps the slider start in
+-- replicated server time (workspace:GetServerTimeNow(), which
+-- Roblox synchronizes to clients) and returns that stamp in the
+-- start response; the client derives elapsed as its own
+-- GetServerTimeNow() minus the stamp, so start-response transit
+-- latency does not shift the displayed phase behind the phase the
+-- server scores (only the strike's own transit remains, which the
+-- 0.12s tolerance covers). Pure so tests pin latency invariance;
+-- a missing/NaN/future stamp reads as 0, never negative or NaN.
+function ForgeMath.elapsedSeconds(serverNow: number, startedAtServerTime: number): number
+	if serverNow ~= serverNow or startedAtServerTime ~= startedAtServerTime then
+		return 0
+	end
+	return math.max(serverNow - startedAtServerTime, 0)
+end
+
+-- Displayed marker position at replicated server time `serverNow`
+-- for a slider the server stamped at `startedAtServerTime`: the
+-- same phase the server scores at that instant, however long the
+-- start response took to reach the client (#619).
+function ForgeMath.markerPositionAtServerTime(serverNow: number, startedAtServerTime: number): number
+	return ForgeMath.markerPosition(ForgeMath.elapsedSeconds(serverNow, startedAtServerTime))
+end
+
 -- Luck bonus for a strike `distance` from the green-zone centre:
 -- Config.ForgeMaxLuckBonusPoints at the centre, scaling linearly to
 -- 0 at the zone edge, and 0 (never negative) outside the zone.

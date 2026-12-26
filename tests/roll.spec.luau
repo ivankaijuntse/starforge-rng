@@ -204,10 +204,14 @@ local function run(): number
 	result = RollCore.strikeRoll(state, gate, true, LOWEST, 100.1)
 	check(not result.ok and result.error == "NoPendingRoll", "strike without slider is NoPendingRoll")
 	check(state.lifetime.rolls == 0, "orphan strike grants nothing")
-	result = RollCore.beginRoll(state, gate, true, 0.5, 100.2)
+	result = RollCore.beginRoll(state, gate, true, 0.5, 100.2, true, 999.5)
 	check(result.ok and result.slider ~= nil, "begin starts the slider")
 	local slider = result.slider
 	check(slider ~= nil and approx(slider.zoneCenter, 0.5), "server zone centre from its draw")
+	check(
+		slider ~= nil and slider.startedAtServerTime == 999.5,
+		"slider carries the server-time start stamp for client phasing (#619)"
+	)
 	check(state.lifetime.rolls == 0 and gate.lastRollAt == nil, "begin grants nothing, spends no cooldown")
 	result = RollCore.beginRoll(state, gate, true, 0.5, 100.3)
 	check(not result.ok and result.error == "RollInProgress", "second begin while pending rejected")
@@ -259,6 +263,42 @@ local function run(): number
 	result = RollCore.completeExpiredRoll(state, gate, LOWEST, 116)
 	check(not result.ok and result.error == "NoPendingRoll", "second expiry completion is a no-op")
 	check(state.lifetime.rolls == 3, "expiry backstop never grants twice")
+
+	-- Timeout reveal (#619): the backstop-granted outcome is
+	-- retained, so the client's strike invoke (sent when its window
+	-- ends, after the backstop fired) returns that same outcome for
+	-- the reveal instead of NoPendingRoll -- granting nothing again.
+	-- An invalid strike does not consume it; a second valid strike
+	-- after collection is NoPendingRoll again.
+	result = RollCore.strikeRoll(state, gate, false, LOWEST, 116.06)
+	check(not result.ok and result.error == "InvalidRequest", "invalid strike does not collect the retained outcome")
+	result = RollCore.strikeRoll(state, gate, true, LOWEST, 116.12)
+	check(result.ok and result.outcome ~= nil, "strike after timeout returns the retained outcome")
+	check(
+		result.outcome ~= nil and result.outcome.bodyId == "pebble-asteroid" and result.outcome.strikeGrade == "MISS",
+		"retained outcome is the timeout roll itself"
+	)
+	check(state.lifetime.rolls == 3, "collecting the retained outcome grants nothing again")
+	result = RollCore.strikeRoll(state, gate, true, LOWEST, 116.2)
+	check(not result.ok and result.error == "NoPendingRoll", "retained outcome is collected exactly once")
+	check(state.lifetime.rolls == 3, "second collection grants nothing")
+
+	-- A newer slider supersedes an uncollected retained outcome:
+	-- after the next roll completes, an orphan strike is
+	-- NoPendingRoll, never the stale timeout outcome.
+	local gate4: RollCore.Gate = {}
+	local state4 = freshState()
+	result = RollCore.beginRoll(state4, gate4, true, 0.5, 500)
+	check(result.ok, "begin for retained-supersede succeeds")
+	result = RollCore.completeExpiredRoll(state4, gate4, LOWEST, 507)
+	check(result.ok and state4.lifetime.rolls == 1, "timeout grants once before supersede")
+	result = RollCore.beginRoll(state4, gate4, true, 0.5, 508.1)
+	check(result.ok, "begin after timeout lock succeeds")
+	result = RollCore.strikeRoll(state4, gate4, true, LOWEST, 508.55)
+	check(result.ok and state4.lifetime.rolls == 2, "new slider strikes normally")
+	result = RollCore.strikeRoll(state4, gate4, true, LOWEST, 508.7)
+	check(not result.ok and result.error == "NoPendingRoll", "stale retained outcome never resurfaces")
+	check(state4.lifetime.rolls == 2, "superseded retained outcome grants nothing")
 
 	-- Rate limit: invokes inside 0.05s are RateLimited even when the
 	-- request is invalid; spam never starts or completes a roll.

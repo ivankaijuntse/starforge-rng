@@ -102,7 +102,11 @@
   hitting their tier — never by prestige, events, or logout. Pity
   counters are hidden from the player (owner #497, confirmed #574
   option B, 2026-12-25); the odds panel/Index always show the true
-  base/effective odds, while the Rare+ reveal "1 in X"
+  base/effective odds including the timing strike's conditional
+  bonus as a no-bonus -> perfect-strike (+5 luck) range
+  (`Odds.strikeOddsRange`, #619; both columns sum to exactly
+  100.0000, in-between strikes scale between), while the Rare+
+  reveal "1 in X"
   (`HudMath.revealOdds`) is presentation-exaggerated 10x rarer than
   the true base tier odds, display-only.
   `tests/odds.spec.luau` pins the luck table and pity boundaries.
@@ -148,10 +152,11 @@
   `PlotBaseTopYStuds + PlotOrbitHeightStuds`; re-resolved on
   `PlotSlot` change and respawn, spawn position only as a
   pre-assignment fallback.
-- HUD odds (T11): base/effective odds in
+- HUD odds (T11): base -> effective -> perfect-strike odds in
   `src/client/HudController.client.luau` come from
-  `src/shared/Odds.luau` `effectiveOdds` displayPercent (exact
-  100.0000 sum), EpicPity40 via `HudMath.epicHardPityRolls`;
+  `src/shared/Odds.luau` `effectiveOdds`/`strikeOddsRange`
+  displayPercent (exact 100.0000 sum per column, #619),
+  EpicPity40 via `HudMath.epicHardPityRolls`;
   HudMath keeps luck points/income/cooldown/format plus the
   tier-scaled reveal profile (#485); HUD labels sit on dark
   backdrops for readability over bright plots. The
@@ -242,11 +247,14 @@
   display math in `src/client/PanelMath.luau` (Config/state injected
   like HudMath; `tests/panels.spec.luau` pins it). Index shows
   completion % + progress bar + milestones, undiscovered bodies as
-  "???" with tier + current effective per-body odds (tier percent from
-  `Odds.effectiveOdds` split evenly across the tier's bodies;
-  `displayOddsPercent` allocates 4-decimal rounding residuals across
-  body entries by largest remainder, like `Odds` displayPercent, so
-  displayed per-body odds sum to exactly 100.0000% -- #471),
+  "???" with tier + current effective per-body odds as a no-bonus ->
+  perfect-strike range (tier percents from `Odds.strikeOddsRange`
+  split evenly across the tier's bodies, #619; cells show the 1-in-N
+  range, the detail pane both percents; `displayOddsPercent` /
+  `displayMaxBonusOddsPercent` allocate 4-decimal rounding residuals
+  across body entries by largest remainder, like `Odds`
+  displayPercent, so each displayed per-body column sums to exactly
+  100.0000% -- #471),
   discovered rows add income/best mutation/times rolled, plus the
   5-entry Mutation Index. Discovered = Index/mutation flag set or
   currently owned (flags survive prestige). Shop rows show level/max,
@@ -290,8 +298,18 @@
   autosave/save-on-leave). Post-roll lock = max(cooldown, animation),
   enforced server-side. A 6s window timeout completes as a no-bonus
   MISS exactly once (late strike, or RollService's
-  `completeExpiredRoll` backstop); disconnecting before the strike
-  abandons the pending slider with nothing granted. Both phases gate
+  `completeExpiredRoll` backstop); a backstop-granted outcome is
+  retained in the gate (`timedOutOutcome`, #619) and returned to the
+  client's strike invoke for the reveal (consumed once, cleared by a
+  newer slider or on leave, never re-granted), so it never surfaces
+  as Roll failed/NoPendingRoll. Begin also stamps the start in
+  replicated server time (`workspace:GetServerTimeNow()`, returned
+  as `slider.startedAtServerTime`, #619) and the client phases the
+  displayed marker from that stamp (`ForgeMath.elapsedSeconds`), so
+  start-response latency cannot shift the display behind the
+  server-scored phase; scoring still uses only the server clock and
+  the client sends no position/accuracy. Disconnecting before the
+  strike abandons the pending slider with nothing granted. Both phases gate
   in order: loaded check, 20 invokes/sec rate limit, request shape;
   rejections never mutate state, consume the cooldown, or touch a
   pending slider. Client: `Hud` forge panel (vertical slider/green
@@ -675,3 +693,28 @@ the same PR.
   anvil sequence, version v0.8.0 bottom-right (no Studio here); CI
   is the check. Oldest Recent work entry (#521) archived verbatim
   per the ~15 cap.
+- 2026-12-26 (agent-board #619, muse-builder-2): PR #41 review
+  fixes, same branch, no version bump (still 0.8.0) -- (1) odds
+  disclosure includes the conditional strike bonus: new
+  `Odds.strikeOddsRange` (no-bonus -> perfect-strike +5 luck, same
+  `effectiveOdds` math, each column exactly 100.0000); odds panel
+  shows base -> effective -> perfect strike with the scaling note,
+  Index cells show the 1-in-N range and the detail pane both
+  percents (`PanelMath` max-bonus per-body column, residuals
+  allocated per column). (2) Slider display phasing: server stamps
+  the start in replicated server time
+  (`workspace:GetServerTimeNow()` -> `slider.startedAtServerTime`)
+  and the client derives elapsed/marker phase from that stamp
+  (`ForgeMath.elapsedSeconds`/`markerPositionAtServerTime`), so
+  start-response transit no longer shifts the display behind the
+  server-scored phase; server scoring, exact-shape validator, and
+  0.12s tolerance unchanged, client still sends no
+  position/accuracy. (3) Timeout reveal: `completeExpiredRoll`
+  retains its granted outcome in the gate (`timedOutOutcome`); the
+  client's strike invoke collects it exactly once for the anvil
+  reveal instead of NoPendingRoll (invalid strikes do not consume
+  it, a newer slider supersedes it, gate dropped on leave; grant
+  still exactly once). Pinned in forge/odds/panels/roll specs.
+  Tier B (same PR: remote payload + RNG/luck disclosure). Studio
+  playtest owed: odds range readability, slider feel under latency,
+  timeout reveal (no Studio here); CI is the check.

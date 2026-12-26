@@ -28,8 +28,11 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   pre-assignment fallback).
 - **HUD (T11):** Stardust, luck points (pity counters are hidden; the
   pity mechanic still runs server-side and feeds the effective odds),
-  base -> effective true odds from the shared odds math (summing to
-  exactly 100.0000%) in the odds panel/Index, a roll button with a
+  base -> effective -> perfect-strike true odds from the shared odds
+  math (each column summing to exactly 100.0000%; the timing strike's
+  conditional +0..5 luck bonus makes the effective odds a disclosed
+  range, in-between strikes scaling between the ends) in the odds
+  panel/Index, a roll button with a
   tier-scaled reveal (Rare+ reveals also show "1 in X" odds,
   presentation-exaggerated 10x rarer than the true base odds), and
   chunky genre UI (left-rail Shop/Index modals, bottom-left
@@ -47,10 +50,14 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   scores the strike from its own clock — a centre strike grants the
   maximum +5 one-roll luck points, inside the zone scales down with
   distance, outside is no bonus and no penalty (PERFECT/GREAT/GOOD/
-  MISS feedback shows the bonus). The anvil then strikes the planet
-  once per tier, Common first, upgrading tier by tier to the rolled
-  rarity. Timing skill is free and never sold; the 40-point luck cap
-  still applies.
+  MISS feedback shows the bonus). The displayed marker is phased from
+  the server-stamped start time (replicated server time), so network
+  latency does not shift it behind the phase the server scores, and a
+  window timeout's granted roll is still revealed when the client's
+  strike lands after the server backstop. The anvil then strikes the
+  planet once per tier, Common first, upgrading tier by tier to the
+  rolled rarity. Timing skill is free and never sold; the 40-point
+  luck cap still applies.
 - **Roll handler (T5):** the client sends only start/strike intent;
   the server validates shape, cooldown/animation lock, and invoke
   rate, scores the strike, draws rarity/mutation with the disclosed

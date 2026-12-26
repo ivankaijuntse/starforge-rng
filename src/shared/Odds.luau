@@ -147,6 +147,32 @@ function Odds.effectiveOdds(luckPoints: number, pity: PityState, options: OddsOp
 	return result
 end
 
+export type StrikeOddsRange = {
+	-- Effective odds with no timing-strike bonus (MISS / timeout).
+	noBonus: { TierOdds },
+	-- Effective odds at the maximum strike bonus (perfect centre
+	-- strike, +Config.ForgeMaxLuckBonusPoints one-roll luck, the
+	-- 40-point cap still applying inside effectiveOdds).
+	maxBonus: { TierOdds },
+	maxBonusPoints: number,
+}
+
+-- True effective-odds range for the next roll including the
+-- conditional timing-strike bonus (agent-board #619; AGENTS.md
+-- disclosure): the strike adds 0..maxBonusPoints one-roll luck
+-- depending on accuracy, so the odds actually rolled lie between
+-- noBonus and maxBonus (in-between strikes scale between them).
+-- Both ends come from effectiveOdds -- the same math the server
+-- rolls with -- so each column's displayPercents sum to exactly
+-- 100.0000 and the panel/Index can disclose both ends.
+function Odds.strikeOddsRange(luckPoints: number, pity: PityState, options: OddsOptions?): StrikeOddsRange
+	return {
+		noBonus = Odds.effectiveOdds(luckPoints, pity, options),
+		maxBonus = Odds.effectiveOdds(luckPoints + Config.ForgeMaxLuckBonusPoints, pity, options),
+		maxBonusPoints = Config.ForgeMaxLuckBonusPoints,
+	}
+end
+
 -- Percent chance the next roll is `tier` or better.
 function Odds.chanceAtLeast(tier: RarityTier, luckPoints: number, pity: PityState, options: OddsOptions?): number
 	local minIndex = RarityData.tierIndex(tier)

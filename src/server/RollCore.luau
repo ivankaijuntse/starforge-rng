@@ -108,18 +108,29 @@ export type SliderInfo = {
 	periodSeconds: number,
 	windowSeconds: number,
 	maxLuckBonusPoints: number,
+	-- Replicated-server-time stamp of the slider start (#619), for
+	-- client display phasing only; scoring uses the gate's own
+	-- startedAt clock, never anything the client sends back.
+	startedAtServerTime: number,
 }
 
 -- Per-player invoke gate. lastInvokeAt is the last invoke that was not
 -- rate-limited (valid or not); lastRollAt is the last completed roll
 -- (strike) and lockSeconds how long rolling stays locked after it
 -- (max of the roll cooldown and the anvil animation, #606); pending
--- is the unscored slider, if any.
+-- is the unscored slider, if any; timedOutOutcome is a roll the
+-- timeout backstop already granted (#619), retained so the client's
+-- strike invoke -- sent when its window ends, possibly after the
+-- backstop fired -- returns that same outcome for the reveal
+-- instead of NoPendingRoll. It is consumed by that strike (or
+-- cleared when a newer slider starts / the gate is dropped on
+-- leave) and never grants again.
 export type Gate = {
 	lastInvokeAt: number?,
 	lastRollAt: number?,
 	lockSeconds: number?,
 	pending: PendingSlider?,
+	timedOutOutcome: RollOutcome?,
 }
 
 export type AttemptResult = {
@@ -404,7 +415,8 @@ function RollCore.beginRoll(
 	requestValid: boolean,
 	zoneRandom01: number,
 	now: number,
-	loaded: boolean?
+	loaded: boolean?,
+	startedAtServerTime: number?
 ): AttemptResult
 	local rejected = invokeGate(state, gate, requestValid, now, loaded)
 	if rejected ~= nil then
@@ -418,6 +430,9 @@ function RollCore.beginRoll(
 		return { ok = false, error = "Cooldown", cooldownSeconds = remaining }
 	end
 	local zoneCenter = ForgeMath.zoneCenterFor(zoneRandom01)
+	-- A newer slider supersedes any retained timeout outcome the
+	-- client never collected (#619); its grant is already in state.
+	gate.timedOutOutcome = nil
 	gate.pending = {
 		startedAt = now,
 		zoneCenter = zoneCenter,
@@ -431,6 +446,7 @@ function RollCore.beginRoll(
 			periodSeconds = Config.ForgeSliderPeriodSeconds,
 			windowSeconds = Config.ForgeSliderWindowSeconds,
 			maxLuckBonusPoints = Config.ForgeMaxLuckBonusPoints,
+			startedAtServerTime = startedAtServerTime or now,
 		},
 		cooldownSeconds = 0,
 	}
@@ -447,10 +463,17 @@ local function completeRoll(
 	randoms: { tier: number, body: number, mutation: number },
 	grade: string,
 	bonus: number,
-	now: number
+	now: number,
+	retainOutcome: boolean?
 ): AttemptResult
 	gate.pending = nil
 	local outcome = RollCore.performRoll(state, randoms, { grade = grade, luckBonusPoints = bonus })
+	if retainOutcome then
+		-- Timeout backstop (#619): keep the granted outcome for the
+		-- client's strike invoke so it can play the reveal; the
+		-- grant itself already happened exactly once, above.
+		gate.timedOutOutcome = outcome
+	end
 	gate.lastRollAt = now
 	local lock = math.max(RollCore.cooldownSeconds(state), outcome.animationSeconds)
 	gate.lockSeconds = lock
@@ -476,6 +499,14 @@ function RollCore.strikeRoll(
 	end
 	local pending = gate.pending
 	if pending == nil then
+		local retained = gate.timedOutOutcome
+		if retained ~= nil then
+			-- The timeout backstop already granted this roll (#619):
+			-- hand the retained outcome to the reveal controller
+			-- exactly once, granting nothing again.
+			gate.timedOutOutcome = nil
+			return { ok = true, outcome = retained, cooldownSeconds = lockRemaining(state, gate, now) }
+		end
 		return { ok = false, error = "NoPendingRoll", cooldownSeconds = lockRemaining(state, gate, now) }
 	end
 	if now > pending.expiresAt then
@@ -503,7 +534,9 @@ function RollCore.completeExpiredRoll(
 	if now < pending.expiresAt then
 		return { ok = false, error = "RollInProgress", cooldownSeconds = lockRemaining(state, gate, now) }
 	end
-	return completeRoll(state, gate, randoms, "MISS", 0, now)
+	-- Retain the outcome (#619): the client's strike invoke returns
+	-- it for the reveal instead of failing with NoPendingRoll.
+	return completeRoll(state, gate, randoms, "MISS", 0, now, true)
 end
 
 return RollCore

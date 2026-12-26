@@ -38,6 +38,29 @@ local function run(): number
 	check(ForgeMath.markerPosition(-1) == 0, "negative elapsed reads as start")
 	check(ForgeMath.markerPosition(0 / 0) == 0, "NaN elapsed reads as start, never NaN out")
 
+	-- Clock sync (#619): the displayed phase derives from the
+	-- server-stamped start in replicated server time, so however
+	-- long the start response took to arrive, the marker the player
+	-- sees is the phase the server scores at that instant.
+	check(approx(ForgeMath.elapsedSeconds(1000.3, 1000), 0.3), "elapsed is server-now minus server stamp")
+	check(
+		approx(ForgeMath.markerPositionAtServerTime(1000.3, 1000), ForgeMath.markerPosition(0.3)),
+		"marker at receipt already shows 0.3s of travel, not the start"
+	)
+	check(
+		approx(ForgeMath.markerPositionAtServerTime(1000.45, 1000), 0.5),
+		"centre crossing shows at stamp + 0.45s regardless of receipt latency"
+	)
+	-- A strike sent on that visual centre and arriving 0.1s later is
+	-- inside the 0.12s tolerance window ending at arrival.
+	check(
+		ForgeMath.evaluateStrike(0.55, 0.5).grade == "PERFECT",
+		"synced visual centre + 0.1s transit still scores PERFECT"
+	)
+	check(ForgeMath.elapsedSeconds(999, 1000) == 0, "future stamp reads as 0 elapsed")
+	check(ForgeMath.elapsedSeconds(0 / 0, 1000) == 0, "NaN server time reads as 0 elapsed")
+	check(ForgeMath.elapsedSeconds(1000, 0 / 0) == 0, "NaN stamp reads as 0 elapsed")
+
 	-- Bonus curve: max at centre, linear to 0 at the zone edge,
 	-- 0 (never a penalty) outside.
 	check(ForgeMath.bonusForDistance(0) == 5, "centre strike grants max +5 luck")

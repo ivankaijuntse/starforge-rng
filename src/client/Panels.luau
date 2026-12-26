@@ -314,9 +314,20 @@ local lastOnCraft: (string) -> () = function(_bodyId: string) end
 
 local function detailText(entry: PanelMath.IndexEntry): string
 	local oneIn = Theme.oneIn(entry.displayOddsPercent)
+	-- True odds range (#619): no strike bonus -> perfect strike
+	-- (+5 luck); in-between strikes scale between the two.
 	local oddsText = if oneIn ~= nil
-		then string.format("1 in %s (%.4f%%)", lastFormat(math.floor(oneIn + 0.5)), entry.displayOddsPercent)
-		else string.format("%.4f%%", entry.displayOddsPercent)
+		then string.format(
+			"1 in %s (%.4f%%, perfect strike %.4f%%)",
+			lastFormat(math.floor(oneIn + 0.5)),
+			entry.displayOddsPercent,
+			entry.displayMaxBonusOddsPercent
+		)
+		else string.format(
+			"%.4f%% (perfect strike %.4f%%)",
+			entry.displayOddsPercent,
+			entry.displayMaxBonusOddsPercent
+		)
 	local craftText = ""
 	if entry.craftCost ~= nil then
 		craftText = string.format(
@@ -476,9 +487,21 @@ function Panels.renderIndex(
 			stroke.Color = tierColor
 		end
 		local oneIn = Theme.oneIn(entry.displayOddsPercent)
-		local oneInText = if oneIn ~= nil
-			then string.format("1 in %s", formatNumber(math.floor(oneIn + 0.5)))
-			else string.format("%.4f%%", entry.displayOddsPercent)
+		local maxOneIn = Theme.oneIn(entry.displayMaxBonusOddsPercent)
+		-- Odds range (#619): no-bonus 1-in-N, with the perfect-strike
+		-- end after the dash when it differs at display precision.
+		local oneInText: string
+		if oneIn ~= nil and maxOneIn ~= nil then
+			local noBonus = math.floor(oneIn + 0.5)
+			local perfect = math.floor(maxOneIn + 0.5)
+			oneInText = if noBonus ~= perfect
+				then string.format("1 in %s-%s", formatNumber(perfect), formatNumber(noBonus))
+				else string.format("1 in %s", formatNumber(noBonus))
+		elseif entry.displayOddsPercent ~= entry.displayMaxBonusOddsPercent then
+			oneInText = string.format("%.4f-%.4f%%", entry.displayOddsPercent, entry.displayMaxBonusOddsPercent)
+		else
+			oneInText = string.format("%.4f%%", entry.displayOddsPercent)
+		end
 		cell.Text = string.format("%s\n%s\n%s", entry.displayName, entry.tierDisplayName, oneInText)
 	end
 	for index = #entries + 1, #refs.indexCells do

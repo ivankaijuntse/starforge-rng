@@ -120,6 +120,13 @@ export type RollSlider = {
 	periodSeconds: number,
 	windowSeconds: number,
 	maxLuckBonusPoints: number,
+	-- Server stamp of the slider start in replicated server time
+	-- (workspace:GetServerTimeNow(), agent-board #619): the client
+	-- phases the displayed marker from this stamp so start-response
+	-- latency does not shift it behind the server-scored phase.
+	-- Display only; the server scores from its own clock and the
+	-- client still sends no position/accuracy/timestamp back.
+	startedAtServerTime: number,
 }
 
 export type RollOutcome = {

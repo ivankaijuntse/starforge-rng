@@ -14,7 +14,14 @@
 -- the client anvil reveal, and the StateSync push below plus
 -- DataService autosave/save-on-leave cover disconnects mid-animation.
 -- A slider left unstuck past its window is completed here as a
--- no-bonus strike exactly once (RollCore.completeExpiredRoll).
+-- no-bonus strike exactly once (RollCore.completeExpiredRoll); its
+-- outcome is retained in the gate (#619) so the client's strike
+-- invoke still returns it for the reveal instead of NoPendingRoll.
+-- The slider start is stamped in replicated server time
+-- (workspace:GetServerTimeNow()) and returned in the start
+-- response (#619) so the client phases the displayed marker from
+-- the server stamp, not from when the response happened to arrive;
+-- scoring still uses only this server's own clock.
 --
 -- GetState handler ownership: EconomyService solely owns the handler
 -- (HandlerCore.newGetStateHandler, 1s throttle, handlers.spec-pinned).
@@ -91,12 +98,19 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 			mutation = rng:NextNumber(),
 		}, os.clock(), isLoaded(player))
 	else
-		result = RollCore.beginRoll(state, gate, valid, rng:NextNumber(), os.clock(), isLoaded(player))
+		-- Stamp both clocks together (#619): os.clock() is the
+		-- scoring clock the gate keeps; GetServerTimeNow() is the
+		-- replicated reference the client phases its display from.
+		local beginAt = os.clock()
+		local beginAtServerTime = workspace:GetServerTimeNow()
+		result = RollCore.beginRoll(state, gate, valid, rng:NextNumber(), beginAt, isLoaded(player), beginAtServerTime)
 		local pending = gate.pending
 		if result.ok and pending ~= nil then
 			-- Timeout backstop: if this exact slider is still pending
 			-- when its window expires, complete it as a no-bonus
-			-- strike and push the result. A strike or a newer slider
+			-- strike, push the new state, and retain the outcome in
+			-- the gate (#619) for the client's strike invoke to
+			-- collect for the reveal. A strike or a newer slider
 			-- makes this a no-op (startedAt no longer matches).
 			local startedAt = pending.startedAt
 			local slider = result.slider
