@@ -54,6 +54,7 @@ export type ConfigLike = {
 	OfflinePassCapHours: number,
 	OfflineMinAbsenceSeconds: number,
 	FriendBoostPercentPerFriend: number,
+	FriendBoostMaxPercent: number,
 }
 
 -- Mirrors Types.Mutation / Types.DmTreeNode exactly (keep in sync):
@@ -148,17 +149,46 @@ local function credit(state: StateLike, amount: number)
 	state.lifetime.stardustAllTime += amount
 end
 
--- Friend boost (agent-board #526): +FriendBoostPercentPerFriend percent
--- Stardust income per friend in the same server. The count is computed
--- by the server from the roster (EconomyService); a corrupt count
--- (NaN/inf/negative/fractional) degrades to a whole non-negative count
--- so it can never mint or poison income. Free for everyone, never
+-- Friend boost (agent-board #526, cap #635): +FriendBoostPercentPerFriend
+-- percent Stardust income per friend in the same server, capped at
+-- FriendBoostMaxPercent total. The count is computed by the server from
+-- the roster (EconomyService; countFriendsInServer below); a corrupt
+-- count (NaN/inf/negative/fractional) degrades to a whole non-negative
+-- count so it can never mint or poison income. Free for everyone, never
 -- sold, and it never touches odds/luck/pity or offline gains.
 function Economy.friendBoostPercent(friendCount: number, config: ConfigLike): number
 	if friendCount ~= friendCount or friendCount == math.huge then
 		return 0
 	end
-	return math.max(math.floor(friendCount), 0) * config.FriendBoostPercentPerFriend
+	local percent = math.max(math.floor(friendCount), 0) * config.FriendBoostPercentPerFriend
+	return math.min(percent, math.max(config.FriendBoostMaxPercent, 0))
+end
+
+-- Pure friend counting for the boost (#635): how many distinct other
+-- roster members are friends of userId, per the server's own pair
+-- checks (areFriends wraps IsFriendsWithAsync results cached in
+-- EconomyService -- never a client claim). Self, duplicates, and
+-- non-positive/non-finite ids (Studio simulations, corrupt roster)
+-- never count; non-friends in the server (alts included) add nothing.
+function Economy.countFriendsInServer(
+	userId: number,
+	rosterUserIds: { number },
+	areFriends: (number, number) -> boolean
+): number
+	if userId ~= userId or userId == math.huge or userId <= 0 then
+		return 0
+	end
+	local seen: { [number]: boolean } = {}
+	local count = 0
+	for _, otherId in ipairs(rosterUserIds) do
+		if otherId == otherId and otherId ~= math.huge and otherId > 0 and otherId ~= userId and not seen[otherId] then
+			seen[otherId] = true
+			if areFriends(userId, otherId) then
+				count += 1
+			end
+		end
+	end
+	return count
 end
 
 function Economy.friendBoostMultiplier(friendCount: number, config: ConfigLike): number
