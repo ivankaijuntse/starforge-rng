@@ -147,8 +147,12 @@ export type FuseResultLike = {
 	ok: boolean,
 	error: string?,
 	resultBodyId: string?,
-	resultTier: string?,
-	mutation: string?,
+	-- Exact unions mirroring Types.RarityTier / Types.Mutation so
+	-- SellFuse.FuseResult is assignable here.
+	resultTier: (
+		"Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic" | "Cosmic" | "Singularity" | "EventHorizon"
+	)?,
+	mutation: ("None" | "Ringed" | "Binary" | "Unstable" | "VoidTouched")?,
 	alreadyOwned: boolean?,
 	mutationUpgrade: boolean?,
 	salvageStardust: number?,

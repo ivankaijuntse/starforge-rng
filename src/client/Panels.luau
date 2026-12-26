@@ -910,10 +910,11 @@ local function refreshSellFuse(refs: PanelRefs)
 		return
 	end
 	local resultName = lastBodyNames[preview.resultBodyId or ""] or preview.resultBodyId or "?"
+	local resultTier: string = preview.resultTier or "?"
 	local previewText = PanelMath.fusePreviewText(
 		preview,
 		resultName,
-		TIER_DISPLAY[preview.resultTier or ""] or preview.resultTier or "?",
+		TIER_DISPLAY[resultTier] or resultTier,
 		lastFormat
 	) or "FUSE"
 	local armed = pendingFuseKey == fuseKey(selectedFuseBodyIds)
@@ -929,9 +930,12 @@ end
 local renderSellFuseRows: (refs: PanelRefs) -> ()
 
 local function sellFuseButton(refs: PanelRefs, index: number): TextButton
-	local button = refs.sellFuseButtons[index]
-	if button == nil then
-		button = Instance.new("TextButton")
+	local existingButton = refs.sellFuseButtons[index]
+	if existingButton ~= nil then
+		return existingButton
+	end
+	do
+		local button = Instance.new("TextButton")
 		button.Name = "OwnedBody" .. index
 		button.Size = UDim2.new(1, -8, 0, 44)
 		button.BackgroundColor3 = color(Theme.PanelBody)
@@ -977,8 +981,8 @@ local function sellFuseButton(refs: PanelRefs, index: number): TextButton
 			end
 			renderSellFuseRows(refs)
 		end)
+		return button
 	end
-	return button
 end
 
 -- Re-render only the row buttons + action from the last render's

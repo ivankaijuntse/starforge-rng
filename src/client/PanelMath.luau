@@ -614,9 +614,24 @@ function PanelMath.sellFuseRows(state: StateLike, config: ConfigLike): { SellFus
 	return rows
 end
 
+-- Mirrors SellFuse.FusePreview (shared/SellFuse.luau, keep in sync);
+-- a local type because exported types are not reachable through the
+-- typeof(require(...)) cast above.
+export type FusePreview = {
+	ok: boolean,
+	error: string?,
+	resultBodyId: string?,
+	resultTier: TierName?,
+	mutation: MutationName?,
+	alreadyOwned: boolean?,
+	mutationUpgrade: boolean?,
+	salvageStardust: number?,
+	shardsGained: number?,
+}
+
 -- Exact fuse preview for the current selection (#634), delegated to
 -- shared SellFuse so the panel shows the server's own result math.
-function PanelMath.fusePreview(state: StateLike, bodyIds: { string }): SellFuse.FusePreview
+function PanelMath.fusePreview(state: StateLike, bodyIds: { string }): FusePreview
 	return SellFuse.fusePreview(state, bodyIds)
 end
 
@@ -636,7 +651,7 @@ end
 -- the duplicate-conversion credit when the result is already owned.
 -- Nil when the selection cannot fuse (preview not ok).
 function PanelMath.fusePreviewText(
-	preview: SellFuse.FusePreview,
+	preview: FusePreview,
 	resultDisplayName: string,
 	resultTierDisplayName: string,
 	formatNumber: (number) -> string
