@@ -158,6 +158,49 @@ Mythic 10, Cosmic 40, Singularity 250. Shards craft a *chosen* missing body
 Singularity 5,000 shards. Event Horizon is not craftable. Shards are earned
 only — never sold, never tradable in v1.
 
+**Sell / fuse (agent-board #634).** The SELL/FUSE plot stations are
+working mechanics, opened from the HUD rail toggles. Owned bodies are
+unique per body id, so:
+
+- **Sell:** pick an owned body, see its exact Stardust value, confirm
+  (two-step for Rare+ or mutated bodies). Value =
+  `Config.SellIncomeSeconds` (180s = 3 minutes) of the body's own
+  income (tier base x body multiplier x best-mutation multiplier,
+  before Forge/Dark Matter multipliers): Pebble Asteroid 144,
+  average Rare ~2,048, average Epic ~7,166, Event Horizon 27M.
+  Sanity: a slotted body kept instead earns the same in 3 minutes
+  and is still owned afterwards, so selling is liquidity (an upgrade
+  now), never the income-optimal move; the multiple is 12x the
+  Common-Rare duplicate salvage (15s) and 60x the Epic+ salvage (3s)
+  because a unique owned body + its mutation is given up, not a
+  duplicate. The credit lands in the Stardust balance only, never
+  lifetime run/all-time totals, so liquidation cannot farm the
+  prestige unlock. Index/mutation discoveries are kept (like
+  prestige); a freed orbit slot backfills with the strongest spare.
+- **Fuse:** combine 3 distinct owned bodies of the same tier into
+  1 body of the next tier, previewed exactly before a two-step
+  confirm. The result is the first unowned next-tier body in roster
+  order; if every next-tier body is owned, it is the body at the
+  strongest input's roster position, converted like a duplicate roll
+  (mutation upgrade, else salvage + shards). The highest input
+  mutation carries. Inputs above Cosmic cannot fuse: Singularity
+  and Event Horizon never fuse upward, so Event Horizon stays the
+  1-in-1,000,000 roll chase and is never minted deterministically
+  (it is not craftable either). Sanity vs forge odds: three distinct
+  same-tier bodies are a collection, not a roll -- e.g. 3 distinct
+  Epics (4.2% tier, ~104 expected rolls to collect 3 distinct at
+  base odds) for a guaranteed Legendary vs the 1.4% direct roll
+  (~71 expected rolls, which also yields salvage/shards along the
+  way), and the fused body's income (~137/s average Legendary) is
+  only modestly above the three inputs combined (~120/s), with the
+  real gain being freed orbit slots and Index progress. 3 Cosmic
+  (the whole tier) fuse to a Singularity, still far rarer to
+  assemble than the 0.0099% direct roll is to hit once.
+- Both are server-authoritative exactly-once (client sends body ids
+  only; duplicate/forged/mixed/unowned selections are rejected),
+  rate-limited, and refused while a forge roll is in flight
+  (slider pending or anvil animation lock). No save-schema change.
+
 ## 6. Stardust economy and upgrades
 
 Currencies: **Stardust** (soft, resets on prestige), **Star Shards** (crafting,

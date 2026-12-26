@@ -100,6 +100,10 @@ export type ErrorCode =
 	| "NotLoaded"
 	| "RollInProgress"
 	| "NoPendingRoll"
+	| "NotOwned"
+	| "InvalidFuse"
+	| "TopTier"
+	| "ForgeInProgress"
 
 -- Roll (agent-board #606): two-phase timing-slider intent. "start"
 -- asks the server to begin a slider (it chooses the green-zone centre
@@ -205,6 +209,41 @@ export type CraftResponse = {
 	error: ErrorCode?,
 	bodyId: string?,
 	costPaid: number?,
+	slotted: boolean?,
+	state: PlayerState?,
+	serverTime: number,
+}
+
+-- Sell / fuse (agent-board #634, DESIGN section 5): the client names
+-- owned body ids only; the server computes the sell value / fuse
+-- result (shared SellFuse math) and checks ownership, tier, and
+-- forge-in-progress from its own state. No amounts, rarities, or
+-- result choices ever cross the wire.
+export type SellRequest = {
+	bodyId: string,
+}
+export type SellResponse = {
+	ok: boolean,
+	error: ErrorCode?,
+	bodyId: string?,
+	value: number?,
+	state: PlayerState?,
+	serverTime: number,
+}
+
+export type FuseRequest = {
+	bodyIds: { string },
+}
+export type FuseResponse = {
+	ok: boolean,
+	error: ErrorCode?,
+	resultBodyId: string?,
+	resultTier: RarityTier?,
+	mutation: Mutation?,
+	alreadyOwned: boolean?,
+	mutationUpgrade: boolean?,
+	salvageStardust: number?,
+	shardsGained: number?,
 	slotted: boolean?,
 	state: PlayerState?,
 	serverTime: number,
@@ -473,6 +512,46 @@ function Types.isCraftRequest(value: any): boolean
 		return false
 	end
 	return typeof(value.bodyId) == "string" and #value.bodyId >= 1 and #value.bodyId <= 64
+end
+
+-- Sell intent (#634): exact shape, bounded body id string only --
+-- SellFuse rejects unknown/unowned ids server-side.
+function Types.isSellRequest(value: any): boolean
+	if typeof(value) ~= "table" then
+		return false
+	end
+	if not hasOnlyKeys(value, { bodyId = true }) then
+		return false
+	end
+	return typeof(value.bodyId) == "string" and #value.bodyId >= 1 and #value.bodyId <= 64
+end
+
+-- Fuse intent (#634): exact shape with exactly three body id strings
+-- (Config.FuseBodyCount). Duplicates, mixed tiers, unowned bodies,
+-- and top-tier inputs are SellFuse's server-side rejects; a forged
+-- amount/result field fails here before any state is touched.
+function Types.isFuseRequest(value: any): boolean
+	if typeof(value) ~= "table" then
+		return false
+	end
+	if not hasOnlyKeys(value, { bodyIds = true }) then
+		return false
+	end
+	local bodyIds = value.bodyIds
+	if typeof(bodyIds) ~= "table" or #bodyIds ~= 3 then
+		return false
+	end
+	local count = 0
+	for index, bodyId in pairs(bodyIds) do
+		count += 1
+		if typeof(index) ~= "number" or index % 1 ~= 0 or index < 1 or index > 3 then
+			return false
+		end
+		if typeof(bodyId) ~= "string" or #bodyId < 1 or #bodyId > 64 then
+			return false
+		end
+	end
+	return count == 3
 end
 
 function Types.isPrestigeRequest(value: any): boolean

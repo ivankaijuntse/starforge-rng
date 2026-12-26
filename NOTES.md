@@ -12,7 +12,7 @@
 - Rojo tree: `src/server` -> `ServerScriptService/Server` (script),
   `src/client` -> `StarterPlayerScripts/Client` (LocalScript),
   `src/shared` -> `ReplicatedStorage` (modules at root: Config,
-  ForgeMath, Odds, PlotLayout, RarityData, Remotes, Types). The HUD controller/modules
+  ForgeMath, Odds, PlotLayout, RarityData, Remotes, SellFuse, Types). The HUD controller/modules
   live in `src/client` (StarterPlayerScripts, persistent across respawn;
   code-generated UI parented to PlayerGui at runtime,
   ResetOnSpawn = false).
@@ -21,7 +21,8 @@
   in `Remotes.FunctionNames`/`EventNames`), clients wait for them. T2
   (agent-board #413) defined the full contract: `StarforgeRoll`,
   `StarforgeUpgrade`, `StarforgePrestigePreview`, `StarforgePrestige`,
-  `StarforgeGetState`, `StarforgeDmTree`, `StarforgeCraft`
+  `StarforgeGetState`, `StarforgeDmTree`, `StarforgeCraft`,
+  `StarforgeSell`, `StarforgeFuse` (#634)
   (RemoteFunctions) +
   `StarforgeStateSync`
   (RemoteEvent push), plus the scaffold `StarforgePing`. Payload shapes
@@ -134,6 +135,25 @@
   pixel-sized billboards, so sign text scales with distance and
   does not overlap from spawn (`tests/plot.spec.luau` pins the
   geometry).
+- Sell / fuse (#634): pure shared `src/shared/SellFuse.luau` (client
+  previews + server validation, Odds pattern) over existing
+  PlayerState fields (no schema change). Sell = 180s of body income
+  incl. best mutation (`Config.SellIncomeSeconds`), balance-only
+  credit (never lifetime totals), Index kept, freed slot backfills
+  strongest spare; two-step client confirm for Rare+/mutated
+  (`SellConfirmMinTierIndex` 2). Fuse = 3 distinct same-tier owned
+  bodies -> first unowned next-tier body (all-owned: strongest
+  input's roster position, duplicate conversion), highest mutation
+  carries, Cosmic highest input (Singularity/Event Horizon never
+  fuse up). `SellFuseService.server.luau` owns
+  `StarforgeSell`/`StarforgeFuse` via HandlerCore handlers (1s
+  throttle, loaded gate, forge gate: `ForgeState` lock stamped by
+  RollService from slider window + animation lock, or a live
+  `ForgeAnimation.isForging` session). Client: SELL/FUSE rail
+  toggles open one Panels panel (owned-body rows from
+  `PanelMath.sellFuseRows`, exact value/preview, armed confirms);
+  pad signs name the actions. Pinned in `tests/sellfuse.spec.luau`
+  + contracts headline numbers.
 - Orbit display (T10): `src/client/OrbitRenderer.client.luau` renders
   server state only (GetState/StateSync, bound when handlers land);
   visual params come from `src/shared/RarityData.luau` so renderer and
@@ -494,22 +514,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #522, muse-builder-2): NEXT-goal bar,
-  genre teardown (`docs/research/steal-chop-snipe-genre-teardown.md`,
-  #521) suggested step 1 (HUD only, no economy/remote change) --
-  `PanelMath.nextGoal(state, Config)` picks the nearest goal by
-  progress fraction among next upgrade level (via `upgradeRows`, so
-  the cost shown is the shop cost; orbit slot / Telescope / Forge /
-  Roll Speed), next Index milestone, Big Bang unlock, and Auto-Roll
-  unlock, ties keeping that order; `Hud` adds an always-visible
-  NEXT label + progress fill under the luck line (green + READY at
-  100%), odds panel shifted down to fit. Equip Best / Claim All from
-  the same step are not in this PR: Equip Best needs a new
-  server-validated slot remote (Tier B) and Claim All needs Index
-  set rewards (teardown step 3) to claim. Pinned in
-  `tests/panels.spec.luau`. Config.Version 0.2.1 -> 0.3.0 (minor,
-  feature). Studio playtest for bar placement still owed, no Studio
-  in this environment.
 - 2026-12-24 (agent-board #526, muse-builder-1): offline Welcome Back
   modal + friend boost -- base offline cap 8h -> 4h (owner packet;
   16h DM node / 24h Offline Vault pass unchanged, DM description and
@@ -859,3 +863,19 @@ the same PR.
   live server shows +15% (1 friend) and +N/sec rises, friend
   leaving drops back to +0%, v0.10.0 bottom-right (no Studio here);
   CI is the check.
+
+- 2026-12-26 (agent-board #634, muse-builder-3): SELL/FUSE pads are
+  working mechanics -- shared pure `SellFuse` (sell 180s of body
+  income incl. mutation, balance-only credit, Index kept, slot
+  backfill; fuse 3 distinct same-tier -> next tier, highest
+  mutation carries, Cosmic cap so Event Horizon is never minted),
+  `StarforgeSell`/`StarforgeFuse` remotes (Tier B) via HandlerCore
+  (validators, 1s throttle, loaded + forge-in-progress gates;
+  `ForgeState` lock stamped by RollService, `ForgeAnimation.isForging`),
+  SELL/FUSE rail toggles + panel with exact value/preview and
+  two-step confirms (Rare+/mutated sell, all fuses), pad signs drop
+  "coming soon". No save-schema change. Config.Version 0.10.0 ->
+  0.11.0 (minor; rebased over #635). Tier B (Remotes/Types + economy outcome logic, >300
+  lines). Pinned in tests/sellfuse.spec.luau + contracts. Studio
+  playtest owed: panel layout/toggles, sell/fuse flows, pad signs,
+  mid-forge refusal (no Studio here); CI is the check.

@@ -215,10 +215,18 @@ local function buildFencePen(model: Model, cx: number, cz: number, baseTopY: num
 	end
 end
 
--- Sell/Fuse station (#525): chunky counter, glowing ring marker on
--- the grass, big sign. No sell/fuse mechanic exists yet, so the sign
--- says "coming soon" instead of implying a working action.
-local function buildStation(model: Model, name: string, cx: number, cz: number, baseTopY: number, accent: Color3)
+-- Sell/Fuse station (#525, mechanic #634): chunky counter, glowing
+-- ring marker on the grass, big sign naming the working action
+-- (SELL/FUSE panels in the HUD; the pads are the world markers).
+local function buildStation(
+	model: Model,
+	name: string,
+	entry: string,
+	cx: number,
+	cz: number,
+	baseTopY: number,
+	accent: Color3
+)
 	local ring = makePart(
 		name .. "Ring",
 		Vector3.new(0.15, 11, 11),
@@ -268,8 +276,8 @@ local function buildStation(model: Model, name: string, cx: number, cz: number, 
 		Enum.Material.SmoothPlastic
 	)
 	signBoard.Parent = model
-	boardSign(signBoard, Enum.NormalId.Front, name, "coming soon", accent)
-	boardSign(signBoard, Enum.NormalId.Back, name, "coming soon", accent)
+	boardSign(signBoard, Enum.NormalId.Front, name, entry, accent)
+	boardSign(signBoard, Enum.NormalId.Back, name, entry, accent)
 	buildFencePen(model, cx, cz, baseTopY)
 end
 
@@ -304,8 +312,24 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	-- (removed #633, owner dispatch).
 	buildCheckerGrass(model, center, size, baseTopY)
 	buildCliffs(model, center, half, baseTopY)
-	buildStation(model, "SELL", center.x - 20, center.z + 15, baseTopY, Color3.fromRGB(46, 204, 84))
-	buildStation(model, "FUSE", center.x + 20, center.z + 15, baseTopY, Color3.fromRGB(180, 90, 255))
+	buildStation(
+		model,
+		"SELL",
+		"sell bodies for Stardust",
+		center.x - 20,
+		center.z + 15,
+		baseTopY,
+		Color3.fromRGB(46, 204, 84)
+	)
+	buildStation(
+		model,
+		"FUSE",
+		"fuse 3 bodies into the next tier",
+		center.x + 20,
+		center.z + 15,
+		baseTopY,
+		Color3.fromRGB(180, 90, 255)
+	)
 
 	-- Neon edge trim so plot boundaries read at a glance.
 	for _, edge in ipairs({

@@ -103,6 +103,12 @@ local function run(): number
 	check(shardsTable.EventHorizon == nil, "Event Horizon grants no shards")
 	check(craftTable.EventHorizon == nil, "Event Horizon is not craftable")
 
+	-- Sell / fuse headline numbers (#634, DESIGN section 5).
+	check(Config.SellIncomeSeconds == 180, "sell value is 180s of body income")
+	check(Config.SellConfirmMinTierIndex == 2, "sell confirm from Rare up")
+	check(Config.FuseBodyCount == 3, "fuse consumes 3 bodies")
+	check(Config.FuseHighestInputTier == "Cosmic", "Cosmic is the highest fuse input")
+
 	-- Prestige: unlock, DM formula divisor, tree total 18 DM (#607
 	-- removed the 2 DM auto-roll node).
 	check(Config.PrestigeUnlockRunStardust == 100_000_000, "Big Bang unlocks at 100M run Stardust")
@@ -160,6 +166,13 @@ local function run(): number
 	check(not Types.isUpgradeRequest({ track = "Forge", cost = 0 }), "upgrade request with cost rejected")
 	check(not Types.isUpgradeRequest({}), "upgrade request without track rejected")
 	check(not Types.isUpgradeRequest(nil), "nil upgrade request rejected")
+	check(Types.isSellRequest({ bodyId = "pebble-asteroid" }), "valid sell request")
+	check(not Types.isSellRequest({ bodyId = "pebble-asteroid", value = 1 }), "sell request with value rejected")
+	check(
+		Types.isFuseRequest({ bodyIds = { "pebble-asteroid", "dust-comet", "ice-chunk" } }),
+		"valid fuse request"
+	)
+	check(not Types.isFuseRequest({ bodyIds = { "pebble-asteroid" } }), "short fuse request rejected")
 	check(Types.isPrestigeRequest({ confirm = true }), "confirmed prestige request")
 	check(not Types.isPrestigeRequest({ confirm = false }), "unconfirmed prestige rejected")
 	check(not Types.isPrestigeRequest({ confirm = true, darkMatter = 99 }), "prestige with amount rejected")

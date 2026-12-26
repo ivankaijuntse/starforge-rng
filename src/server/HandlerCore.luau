@@ -37,6 +37,10 @@ local UPGRADE_MIN_INTERVAL_SECONDS = 0.2
 local DM_TREE_MIN_INTERVAL_SECONDS = 0.2
 -- Crafting is a two-click confirm in the Index panel; same 5/s bound.
 local CRAFT_MIN_INTERVAL_SECONDS = 0.2
+-- Sell/fuse are destructive two-step confirms (bodies are consumed);
+-- 1/s/player like prestige bounds spam and sell-farming alike.
+local SELL_MIN_INTERVAL_SECONDS = 1
+local FUSE_MIN_INTERVAL_SECONDS = 1
 -- Preview is a dialog open/refresh pull (1/s/player, like GetState);
 -- prestige itself is a rare, destructive confirm, so 1/s/player still
 -- leaves the preview-then-confirm flow unthrottled while bounding
@@ -122,6 +126,45 @@ export type CraftHandler = {
 	forget: (key: any) -> (),
 }
 
+export type SellResultLike = {
+	ok: boolean,
+	error: string?,
+	value: number?,
+}
+
+export type SellDeps = {
+	isSellRequest: (request: any) -> boolean,
+	isLoaded: (key: any) -> boolean,
+	-- Server forge-in-progress state (#634): slider pending or anvil
+	-- animation lock; checked after the loaded gate, before mutation.
+	isForging: (key: any, now: number) -> boolean,
+	getState: (key: any) -> any,
+	sell: (state: any, bodyId: string) -> SellResultLike,
+	onSuccess: (key: any) -> (),
+}
+
+export type FuseResultLike = {
+	ok: boolean,
+	error: string?,
+	resultBodyId: string?,
+	resultTier: string?,
+	mutation: string?,
+	alreadyOwned: boolean?,
+	mutationUpgrade: boolean?,
+	salvageStardust: number?,
+	shardsGained: number?,
+	slotted: boolean?,
+}
+
+export type FuseDeps = {
+	isFuseRequest: (request: any) -> boolean,
+	isLoaded: (key: any) -> boolean,
+	isForging: (key: any, now: number) -> boolean,
+	getState: (key: any) -> any,
+	fuse: (state: any, bodyIds: { string }) -> FuseResultLike,
+	onSuccess: (key: any) -> (),
+}
+
 -- Prestige.preview minus serverTime (the handler stamps that).
 export type PrestigePreviewLike = {
 	canPrestige: boolean,
@@ -163,6 +206,8 @@ local HandlerCore = {
 	UpgradeMinIntervalSeconds = UPGRADE_MIN_INTERVAL_SECONDS,
 	DmTreeMinIntervalSeconds = DM_TREE_MIN_INTERVAL_SECONDS,
 	CraftMinIntervalSeconds = CRAFT_MIN_INTERVAL_SECONDS,
+	SellMinIntervalSeconds = SELL_MIN_INTERVAL_SECONDS,
+	FuseMinIntervalSeconds = FUSE_MIN_INTERVAL_SECONDS,
 	PrestigePreviewMinIntervalSeconds = PRESTIGE_PREVIEW_MIN_INTERVAL_SECONDS,
 	PrestigeMinIntervalSeconds = PRESTIGE_MIN_INTERVAL_SECONDS,
 }
@@ -299,6 +344,82 @@ function HandlerCore.newCraftHandler(deps: CraftDeps): CraftHandler
 			error = result.error,
 			bodyId = request.bodyId,
 			costPaid = result.costPaid,
+			slotted = result.slotted,
+			state = state,
+			serverTime = serverTime(),
+		}
+	end
+	return { invoke = invoke, forget = forget }
+end
+
+function HandlerCore.newSellHandler(deps: SellDeps): CraftHandler
+	local throttled, forget = newThrottle(SELL_MIN_INTERVAL_SECONDS)
+	local function invoke(key: any, request: any, now: number, serverTime: () -> number): any
+		if throttled(key, now) then
+			return { ok = false, error = "RateLimited", serverTime = serverTime() }
+		end
+		if not deps.isSellRequest(request) then
+			return { ok = false, error = "InvalidRequest", serverTime = serverTime() }
+		end
+		if not deps.isLoaded(key) then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
+		end
+		local state = deps.getState(key)
+		if state == nil then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
+		end
+		if deps.isForging(key, now) then
+			return { ok = false, error = "ForgeInProgress", state = state, serverTime = serverTime() }
+		end
+		local result = deps.sell(state, request.bodyId)
+		if result.ok then
+			deps.onSuccess(key)
+		end
+		return {
+			ok = result.ok,
+			error = result.error,
+			bodyId = request.bodyId,
+			value = result.value,
+			state = state,
+			serverTime = serverTime(),
+		}
+	end
+	return { invoke = invoke, forget = forget }
+end
+
+function HandlerCore.newFuseHandler(deps: FuseDeps): CraftHandler
+	local throttled, forget = newThrottle(FUSE_MIN_INTERVAL_SECONDS)
+	local function invoke(key: any, request: any, now: number, serverTime: () -> number): any
+		if throttled(key, now) then
+			return { ok = false, error = "RateLimited", serverTime = serverTime() }
+		end
+		if not deps.isFuseRequest(request) then
+			return { ok = false, error = "InvalidRequest", serverTime = serverTime() }
+		end
+		if not deps.isLoaded(key) then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
+		end
+		local state = deps.getState(key)
+		if state == nil then
+			return { ok = false, error = "NotLoaded", serverTime = serverTime() }
+		end
+		if deps.isForging(key, now) then
+			return { ok = false, error = "ForgeInProgress", state = state, serverTime = serverTime() }
+		end
+		local result = deps.fuse(state, request.bodyIds)
+		if result.ok then
+			deps.onSuccess(key)
+		end
+		return {
+			ok = result.ok,
+			error = result.error,
+			resultBodyId = result.resultBodyId,
+			resultTier = result.resultTier,
+			mutation = result.mutation,
+			alreadyOwned = result.alreadyOwned,
+			mutationUpgrade = result.mutationUpgrade,
+			salvageStardust = result.salvageStardust,
+			shardsGained = result.shardsGained,
 			slotted = result.slotted,
 			state = state,
 			serverTime = serverTime(),

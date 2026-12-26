@@ -165,7 +165,7 @@ local Config = {
 	-- Single version constant (agent-board #495), shown bottom-right by
 	-- src/client/VersionLabel.client.luau. Bump this on every merged
 	-- change (see AGENTS.md): patch for fixes, minor for features.
-	Version = "0.10.0",
+	Version = "0.11.0",
 
 	RarityTiers = rarityTiers,
 	Bodies = bodies,
@@ -225,6 +225,26 @@ local Config = {
 		Cosmic = 800,
 		Singularity = 5_000,
 	},
+
+	-- Sell / fuse (agent-board #634; DESIGN section 5). Sell value is
+	-- SellIncomeSeconds (3 minutes) of the body's own income including
+	-- its best mutation, before Forge/Dark Matter multipliers: a
+	-- slotted body kept instead earns the same in 3 minutes and is
+	-- still owned afterwards, so selling is liquidity (an upgrade
+	-- now), never the income-optimal move; it is 12x the Common-Rare
+	-- duplicate salvage and 60x the Epic+ salvage because a unique
+	-- owned body + mutation is given up, not a duplicate. The credit
+	-- lands in the balance only, never lifetime totals, so it cannot
+	-- farm the prestige unlock. Rare+ or mutated bodies need a
+	-- two-step client confirm (SellConfirmMinTierIndex, Rare = 2).
+	-- Fuse consumes FuseBodyCount distinct owned bodies of one tier
+	-- into one body of the next tier, highest mutation carrying;
+	-- inputs above FuseHighestInputTier (Cosmic) cannot fuse, so
+	-- Event Horizon is never minted deterministically.
+	SellIncomeSeconds = 180,
+	SellConfirmMinTierIndex = 2,
+	FuseBodyCount = 3,
+	FuseHighestInputTier = "Cosmic",
 
 	-- Prestige, Big Bang (#406 section 8):
 	-- Dark Matter gained = floor(sqrt(runLifetimeStardust / 25,000,000)).
