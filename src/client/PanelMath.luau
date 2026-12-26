@@ -130,6 +130,14 @@ export type IndexEntry = {
 	-- Odds.effectiveOdds displayPercent) so the displayed per-body
 	-- values sum to exactly 100.0000% (AGENTS.md odds disclosure).
 	displayOddsPercent: number,
+	-- Same per-body odds at the maximum timing-strike bonus
+	-- (+5 one-roll luck, agent-board #619): the true chance lies
+	-- between oddsPercent (no bonus) and maxBonusOddsPercent
+	-- (perfect strike), scaling with strike accuracy. The display
+	-- variant allocates rounding residuals the same way, so the
+	-- max-bonus column also sums to exactly 100.0000%.
+	maxBonusOddsPercent: number,
+	displayMaxBonusOddsPercent: number,
 	-- Currently owned (not just Index-discovered): owned bodies and
 	-- tiers with no Config craft cost (Common-Rare, Event Horizon)
 	-- have craftCost nil. Display copy of the server cost (#585).
@@ -216,7 +224,8 @@ end
 function PanelMath.indexEntries(
 	state: StateLike,
 	config: ConfigLike,
-	tierPercents: { [string]: number }
+	tierPercents: { [string]: number },
+	maxBonusTierPercents: { [string]: number }?
 ): { IndexEntry }
 	local tierByName: { [string]: TierLike } = {}
 	for _, tier in ipairs(config.RarityTiers) do
@@ -236,6 +245,9 @@ function PanelMath.indexEntries(
 		local owned = state.ownedBodies[body.id]
 		local discovered = state.indexDiscoveries[body.id] == true or owned ~= nil
 		local tierPercent = tierPercents[body.tier] or 0
+		local maxBonusTierPercent = if maxBonusTierPercents ~= nil
+			then maxBonusTierPercents[body.tier] or 0
+			else tierPercent
 		local costs = config.CraftCostByTier
 		local tierCost: number? = nil
 		if body.tier == "Epic" then
@@ -260,31 +272,61 @@ function PanelMath.indexEntries(
 			timesRolled = if owned ~= nil then owned.timesRolled else 0,
 			oddsPercent = tierPercent / math.max(bodiesInTier[body.tier] or 1, 1),
 			displayOddsPercent = 0,
+			maxBonusOddsPercent = maxBonusTierPercent / math.max(bodiesInTier[body.tier] or 1, 1),
+			displayMaxBonusOddsPercent = 0,
 			owned = owned ~= nil,
 			craftCost = if owned == nil then tierCost else nil,
 			craftAffordable = owned == nil and tierCost ~= nil and heldShards >= tierCost,
 		})
 	end
-	local remainders: { { index: number, remainder: number } } = {}
-	local assignedUnits = 0
-	local totalPercent = 0
-	for index, entry in ipairs(entries) do
-		local units = math.floor(entry.oddsPercent * 10_000)
-		assignedUnits += units
-		totalPercent += entry.oddsPercent
-		remainders[index] = { index = index, remainder = entry.oddsPercent * 10_000 - units }
-		entry.displayOddsPercent = units / 10_000
-	end
-	table.sort(remainders, function(a: { index: number, remainder: number }, b: { index: number, remainder: number })
-		if a.remainder == b.remainder then
-			return a.index < b.index
+	-- Largest-remainder allocation for one odds column (#468, #619):
+	-- run for both the no-bonus and the max-bonus columns so each
+	-- displayed column sums to its total at exactly 4 decimals.
+	local function allocateDisplay(
+		percentOf: (IndexEntry) -> number,
+		getDisplay: (IndexEntry) -> number,
+		setDisplay: (IndexEntry, number) -> ()
+	)
+		local remainders: { { index: number, remainder: number } } = {}
+		local assignedUnits = 0
+		local totalPercent = 0
+		for index, entry in ipairs(entries) do
+			local percent = percentOf(entry)
+			local units = math.floor(percent * 10_000)
+			assignedUnits += units
+			totalPercent += percent
+			remainders[index] = { index = index, remainder = percent * 10_000 - units }
+			setDisplay(entry, units / 10_000)
 		end
-		return a.remainder > b.remainder
-	end)
-	local leftover = math.floor(totalPercent * 10_000 + 0.5) - assignedUnits
-	for i = 1, math.clamp(leftover, 0, #entries) do
-		entries[remainders[i].index].displayOddsPercent += 0.0001
+		table.sort(
+			remainders,
+			function(a: { index: number, remainder: number }, b: { index: number, remainder: number })
+				if a.remainder == b.remainder then
+					return a.index < b.index
+				end
+				return a.remainder > b.remainder
+			end
+		)
+		local leftover = math.floor(totalPercent * 10_000 + 0.5) - assignedUnits
+		for i = 1, math.clamp(leftover, 0, #entries) do
+			local entry = entries[remainders[i].index]
+			setDisplay(entry, getDisplay(entry) + 0.0001)
+		end
 	end
+	allocateDisplay(function(entry: IndexEntry): number
+		return entry.oddsPercent
+	end, function(entry: IndexEntry): number
+		return entry.displayOddsPercent
+	end, function(entry: IndexEntry, value: number)
+		entry.displayOddsPercent = value
+	end)
+	allocateDisplay(function(entry: IndexEntry): number
+		return entry.maxBonusOddsPercent
+	end, function(entry: IndexEntry): number
+		return entry.displayMaxBonusOddsPercent
+	end, function(entry: IndexEntry, value: number)
+		entry.displayMaxBonusOddsPercent = value
+	end)
 	return entries
 end
 

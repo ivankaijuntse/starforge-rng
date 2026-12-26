@@ -13,7 +13,10 @@ bodies permanently orbit your plot where other players can see them.
 **Design pillars**
 1. Free core rolls, always. No paid rolls, no paid luck, no paid pity (§9).
 2. True odds disclosed in the odds panel/Index at all times: base *and*
-   current effective odds, summing to exactly 100%. Pity counters are
+   current effective odds, summing to exactly 100% -- including the
+   timing strike's conditional luck bonus as a disclosed no-bonus ->
+   perfect-strike (+5 luck) range (§6), each column summing to exactly
+   100.0000%. Pity counters are
    hidden (mechanic unchanged, §4) and the Rare+ reveal "1 in X" is
    presentation-exaggerated 10x rarer than the true base odds (owner
    #497, confirmed #574 option B, 2026-12-25).
@@ -173,11 +176,52 @@ Server enforces cooldown per player. Rolling is manual only
 (agent-board #607 removed the auto-roll toggle/unlock/node/pass);
 no offline rolls, ever.
 
+**Timing-slider forge roll (agent-board #606, owner correction
+2026-12-25):** pressing ROLL starts a server-owned slider whose
+marker oscillates up and down (1.8s full cycle) past a green zone
+(half-width 0.09 of the track, centre server-drawn in [0.15, 0.85]);
+the player strikes (click/tap/space) within a 6s window. The server
+computes the marker position from its own elapsed time when the
+strike arrives (0.12s latency tolerance; a client-reported position
+is rejected by the exact-shape validator) and grants a one-roll luck
+bonus: +5 Luck Points at the zone centre, scaling linearly to 0 at
+the zone edge, 0 outside with no penalty below base luck
+(PERFECT <= 0.02, GREAT <= 0.05, GOOD inside the zone, else MISS).
+The bonus feeds the section 3 luck formula for that roll only; the
+40-point cap still applies, and it is free skill — never sold. Because
+the bonus is conditional on strike accuracy, the odds panel/Index
+disclose the true effective odds as a range (agent-board #619):
+no-bonus effective -> perfect-strike effective (+5 luck), computed
+with the same `Odds` math the server rolls with
+(`Odds.strikeOddsRange`), each column summing to exactly 100.0000%;
+in-between strikes scale between the ends. The server stamps the
+slider start in replicated server time (`workspace:GetServerTimeNow()`,
+returned in the start response) and the client phases the displayed
+marker from that stamp, so start-response latency does not shift the
+display behind the server-scored phase (only the strike's own transit
+remains, inside the 0.12s tolerance); the client still sends no
+position/accuracy. A window timeout completes the roll exactly once
+as a no-bonus strike; when the server backstop completes it first,
+the granted outcome is retained and returned to the client's strike
+invoke so the reveal still plays (never granted twice). A strike
+sent within the gate's 0.05s minimum invoke interval after start
+returns RateLimited with the slider still pending; the client keeps
+the panel up and retries the same intent-only strike (bounded:
+0.1s wait, 30 retries, agent-board #621) so the roll is collected
+rather than granted unseen by the backstop.
+After the strike, the anvil animation strikes the planet once per
+tier from Common up to the rolled tier (strikes = tier index + 1) at
+0.45s per strike, capped at 3.6s total; the grant is applied at
+strike time (animation is reveal-only) and rolling stays locked for
+the longer of the cooldown and the animation.
+
 ## 7. Index
 
 30 bodies; discovered = owned at any mutation. Index UI: silhouette + "???"
 for undiscovered, tier color, income, best mutation, times rolled, and the
-body's current effective odds. Completion % is the headline progress bar.
+body's current effective odds as the no-bonus -> perfect-strike range
+(§6, #619; cells show the 1-in-N range, the detail pane both percents).
+Completion % is the headline progress bar.
 Milestones at 25/50/75/100% grant +1 Luck Point each (permanent, §3; #484).
 Separate Mutation Index (5 entries) tracks mutation discovery; completing it
 grants a cosmetic orbit trail. Index discoveries are kept through prestige.

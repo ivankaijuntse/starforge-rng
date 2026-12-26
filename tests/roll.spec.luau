@@ -175,58 +175,171 @@ local function run(): number
 	outcome = RollCore.performRoll(strong, LOWEST)
 	check(not outcome.slotted and #strong.slottedBodyIds == 6, "weak new body does not displace stronger slotted")
 
-	-- Attempt gate: invalid shape (client-supplied rarity) rejected
-	-- without mutating state or consuming the cooldown.
+	-- Strike bonus feeds the roll's luck (#606): the same tier draw
+	-- that is Rare at base luck is Epic with a +5 centre-strike bonus
+	-- (Epic+ weights scale, Common-Rare never do), and the outcome
+	-- records the grade/bonus/animation for the client reveal.
+	state = freshState()
+	outcome = RollCore.performRoll(state, { tier = 0.937, body = 0, mutation = 0 })
+	check(outcome.tier == "Rare", "draw 0.937 is Rare at base luck")
+	check(outcome.strikeGrade == "MISS" and outcome.luckBonusPoints == 0, "no strike records MISS +0")
+	check(outcome.animationStrikes == 3, "Rare animation is 3 strikes (Common->Uncommon->Rare)")
+	state = freshState()
+	outcome = RollCore.performRoll(state, { tier = 0.937, body = 0, mutation = 0 }, {
+		grade = "PERFECT",
+		luckBonusPoints = 5,
+	})
+	check(outcome.tier == "Epic", "draw 0.937 is Epic with +5 strike bonus")
+	check(outcome.strikeGrade == "PERFECT" and outcome.luckBonusPoints == 5, "strike grade/bonus recorded")
+	check(outcome.animationStrikes == 4, "Epic animation is 4 strikes")
+
+	-- Two-phase gate (#606): invalid shape rejected without mutating
+	-- state; strike with no pending slider grants nothing; begin
+	-- hands out the server-chosen zone and grants nothing yet.
 	state = freshState()
 	local gate: RollCore.Gate = {}
-	local result = RollCore.attemptRoll(state, gate, false, LOWEST, 100)
-	check(not result.ok and result.error == "InvalidRequest", "invalid request rejected")
-	check(state.lifetime.rolls == 0 and gate.lastRollAt == nil, "invalid request mutates nothing")
-	result = RollCore.attemptRoll(state, gate, true, LOWEST, 100.1)
-	check(result.ok and result.outcome ~= nil and result.cooldownSeconds == 1, "valid roll after invalid succeeds")
+	local result = RollCore.beginRoll(state, gate, false, 0.5, 100)
+	check(not result.ok and result.error == "InvalidRequest", "invalid begin rejected")
+	check(state.lifetime.rolls == 0 and gate.pending == nil, "invalid begin mutates nothing")
+	result = RollCore.strikeRoll(state, gate, true, LOWEST, 100.1)
+	check(not result.ok and result.error == "NoPendingRoll", "strike without slider is NoPendingRoll")
+	check(state.lifetime.rolls == 0, "orphan strike grants nothing")
+	result = RollCore.beginRoll(state, gate, true, 0.5, 100.2, true, 999.5)
+	check(result.ok and result.slider ~= nil, "begin starts the slider")
+	local slider = result.slider
+	check(slider ~= nil and approx(slider.zoneCenter, 0.5), "server zone centre from its draw")
+	check(
+		slider ~= nil and slider.startedAtServerTime == 999.5,
+		"slider carries the server-time start stamp for client phasing (#619)"
+	)
+	check(state.lifetime.rolls == 0 and gate.lastRollAt == nil, "begin grants nothing, spends no cooldown")
+	result = RollCore.beginRoll(state, gate, true, 0.5, 100.3)
+	check(not result.ok and result.error == "RollInProgress", "second begin while pending rejected")
+	check(gate.pending ~= nil, "rejected begin leaves the pending slider untouched")
 
-	-- Cooldown: early invoke reports remaining, on-time succeeds.
-	result = RollCore.attemptRoll(state, gate, true, LOWEST, 100.6)
-	check(not result.ok and result.error == "Cooldown", "early roll is Cooldown")
-	check(approx(result.cooldownSeconds, 0.5), "cooldown remaining 0.5s")
-	check(state.lifetime.rolls == 1, "cooldown attempt does not roll")
-	result = RollCore.attemptRoll(state, gate, true, LOWEST, 101.1)
-	check(result.ok and state.lifetime.rolls == 2, "roll at cooldown boundary succeeds")
+	-- Strike at the centre (zone 0.5 reached at 0.45s): PERFECT +5,
+	-- granted exactly once; a duplicate strike grants nothing more.
+	result = RollCore.strikeRoll(state, gate, true, LOWEST, 100.65)
+	check(result.ok and result.outcome ~= nil, "centre strike completes the roll")
+	check(
+		result.outcome ~= nil and result.outcome.strikeGrade == "PERFECT" and approx(result.outcome.luckBonusPoints, 5),
+		"centre strike scores PERFECT +5 server-side"
+	)
+	check(result.cooldownSeconds == 1, "lock is the 1s cooldown (over the 0.45s Common animation)")
+	check(state.lifetime.rolls == 1 and gate.pending == nil, "grant applied once, slider cleared")
+	result = RollCore.strikeRoll(state, gate, true, LOWEST, 100.8)
+	check(not result.ok and result.error == "NoPendingRoll", "duplicate strike is NoPendingRoll")
+	check(state.lifetime.rolls == 1, "duplicate strike never grants twice")
+
+	-- Lock: begin during the cooldown/animation lock reports the
+	-- remaining seconds and does not roll; after it, begin succeeds.
+	result = RollCore.beginRoll(state, gate, true, 0.5, 101)
+	check(not result.ok and result.error == "Cooldown", "begin during lock is Cooldown")
+	check(approx(result.cooldownSeconds, 0.65), "lock remaining 0.65s")
+	check(state.lifetime.rolls == 1, "locked begin does not roll")
+	result = RollCore.beginRoll(state, gate, true, 0.5, 101.7)
+	check(result.ok, "begin after lock succeeds")
+
+	-- Timeout strike: striking after the 6s window still completes
+	-- the roll exactly once, as a no-bonus MISS.
+	result = RollCore.strikeRoll(state, gate, true, LOWEST, 107.8)
+	check(result.ok and result.outcome ~= nil, "late strike still completes the roll")
+	check(
+		result.outcome ~= nil and result.outcome.strikeGrade == "MISS" and result.outcome.luckBonusPoints == 0,
+		"timeout strike is a no-bonus MISS"
+	)
+	check(state.lifetime.rolls == 2, "timeout roll granted exactly once")
+
+	-- Server timeout backstop: completes an expired slider once as
+	-- MISS; before expiry (or with nothing pending) it is a no-op.
+	result = RollCore.beginRoll(state, gate, true, 0.5, 108.9)
+	check(result.ok, "begin for expiry backstop succeeds")
+	result = RollCore.completeExpiredRoll(state, gate, LOWEST, 109)
+	check(not result.ok and result.error == "RollInProgress", "unexpired slider left pending")
+	check(state.lifetime.rolls == 2, "early expiry check grants nothing")
+	result = RollCore.completeExpiredRoll(state, gate, LOWEST, 115)
+	check(result.ok and result.outcome ~= nil and result.outcome.luckBonusPoints == 0, "expired slider completes MISS")
+	check(state.lifetime.rolls == 3, "expiry completion granted exactly once")
+	result = RollCore.completeExpiredRoll(state, gate, LOWEST, 116)
+	check(not result.ok and result.error == "NoPendingRoll", "second expiry completion is a no-op")
+	check(state.lifetime.rolls == 3, "expiry backstop never grants twice")
+
+	-- Timeout reveal (#619): the backstop-granted outcome is
+	-- retained, so the client's strike invoke (sent when its window
+	-- ends, after the backstop fired) returns that same outcome for
+	-- the reveal instead of NoPendingRoll -- granting nothing again.
+	-- An invalid strike does not consume it; a second valid strike
+	-- after collection is NoPendingRoll again.
+	result = RollCore.strikeRoll(state, gate, false, LOWEST, 116.06)
+	check(not result.ok and result.error == "InvalidRequest", "invalid strike does not collect the retained outcome")
+	result = RollCore.strikeRoll(state, gate, true, LOWEST, 116.12)
+	check(result.ok and result.outcome ~= nil, "strike after timeout returns the retained outcome")
+	check(
+		result.outcome ~= nil and result.outcome.bodyId == "pebble-asteroid" and result.outcome.strikeGrade == "MISS",
+		"retained outcome is the timeout roll itself"
+	)
+	check(state.lifetime.rolls == 3, "collecting the retained outcome grants nothing again")
+	result = RollCore.strikeRoll(state, gate, true, LOWEST, 116.2)
+	check(not result.ok and result.error == "NoPendingRoll", "retained outcome is collected exactly once")
+	check(state.lifetime.rolls == 3, "second collection grants nothing")
+
+	-- A newer slider supersedes an uncollected retained outcome:
+	-- after the next roll completes, an orphan strike is
+	-- NoPendingRoll, never the stale timeout outcome.
+	local gate4: RollCore.Gate = {}
+	local state4 = freshState()
+	result = RollCore.beginRoll(state4, gate4, true, 0.5, 500)
+	check(result.ok, "begin for retained-supersede succeeds")
+	result = RollCore.completeExpiredRoll(state4, gate4, LOWEST, 507)
+	check(result.ok and state4.lifetime.rolls == 1, "timeout grants once before supersede")
+	result = RollCore.beginRoll(state4, gate4, true, 0.5, 508.1)
+	check(result.ok, "begin after timeout lock succeeds")
+	result = RollCore.strikeRoll(state4, gate4, true, LOWEST, 508.55)
+	check(result.ok and state4.lifetime.rolls == 2, "new slider strikes normally")
+	result = RollCore.strikeRoll(state4, gate4, true, LOWEST, 508.7)
+	check(not result.ok and result.error == "NoPendingRoll", "stale retained outcome never resurfaces")
+	check(state4.lifetime.rolls == 2, "superseded retained outcome grants nothing")
 
 	-- Rate limit: invokes inside 0.05s are RateLimited even when the
-	-- request is invalid; the window recovers from the last accepted
-	-- invoke, and spam never rolls.
-	result = RollCore.attemptRoll(state, gate, true, LOWEST, 101.12)
-	check(not result.ok and result.error == "RateLimited", "invoke inside 0.05s is RateLimited")
-	result = RollCore.attemptRoll(state, gate, false, LOWEST, 101.13)
+	-- request is invalid; spam never starts or completes a roll.
+	state = freshState()
+	local spamGate: RollCore.Gate = {}
+	result = RollCore.beginRoll(state, spamGate, true, 0.5, 200)
+	check(result.ok, "spam-test begin succeeds")
+	result = RollCore.strikeRoll(state, spamGate, true, LOWEST, 200.02)
+	check(not result.ok and result.error == "RateLimited", "strike inside 0.05s is RateLimited")
+	check(spamGate.pending ~= nil and state.lifetime.rolls == 0, "rate-limited strike keeps slider, grants nothing")
+	result = RollCore.beginRoll(state, spamGate, false, 0.5, 200.03)
 	check(not result.ok and result.error == "RateLimited", "invalid spam is rate-limited first")
-	result = RollCore.attemptRoll(state, gate, true, LOWEST, 101.2)
-	check(not result.ok and result.error == "Cooldown", "after rate window, cooldown applies")
-	check(state.lifetime.rolls == 2, "rate-limited spam never rolls")
+	result = RollCore.strikeRoll(state, spamGate, true, LOWEST, 200.45)
+	check(result.ok and state.lifetime.rolls == 1, "strike after rate window completes once")
 
-	-- Speed upgrade shortens the gate cooldown to the 0.25s floor.
+	-- Animation lock beats a short cooldown: at max roll speed the
+	-- 0.45s Common animation locks longer than the 0.25s cooldown.
 	state = freshState()
 	state.upgrades.rollSpeed = 10
 	local gate2: RollCore.Gate = {}
-	result = RollCore.attemptRoll(state, gate2, true, LOWEST, 200)
-	check(result.ok and result.cooldownSeconds == 0.25, "max speed cooldown 0.25s")
-	result = RollCore.attemptRoll(state, gate2, true, LOWEST, 200.24)
-	check(not result.ok and result.error == "Cooldown", "0.24s at max speed still cooling down")
-	-- 200.30, not 200.25: the 200.24 invoke is inside the rate window.
-	result = RollCore.attemptRoll(state, gate2, true, LOWEST, 200.3)
-	check(result.ok, "past 0.25s cooldown at max speed rolls")
+	result = RollCore.beginRoll(state, gate2, true, 0.5, 300)
+	check(result.ok, "max-speed begin succeeds")
+	result = RollCore.strikeRoll(state, gate2, true, LOWEST, 300.45)
+	check(result.ok and approx(result.cooldownSeconds, 0.45), "lock is the 0.45s animation at max speed")
+	result = RollCore.beginRoll(state, gate2, true, 0.5, 300.75)
+	check(not result.ok and result.error == "Cooldown", "begin inside animation lock is Cooldown")
+	result = RollCore.beginRoll(state, gate2, true, 0.5, 300.95)
+	check(result.ok, "begin after animation lock succeeds")
 
-	-- NotLoaded gate (T8 integration, board #458): loaded=false rejects
-	-- before the gate is touched -- no mutation, no cooldown or
-	-- rate-limit consumption -- and the same invoke succeeds once loaded.
+	-- NotLoaded gate (T8 integration, board #458): loaded=false
+	-- rejects before the gate is touched -- no pending slider, no
+	-- cooldown or rate-limit consumption -- and the same begin
+	-- succeeds once loaded.
 	state = freshState()
 	local gate3: RollCore.Gate = {}
-	result = RollCore.attemptRoll(state, gate3, true, LOWEST, 300, false)
-	check(not result.ok and result.error == "NotLoaded", "unloaded roll is NotLoaded")
-	check(state.lifetime.rolls == 0, "NotLoaded mutates nothing")
+	result = RollCore.beginRoll(state, gate3, true, 0.5, 400, false)
+	check(not result.ok and result.error == "NotLoaded", "unloaded begin is NotLoaded")
+	check(state.lifetime.rolls == 0 and gate3.pending == nil, "NotLoaded starts nothing")
 	check(gate3.lastInvokeAt == nil and gate3.lastRollAt == nil, "NotLoaded consumes no gate")
-	result = RollCore.attemptRoll(state, gate3, true, LOWEST, 300, true)
-	check(result.ok and state.lifetime.rolls == 1, "loaded roll at same instant succeeds")
+	result = RollCore.beginRoll(state, gate3, true, 0.5, 400, true)
+	check(result.ok, "loaded begin at same instant succeeds")
 
 	return checks
 end

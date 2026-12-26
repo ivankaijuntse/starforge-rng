@@ -144,6 +144,16 @@ local function run(): number
 	check(not Types.isEmptyRequest({ amount = 100 }), "roll request with amount rejected")
 	check(not Types.isEmptyRequest({ rarity = "Cosmic" }), "roll request with rarity rejected")
 	check(not Types.isEmptyRequest("roll"), "non-table empty request rejected")
+	-- Roll intent (#606): exact {action} shape; a forged marker
+	-- position/accuracy/rarity can never reach the server scorer.
+	check(Types.isRollRequest({ action = "start" }), "roll start request accepted")
+	check(Types.isRollRequest({ action = "strike" }), "roll strike request accepted")
+	check(not Types.isRollRequest({}), "roll request without action rejected")
+	check(not Types.isRollRequest(nil), "nil roll request rejected")
+	check(not Types.isRollRequest({ action = "roll" }), "unknown roll action rejected")
+	check(not Types.isRollRequest({ action = "strike", position = 0.5 }), "forged marker position rejected")
+	check(not Types.isRollRequest({ action = "strike", accuracy = 1 }), "forged accuracy rejected")
+	check(not Types.isRollRequest({ action = "start", rarity = "Cosmic" }), "roll start with rarity rejected")
 	check(Types.isUpgradeRequest({ track = "Forge" }), "valid upgrade request")
 	check(not Types.isUpgradeRequest({ track = "Luck" }), "unknown upgrade track rejected")
 	check(not Types.isUpgradeRequest({ track = "Forge", cost = 0 }), "upgrade request with cost rejected")

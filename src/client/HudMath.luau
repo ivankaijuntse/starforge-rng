@@ -160,6 +160,24 @@ function HudMath.cooldownRemaining(deadline: number, now: number): number
 	return math.max(deadline - now, 0)
 end
 
+-- Strike retry after a transient rate limit (#621): a strike sent
+-- within the server gate's 0.05s minimum invoke interval after start
+-- (immediate click/space on a low-latency connection) returns
+-- RateLimited without clearing the pending slider, so the client
+-- must re-send the same intent-only { action = "strike" } instead of
+-- hiding the panel and leaving the roll to the timeout backstop
+-- unseen. attempt is the number of strike invokes already made
+-- (1-based); returns the wait before the next invoke, or nil to stop
+-- (any other error, or the bounded retry budget is spent). The 0.1s
+-- wait clears the 0.05s gate with margin; 30 retries bound the loop
+-- at ~3s of waiting, and the server still scores/grants exactly once.
+function HudMath.strikeRetryDelaySeconds(attempt: number, errorName: string?): number?
+	if errorName ~= "RateLimited" or attempt < 1 or attempt > 30 then
+		return nil
+	end
+	return 0.1
+end
+
 -- Compact display: 999, 1.25K, 3.40M, 1.00B, 1.00T.
 function HudMath.formatNumber(value: number): string
 	local suffixes = { "", "K", "M", "B", "T", "Qa", "Qi" }

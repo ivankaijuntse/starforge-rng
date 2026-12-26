@@ -60,6 +60,22 @@ local function run(): number
 	check(approx(entries[25].displayOddsPercent, 0.0233), "cosmic body displayed odds floor at 4 decimals")
 	check(approx(entries[28].displayOddsPercent, 0.005), "singularity body gets a rounding residual unit")
 	check(approx(entries[30].displayOddsPercent, 0.0001), "event horizon displayed odds")
+	-- Strike-bonus range (#619): per-body max-bonus odds (perfect
+	-- strike, +5 luck) beside the no-bonus odds, displayed column
+	-- also summing to exactly 100.0000%; Epic+ bodies rise, Common
+	-- bodies fall.
+	local rangeEntries = PanelMath.indexEntries(state, Config, tierPercents(0), tierPercents(5))
+	local maxUnits = 0
+	for _, entry in ipairs(rangeEntries) do
+		maxUnits += math.floor(entry.displayMaxBonusOddsPercent * 10_000 + 0.5)
+	end
+	check(maxUnits == 1_000_000, "displayed max-bonus per-body odds sum to exactly 100.0000")
+	check(rangeEntries[1].maxBonusOddsPercent < rangeEntries[1].oddsPercent, "common body odds fall at max bonus")
+	check(rangeEntries[30].maxBonusOddsPercent > rangeEntries[30].oddsPercent, "event horizon odds rise at max bonus")
+	check(
+		rangeEntries[13].displayMaxBonusOddsPercent >= rangeEntries[13].displayOddsPercent,
+		"epic body displayed odds do not fall at max bonus"
+	)
 	for _, luckPoints in ipairs({ 10, 40 }) do
 		local luckEntries = PanelMath.indexEntries(state, Config, tierPercents(luckPoints))
 		check(displayedUnits(luckEntries) == 1_000_000, "displayed odds sum to 100.0000 at luck " .. luckPoints)

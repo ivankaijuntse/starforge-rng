@@ -11,8 +11,8 @@
   No wally/packages until a dependency is actually needed.
 - Rojo tree: `src/server` -> `ServerScriptService/Server` (script),
   `src/client` -> `StarterPlayerScripts/Client` (LocalScript),
-  `src/shared` -> `ReplicatedStorage` (modules at root: Config, Odds,
-  PlotLayout, RarityData, Remotes, Types). The HUD controller/modules
+  `src/shared` -> `ReplicatedStorage` (modules at root: Config,
+  ForgeMath, Odds, PlotLayout, RarityData, Remotes, Types). The HUD controller/modules
   live in `src/client` (StarterPlayerScripts, persistent across respawn;
   code-generated UI parented to PlayerGui at runtime,
   ResetOnSpawn = false).
@@ -102,7 +102,11 @@
   hitting their tier — never by prestige, events, or logout. Pity
   counters are hidden from the player (owner #497, confirmed #574
   option B, 2026-12-25); the odds panel/Index always show the true
-  base/effective odds, while the Rare+ reveal "1 in X"
+  base/effective odds including the timing strike's conditional
+  bonus as a no-bonus -> perfect-strike (+5 luck) range
+  (`Odds.strikeOddsRange`, #619; both columns sum to exactly
+  100.0000, in-between strikes scale between), while the Rare+
+  reveal "1 in X"
   (`HudMath.revealOdds`) is presentation-exaggerated 10x rarer than
   the true base tier odds, display-only.
   `tests/odds.spec.luau` pins the luck table and pity boundaries.
@@ -148,10 +152,11 @@
   `PlotBaseTopYStuds + PlotOrbitHeightStuds`; re-resolved on
   `PlotSlot` change and respawn, spawn position only as a
   pre-assignment fallback.
-- HUD odds (T11): base/effective odds in
+- HUD odds (T11): base -> effective -> perfect-strike odds in
   `src/client/HudController.client.luau` come from
-  `src/shared/Odds.luau` `effectiveOdds` displayPercent (exact
-  100.0000 sum), EpicPity40 via `HudMath.epicHardPityRolls`;
+  `src/shared/Odds.luau` `effectiveOdds`/`strikeOddsRange`
+  displayPercent (exact 100.0000 sum per column, #619),
+  EpicPity40 via `HudMath.epicHardPityRolls`;
   HudMath keeps luck points/income/cooldown/format plus the
   tier-scaled reveal profile (#485); HUD labels sit on dark
   backdrops for readability over bright plots. The
@@ -242,11 +247,14 @@
   display math in `src/client/PanelMath.luau` (Config/state injected
   like HudMath; `tests/panels.spec.luau` pins it). Index shows
   completion % + progress bar + milestones, undiscovered bodies as
-  "???" with tier + current effective per-body odds (tier percent from
-  `Odds.effectiveOdds` split evenly across the tier's bodies;
-  `displayOddsPercent` allocates 4-decimal rounding residuals across
-  body entries by largest remainder, like `Odds` displayPercent, so
-  displayed per-body odds sum to exactly 100.0000% -- #471),
+  "???" with tier + current effective per-body odds as a no-bonus ->
+  perfect-strike range (tier percents from `Odds.strikeOddsRange`
+  split evenly across the tier's bodies, #619; cells show the 1-in-N
+  range, the detail pane both percents; `displayOddsPercent` /
+  `displayMaxBonusOddsPercent` allocate 4-decimal rounding residuals
+  across body entries by largest remainder, like `Odds`
+  displayPercent, so each displayed per-body column sums to exactly
+  100.0000% -- #471),
   discovered rows add income/best mutation/times rolled, plus the
   5-entry Mutation Index. Discovered = Index/mutation flag set or
   currently owned (flags survive prestige). Shop rows show level/max,
@@ -274,10 +282,49 @@
   replace weakest only when strictly beaten), duplicate salvage
   (15x Common-Rare / 3x Epic+ body income x rolled mutation) + Epic+
   Star Shards, better-mutation upgrade in place (never downgrade).
-  `attemptRoll` gates in order: loaded check, 20 invokes/sec rate
-  limit, request shape (`Types.isEmptyRequest`; client
-  rarities/amounts rejected), cooldown; rejections never mutate state
-  or consume the cooldown. Every rolled mutation (including None) is
+  Timing-slider forge roll (#606): two-phase `beginRoll`/`strikeRoll`
+  over `StarforgeRoll` (`Types.isRollRequest` exact `{action}` shape;
+  client positions/accuracies/rarities/amounts rejected). Begin
+  server-draws the green-zone centre (`ForgeMath.zoneCenterFor`,
+  [0.15, 0.85]) and stamps the start; strike scores the marker from
+  server elapsed time (`ForgeMath.evaluateStrike`: 1.8s triangle-wave
+  period, green half-width 0.09, +5 luck at centre scaling to 0 at
+  the edge, 0/no-penalty outside, PERFECT/GREAT/GOOD/MISS, 0.12s
+  latency tolerance) and grants exactly once at strike time, before
+  the client anvil reveal (one strike per tier Common->final,
+  0.45s/strike capped 3.6s total; `ForgeMath.tierSequence`/
+  `animationSeconds`), so disconnect/reset mid-animation can neither
+  lose nor duplicate the grant (StateSync push + DataService
+  autosave/save-on-leave). Post-roll lock = max(cooldown, animation),
+  enforced server-side. A 6s window timeout completes as a no-bonus
+  MISS exactly once (late strike, or RollService's
+  `completeExpiredRoll` backstop); a backstop-granted outcome is
+  retained in the gate (`timedOutOutcome`, #619) and returned to the
+  client's strike invoke for the reveal (consumed once, cleared by a
+  newer slider or on leave, never re-granted), so it never surfaces
+  as Roll failed/NoPendingRoll. Begin also stamps the start in
+  replicated server time (`workspace:GetServerTimeNow()`, returned
+  as `slider.startedAtServerTime`, #619) and the client phases the
+  displayed marker from that stamp (`ForgeMath.elapsedSeconds`), so
+  start-response latency cannot shift the display behind the
+  server-scored phase; scoring still uses only the server clock and
+  the client sends no position/accuracy. A strike sent within the
+  gate's 0.05s minimum invoke interval after start returns
+  `RateLimited` with the slider still pending; the client keeps the
+  panel up and retries the same intent-only strike (bounded: 0.1s
+  wait, 30 retries, `HudMath.strikeRetryDelaySeconds`, #621) so the
+  roll is collected instead of granted unseen by the timeout
+  backstop. Disconnecting before the
+  strike abandons the pending slider with nothing granted. Both phases gate
+  in order: loaded check, 20 invokes/sec rate limit, request shape;
+  rejections never mutate state, consume the cooldown, or touch a
+  pending slider. Client: `Hud` forge panel (vertical slider/green
+  zone/marker, anvil/hammer/planet primitives, feedback+tier labels
+  inside the frame, #604) + `HudController` strike input
+  (panel click/tap or space) and tier-by-tier animation ending in
+  the existing `showReveal`. Pinned in `tests/forge.spec.luau`,
+  `tests/roll.spec.luau`, `tests/exploit.spec.luau`,
+  `tests/contracts.spec.luau`. Every rolled mutation (including None) is
   recorded in `mutationDiscoveries`, so the Mutation Index can reach
   5/5. Wiring (Roblox only; `script` is nil under Lune) creates only
   `StarforgeRoll` and get-or-creates the shared `StarforgeGetState` +
@@ -405,18 +452,6 @@ verbatim in `docs/NOTES-archive-2026-12.md` (not cold-read). When this
 section grows past the cap, move the oldest entries to the archive in
 the same PR.
 
-- 2026-12-24 (agent-board #521, muse-builder-1): genre research doc
-  `docs/research/steal-chop-snipe-genre-teardown.md` -- public-source
-  teardown of Steal An Egg, Chop a Tree and Grow an Egg, and Snipe For
-  Animals (world layout, UI, loop, monetization, apparent tooling;
-  no game joined, nothing copied), mapped to Starforge as
-  adopt/adapt/reject with a suggested task order. Headline: add a
-  visible next-goal bar, staged reveal beats, Index set rewards,
-  daily bounties, and clock-aligned events; refuse paid random
-  items, PvP stealing, hatch timers, and template kits per DESIGN
-  pillars. Flags the #497 hidden-pity/exaggerated-odds tension with
-  the genre's disclosed-odds boards as an owner decision. Docs only;
-  Config.Version 0.2.0 -> 0.2.1 (patch).
 - 2026-12-24 (agent-board #522, muse-builder-2): NEXT-goal bar,
   genre teardown (`docs/research/steal-chop-snipe-genre-teardown.md`,
   #521) suggested step 1 (HUD only, no economy/remote change) --
@@ -640,3 +675,67 @@ the same PR.
   (patch). Tier B (save schema + DM economy). Studio playtest owed:
   ROLL only, no AUTO, version v0.7.3 bottom-right. Oldest Recent
   work entry (#519) archived verbatim per the cap.
+- 2026-12-25 (agent-board #606, muse-builder-2): timing-slider
+  forge roll (owner correction: it IS a timing minigame; sequenced
+  after #604 HUD containment and #607 auto-roll removal, resumed on
+  #607/PR #40 merge 28ea205) -- ROLL starts a server-owned vertical
+  slider (1.8s up/down period, green zone half-width 0.09, centre
+  server-drawn in [0.15, 0.85], 6s window); strike by panel
+  click/tap or space is scored server-side from elapsed time with
+  0.12s latency tolerance (client position/accuracy fields rejected
+  by `Types.isRollRequest`), granting +5 one-roll luck at the centre
+  scaling to 0 at the zone edge, no penalty outside, with
+  PERFECT/GREAT/GOOD/MISS feedback; timeout completes exactly once
+  as a no-bonus MISS (late strike or server backstop). Grant lands
+  at strike time, then the anvil strikes the planet Common->final
+  tier (strikes = tier index + 1, 0.45s/strike, 3.6s cap) with
+  hammer swing + tier colour/size/label per strike, ending in the
+  existing reveal; server lock = max(cooldown, animation). New
+  pure `src/shared/ForgeMath.luau`; `RollCore.beginRoll/strikeRoll/
+  completeExpiredRoll` replace `attemptRoll`; Hud forge panel
+  (#604 containment). Config.Version 0.7.3 -> 0.8.0 (minor,
+  feature). Tier B (remote contract + RNG/luck outcome logic).
+  Studio playtest owed: slider feel/zone readability, per-tier
+  anvil sequence, version v0.8.0 bottom-right (no Studio here); CI
+  is the check. Oldest Recent work entry (#521) archived verbatim
+  per the ~15 cap.
+- 2026-12-26 (agent-board #619, muse-builder-2): PR #41 review
+  fixes, same branch, no version bump (still 0.8.0) -- (1) odds
+  disclosure includes the conditional strike bonus: new
+  `Odds.strikeOddsRange` (no-bonus -> perfect-strike +5 luck, same
+  `effectiveOdds` math, each column exactly 100.0000); odds panel
+  shows base -> effective -> perfect strike with the scaling note,
+  Index cells show the 1-in-N range and the detail pane both
+  percents (`PanelMath` max-bonus per-body column, residuals
+  allocated per column). (2) Slider display phasing: server stamps
+  the start in replicated server time
+  (`workspace:GetServerTimeNow()` -> `slider.startedAtServerTime`)
+  and the client derives elapsed/marker phase from that stamp
+  (`ForgeMath.elapsedSeconds`/`markerPositionAtServerTime`), so
+  start-response transit no longer shifts the display behind the
+  server-scored phase; server scoring, exact-shape validator, and
+  0.12s tolerance unchanged, client still sends no
+  position/accuracy. (3) Timeout reveal: `completeExpiredRoll`
+  retains its granted outcome in the gate (`timedOutOutcome`); the
+  client's strike invoke collects it exactly once for the anvil
+  reveal instead of NoPendingRoll (invalid strikes do not consume
+  it, a newer slider supersedes it, gate dropped on leave; grant
+  still exactly once). Pinned in forge/odds/panels/roll specs.
+  Tier B (same PR: remote payload + RNG/luck disclosure). Studio
+  playtest owed: odds range readability, slider feel under latency,
+  timeout reveal (no Studio here); CI is the check.
+- 2026-12-26 (agent-board #621, muse-builder-2): PR #41 re-review
+  fix, same branch, no version bump (still 0.8.0) -- a strike sent
+  within the gate's 0.05s minimum invoke interval after start
+  returned `RateLimited` without clearing the pending slider, and
+  the client hid the panel without retrying, so the timeout
+  backstop later granted an unseen roll whose retained outcome was
+  never collected. `HudController` now keeps the panel up and
+  retries the same intent-only `{ action = "strike" }` on
+  `RateLimited` only (bounded via
+  `HudMath.strikeRetryDelaySeconds`: 0.1s wait clearing the gate,
+  30 retries; any other error stops as before). Server scoring,
+  exactly-once grant, and retained-outcome collection unchanged.
+  Pinned in `tests/hud.spec.luau`. Tier B (same PR). Studio
+  playtest owed: immediate click/space strike on low latency
+  (no Studio here); CI is the check.

@@ -14,6 +14,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
@@ -23,6 +24,7 @@ local HudMath = require(script.Parent:WaitForChild("HudMath"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
 local PanelMath = require(script.Parent:WaitForChild("PanelMath"))
 local Odds = require(ReplicatedStorage:WaitForChild("Odds"))
+local ForgeMath = require(ReplicatedStorage:WaitForChild("ForgeMath"))
 local RarityData = require(ReplicatedStorage:WaitForChild("RarityData"))
 
 type PlayerState = Types.PlayerState
@@ -94,22 +96,36 @@ local function renderState(state: PlayerState)
 		HudMath.luckPoints(state, Config),
 		HudMath.formatNumber(state.lifetime.rolls)
 	)
-	-- Disclosed odds come from the shared Odds module (the same math the
-	-- server rolls with); displayPercent sums to exactly 100.0000.
+	-- Disclosed odds come from the shared Odds module (the same math
+	-- the server rolls with); each column's displayPercent sums to
+	-- exactly 100.0000. The timing strike adds a conditional
+	-- 0..+5 one-roll luck bonus (#619), so the true effective odds
+	-- are a range: no-bonus effective -> perfect-strike effective,
+	-- with in-between strikes scaling between them. Both ends are
+	-- disclosed; neither is presented as the single true odds.
 	local baseOdds = Odds.effectiveOdds(0, { sinceEpic = 0, sinceLegendary = 0 })
-	local effectiveOdds = Odds.effectiveOdds(HudMath.luckPoints(state, Config), state.pity, {
+	local strikeOdds = Odds.strikeOddsRange(HudMath.luckPoints(state, Config), state.pity, {
 		epicHardPityRolls = epicHardPity,
 	})
-	local lines = { "Odds (base -> effective)" }
+	local effectiveOdds = strikeOdds.noBonus
+	local lines = { "Odds: base -> effective -> perfect strike" }
 	for index, odds in ipairs(effectiveOdds) do
 		local line = string.format(
-			"%s %.4f%% -> %.4f%%",
+			"%s %.4f%% -> %.4f%% -> %.4f%%",
 			Config.RarityTiers[index].displayName,
 			baseOdds[index].displayPercent,
-			odds.displayPercent
+			odds.displayPercent,
+			strikeOdds.maxBonus[index].displayPercent
 		)
 		table.insert(lines, line)
 	end
+	table.insert(
+		lines,
+		string.format(
+			"(effective = no strike bonus; perfect strike = +%d luck, in-between strikes scale between)",
+			strikeOdds.maxBonusPoints
+		)
+	)
 	local mutations = {}
 	for _, mutation in ipairs(Config.Mutations) do
 		if mutation.id ~= "None" then
@@ -120,14 +136,17 @@ local function renderState(state: PlayerState)
 	table.insert(lines, "(excl. temporary Supernova luck)")
 	hud.oddsLabel.Text = table.concat(lines, "\n")
 	-- Index + upgrade shop (#439): display from the same state/odds.
-	-- Per-body odds split the tier's exact effective percent evenly.
+	-- Per-body odds split the tier's exact effective percent evenly,
+	-- at both ends of the strike-bonus range (#619).
 	local tierPercents: { [string]: number } = {}
-	for _, odds in ipairs(effectiveOdds) do
+	local maxBonusTierPercents: { [string]: number } = {}
+	for index, odds in ipairs(effectiveOdds) do
 		tierPercents[odds.tier] = odds.percent
+		maxBonusTierPercents[odds.tier] = strikeOdds.maxBonus[index].percent
 	end
 	Panels.renderIndex(
 		panels,
-		PanelMath.indexEntries(state, Config, tierPercents),
+		PanelMath.indexEntries(state, Config, tierPercents, maxBonusTierPercents),
 		PanelMath.indexCompletion(state, Config),
 		PanelMath.mutationEntries(state, Config),
 		TIER_COLORS,
@@ -427,36 +446,198 @@ end
 setRollEnabled(false, "ROLL")
 renderState(Types.defaultPlayerState())
 
--- One manual roll intent + its cooldown countdown; yields until
--- the cooldown deadline passes. Caller guarantees not rolling and
--- rollRemote bound. Rolling is manual only (#607): nothing repeats
--- this intent on a timer.
+-- Anvil reveal (#606): one hammer strike per tier from Common to
+-- the rolled tier, the planet taking each tier's colour/size/label
+-- per strike; the final strike lands the actual body via showReveal
+-- (name/rarity/NEW/Rare+ odds unchanged). The grant already happened
+-- server-side at strike time -- this is reveal-only and yields for
+-- the server-reported animation seconds, during which ROLL stays
+-- locked (the server enforces the same lock).
+local function playForgeAnimation(outcome: any)
+	local finalIndex = 0
+	for index, tierEntry in ipairs(Config.RarityTiers) do
+		if tierEntry.name == outcome.tier then
+			finalIndex = index - 1
+		end
+	end
+	local sequence = ForgeMath.tierSequence(finalIndex)
+	local totalSeconds = ForgeMath.animationSeconds(finalIndex)
+	if typeof(outcome.animationSeconds) == "number" and outcome.animationSeconds > 0 then
+		totalSeconds = outcome.animationSeconds
+	end
+	local interval = totalSeconds / #sequence
+	for _, tierIndex in ipairs(sequence) do
+		local visual = RarityData.TierVisuals[tierIndex + 1]
+		local tierEntry = Config.RarityTiers[tierIndex + 1]
+		hud.forgePlanet.BackgroundColor3 = Color3.fromRGB(visual.color.r, visual.color.g, visual.color.b)
+		local diameter = 40 + tierIndex * 9
+		hud.forgePlanet.Size = UDim2.fromOffset(diameter, diameter)
+		hud.forgeTierLabel.Text = tierEntry.displayName
+		hud.forgeTierLabel.TextColor3 = TIER_COLORS[visual.tier] or Color3.new(1, 1, 1)
+		-- Hammer swing + impact: fast down-stroke, then recover.
+		local swingSeconds = math.min(0.14, interval * 0.4)
+		TweenService:Create(
+			hud.forgeHammer,
+			TweenInfo.new(swingSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Rotation = 18 }
+		):Play()
+		task.wait(swingSeconds)
+		TweenService:Create(
+			hud.forgeHammer,
+			TweenInfo.new(math.max(interval - swingSeconds, 0.01), Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Rotation = -35 }
+		):Play()
+		task.wait(math.max(interval - swingSeconds, 0))
+	end
+	showReveal(outcome)
+	task.wait(0.6)
+	hud.forgePanel.Visible = false
+end
+
+-- One manual roll (#606): ROLL starts the server-owned timing
+-- slider, the player strikes (panel click/tap or space) and the
+-- server scores it from its own clock -- the client sends no
+-- position or accuracy, only { action = "strike" }. Yields through
+-- the slider, the anvil animation, and the remaining lock/cooldown
+-- countdown. Caller guarantees not rolling and rollRemote bound.
+-- Rolling is manual only (#607): nothing repeats this on a timer;
+-- the slider timeout strike is part of the same single roll.
 local function requestRoll()
 	rolling = true
 	setRollEnabled(false, "...")
 	local remote = rollRemote :: RemoteFunction
-	local ok, response = pcall(function(): any
-		return remote:InvokeServer({})
-	end)
 	local cooldown = Config.BaseRollCooldownSeconds
 	if currentState ~= nil then
 		cooldown = HudMath.cooldownSeconds(currentState, Config)
 	end
-	if ok and typeof(response) == "table" then
-		if typeof(response.state) == "table" then
-			renderState(response.state :: PlayerState)
-		end
-		if response.ok and typeof(response.outcome) == "table" then
-			showReveal(response.outcome)
-			hud.statusLabel.Text = ""
+	local startOk, startResponse = pcall(function(): any
+		return remote:InvokeServer({ action = "start" })
+	end)
+	if not startOk or typeof(startResponse) ~= "table" or not startResponse.ok then
+		if startOk and typeof(startResponse) == "table" then
+			if typeof(startResponse.state) == "table" then
+				renderState(startResponse.state :: PlayerState)
+			end
+			if typeof(startResponse.cooldownSeconds) == "number" then
+				cooldown = startResponse.cooldownSeconds
+			end
+			hud.statusLabel.Text = "Roll failed: " .. tostring(startResponse.error or "unknown")
 		else
-			hud.statusLabel.Text = "Roll failed: " .. tostring(response.error or "unknown")
-		end
-		if typeof(response.cooldownSeconds) == "number" then
-			cooldown = response.cooldownSeconds
+			hud.statusLabel.Text = "Roll failed: no response from server"
 		end
 	else
-		hud.statusLabel.Text = "Roll failed: no response from server"
+		-- Slider display from the server-chosen zone; the marker is
+		-- animated from the same ForgeMath the server scores with.
+		local slider = startResponse.slider
+		local zoneCenter = if typeof(slider) == "table" and typeof(slider.zoneCenter) == "number"
+			then slider.zoneCenter
+			else 0.5
+		local zoneHalfWidth = if typeof(slider) == "table" and typeof(slider.zoneHalfWidth) == "number"
+			then slider.zoneHalfWidth
+			else Config.ForgeGreenZoneHalfWidth
+		local windowSeconds = if typeof(slider) == "table" and typeof(slider.windowSeconds) == "number"
+			then slider.windowSeconds
+			else Config.ForgeSliderWindowSeconds
+		-- Server-stamped start in replicated server time (#619): the
+		-- displayed marker phases from this stamp, so however long
+		-- the start response took to arrive, what the player sees is
+		-- the phase the server scores. Nil only against an older
+		-- server; then fall back to local receipt time.
+		local startedAtServerTime = if typeof(slider) == "table"
+				and typeof(slider.startedAtServerTime) == "number"
+			then slider.startedAtServerTime
+			else nil
+		hud.forgeGreenZone.Position = UDim2.fromScale(0.5, 1 - zoneCenter)
+		hud.forgeGreenZone.Size = UDim2.fromScale(1, zoneHalfWidth * 2)
+		hud.forgeFeedbackLabel.Text = "Strike the green zone!"
+		hud.forgeTierLabel.Text = ""
+		hud.forgePlanet.BackgroundColor3 = Color3.fromRGB(168, 158, 145)
+		hud.forgePlanet.Size = UDim2.fromOffset(40, 40)
+		hud.forgeHammer.Rotation = -35
+		hud.forgePanel.Visible = true
+		setRollEnabled(false, "STRIKE!")
+		local struck = false
+		local strikeConnection = hud.forgeStrikeButton.Activated:Connect(function()
+			struck = true
+		end)
+		local spaceConnection = UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+			if not processed and input.KeyCode == Enum.KeyCode.Space then
+				struck = true
+			end
+		end)
+		local sliderStart = os.clock()
+		local function sliderElapsed(): number
+			local stamp = startedAtServerTime
+			if stamp ~= nil then
+				return ForgeMath.elapsedSeconds(workspace:GetServerTimeNow(), stamp)
+			end
+			return os.clock() - sliderStart
+		end
+		while not struck and sliderElapsed() < windowSeconds do
+			local position = ForgeMath.markerPosition(sliderElapsed())
+			hud.forgeMarker.Position = UDim2.fromScale(0.5, 1 - position)
+			task.wait()
+		end
+		strikeConnection:Disconnect()
+		spaceConnection:Disconnect()
+		-- Strike (or window timeout, which the server scores as a
+		-- no-bonus MISS): intent only, no position sent. A strike
+		-- inside the gate's 0.05s minimum invoke interval after start
+		-- returns RateLimited with the slider still pending (#621):
+		-- keep the panel up and retry the same intent-only strike
+		-- (bounded, HudMath.strikeRetryDelaySeconds) so the roll is
+		-- scored/collected here instead of granted unseen by the
+		-- timeout backstop. Any other result ends the loop as before.
+		-- any: untrusted wire response, shape-checked by the caller.
+		local function invokeStrike(): (boolean, any)
+			local strikeAttempt = 0
+			while true do
+				strikeAttempt += 1
+				local strikeOk, strikeResponse = pcall(function(): any
+					return remote:InvokeServer({ action = "strike" })
+				end)
+				local retryDelay: number? = nil
+				if strikeOk and typeof(strikeResponse) == "table" and not strikeResponse.ok then
+					retryDelay = HudMath.strikeRetryDelaySeconds(
+						strikeAttempt,
+						if typeof(strikeResponse.error) == "string" then strikeResponse.error else nil
+					)
+				end
+				if retryDelay == nil then
+					return strikeOk, strikeResponse
+				end
+				task.wait(retryDelay)
+			end
+		end
+		local ok, response = invokeStrike()
+		if ok and typeof(response) == "table" then
+			if typeof(response.state) == "table" then
+				renderState(response.state :: PlayerState)
+			end
+			if typeof(response.cooldownSeconds) == "number" then
+				cooldown = response.cooldownSeconds
+			end
+			if response.ok and typeof(response.outcome) == "table" then
+				local outcome = response.outcome
+				local bonus = if typeof(outcome.luckBonusPoints) == "number" then outcome.luckBonusPoints else 0
+				hud.forgeFeedbackLabel.Text = if bonus > 0
+					then string.format("%s! +%.1f luck", tostring(outcome.strikeGrade or ""), bonus)
+					else string.format("%s - no bonus", tostring(outcome.strikeGrade or "MISS"))
+				hud.statusLabel.Text = ""
+				-- The lock runs from the strike; the animation plays
+				-- inside it, then the countdown below waits out any
+				-- remainder.
+				local lockDeadline = os.clock() + cooldown
+				playForgeAnimation(outcome)
+				cooldown = math.max(lockDeadline - os.clock(), 0)
+			else
+				hud.forgePanel.Visible = false
+				hud.statusLabel.Text = "Roll failed: " .. tostring(response.error or "unknown")
+			end
+		else
+			hud.forgePanel.Visible = false
+			hud.statusLabel.Text = "Roll failed: no response from server"
+		end
 	end
 	-- Deadline-based countdown: remaining time comes from elapsed
 	-- clock time, not fixed decrements, so short cooldowns (the
