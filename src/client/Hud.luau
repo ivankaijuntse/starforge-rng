@@ -2,7 +2,8 @@
 -- Code-generated HUD (T11, agent-board #417; chunky genre restyle
 -- #525): big outlined title, bottom-left currency/stat counters,
 -- bottom-right friend-boost slot (real server-counted boost, #526),
--- odds panel, reveal line, roll button, and the single Welcome Back
+-- Studio-only odds panel (#633, dev window; hidden for players),
+-- reveal line, roll button, and the single Welcome Back
 -- offline-earnings modal (#525 visuals, #526 session payload;
 -- unified agent-board #535). Luck line stays visible; pity counters
 -- are hidden (agent-board #497). Every panel label is parented
@@ -147,7 +148,9 @@ local function label(
 	return textLabel
 end
 
-function Hud.build(playerGui: PlayerGui): HudRefs
+-- showOddsPanel: Studio/dev only (#633); players never see the
+-- odds panel. Controller passes HudMath.oddsPanelVisible(IsStudio).
+function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	local screenGui = Instance.new("ScreenGui")
 	screenGui.Name = "StarforgeHud"
 	screenGui.ResetOnSpawn = false
@@ -157,6 +160,7 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 		backdrop(screenGui, "TopBackdrop", UDim2.fromScale(0.5, 0.01), UDim2.fromScale(0.54, 0.09), 0.15, true)
 	local oddsBackdrop =
 		backdrop(screenGui, "OddsBackdrop", UDim2.fromScale(0.87, 0.01), UDim2.fromScale(0.24, 0.36), 0.15, true)
+	oddsBackdrop.Visible = showOddsPanel
 	-- Bottom-left currency/stat counters + bottom-right friend boost
 	-- slot (#525 screenshot layout).
 	local counterBackdrop =
