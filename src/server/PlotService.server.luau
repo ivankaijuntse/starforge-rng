@@ -21,6 +21,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local PlotLayout = require(ReplicatedStorage:WaitForChild("PlotLayout"))
+local ForgeMath = require(ReplicatedStorage:WaitForChild("ForgeMath"))
 local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
 
 local BASE_COLOR = Color3.fromRGB(16, 16, 30)
@@ -494,6 +495,49 @@ local function buildPlot(player: Player, slotIndex: number): Model
 		cap.Shape = Enum.PartType.Ball
 		cap.Parent = model
 	end
+
+	-- Forge anvil (#632) just south of the plinth: base, stem, top
+	-- plate, and the planet resting on it. ForgeAnimation stands the
+	-- owner south of the anvil and hammers this planet once per tier
+	-- (server-driven, so other players see it); the planet's colour
+	-- and size climb the tiers and reset to grey Common size after.
+	local anvilX, anvilTopY, anvilZ = PlotLayout.forgeAnvilPosition(center)
+	local anvilBase = makePart(
+		"ForgeAnvilBase",
+		Vector3.new(2.6, 0.7, 1.8),
+		CFrame.new(anvilX, baseTopY + 0.75, anvilZ),
+		Color3.fromRGB(70, 75, 90),
+		Enum.Material.Metal
+	)
+	anvilBase.CanCollide = true
+	anvilBase.Parent = model
+	local anvilStem = makePart(
+		"ForgeAnvilStem",
+		Vector3.new(1.1, 1.1, 1.1),
+		CFrame.new(anvilX, baseTopY + 1.65, anvilZ),
+		Color3.fromRGB(90, 95, 110),
+		Enum.Material.Metal
+	)
+	anvilStem.Parent = model
+	local anvilTop = makePart(
+		"ForgeAnvilTop",
+		Vector3.new(3, 0.5, 1.7),
+		CFrame.new(anvilX, anvilTopY - 0.25, anvilZ),
+		Color3.fromRGB(120, 128, 145),
+		Enum.Material.Metal
+	)
+	anvilTop.CanCollide = true
+	anvilTop.Parent = model
+	local planetDiameter = ForgeMath.planetDiameterStuds(0)
+	local planet = makePart(
+		"ForgePlanet",
+		Vector3.new(planetDiameter, planetDiameter, planetDiameter),
+		CFrame.new(anvilX, anvilTopY + planetDiameter / 2, anvilZ),
+		Color3.fromRGB(168, 158, 145),
+		Enum.Material.SmoothPlastic
+	)
+	planet.Shape = Enum.PartType.Ball
+	planet.Parent = model
 
 	for ringIndex = 1, #PlotLayout.OrbitRingRadiiStuds do
 		buildOrbitRing(model, center, ringIndex)

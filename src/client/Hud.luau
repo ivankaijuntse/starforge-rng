@@ -221,13 +221,13 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	local rollButton = Instance.new("TextButton")
 	rollButton.Name = "RollButton"
 	rollButton.AnchorPoint = Vector2.new(0.5, 0)
-	-- Manual rolling only (#607): ROLL is centred and widened into
+	-- Manual rolling only (#607): FORGE (renamed #632) is centred and widened into
 	-- the space the removed AUTO toggle used to sit in.
 	rollButton.Position = UDim2.fromScale(0.5, 0.78)
 	rollButton.Size = UDim2.fromScale(0.34, 0.11)
 	rollButton.BackgroundColor3 = color(Theme.ShopGreen)
 	rollButton.Font = Enum.Font.LuckiestGuy
-	rollButton.Text = "ROLL"
+	rollButton.Text = "FORGE"
 	rollButton.TextColor3 = Color3.fromRGB(255, 255, 255)
 	rollButton.TextSize = 34
 	fitText(rollButton, 34)
@@ -333,15 +333,16 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 
 	local forgeFeedbackLabel =
 		label(forgePanel, "ForgeFeedback", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.96, 0.16), 24)
-	forgeFeedbackLabel.Text = "Strike the green zone!"
+	forgeFeedbackLabel.Text = "Click anywhere to hit the green zone!"
 	forgeFeedbackLabel.ZIndex = 8
 	local forgeTierLabel = label(forgePanel, "ForgeTier", UDim2.fromScale(0.56, 0.93), UDim2.fromScale(0.72, 0.12), 20)
 	forgeTierLabel.Text = ""
 	forgeTierLabel.ZIndex = 8
 
-	-- Whole-panel strike target (click/tap); space is wired in the
-	-- controller. Transparent, above the art, below the labels' text
-	-- visually since it draws nothing.
+	-- Legacy whole-panel strike target, now inert (#632): the strike
+	-- is click/tap/space anywhere, wired in the controller via
+	-- UserInputService; keeping this button visible/active would make
+	-- panel clicks count as processed HUD input and be ignored.
 	local forgeStrikeButton = Instance.new("TextButton")
 	forgeStrikeButton.Name = "StrikeButton"
 	forgeStrikeButton.Size = UDim2.fromScale(1, 1)
@@ -349,6 +350,8 @@ function Hud.build(playerGui: PlayerGui): HudRefs
 	forgeStrikeButton.Text = ""
 	forgeStrikeButton.AutoButtonColor = false
 	forgeStrikeButton.ZIndex = 9
+	forgeStrikeButton.Visible = false
+	forgeStrikeButton.Active = false
 	forgeStrikeButton.Parent = forgePanel
 
 	-- Welcome Back modal (#525 visuals + #526 session payload,

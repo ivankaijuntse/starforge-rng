@@ -155,6 +155,32 @@ function PlotLayout.spawnHalfAngle(halfWidthStuds: number, distanceStuds: number
 	return math.atan2(halfWidthStuds, distanceStuds)
 end
 
+-- Forge anvil + hitting stance (agent-board #632): the anvil sits
+-- just south of the forge plinth (radius 3) at the plot centre and
+-- the owner stands south of it facing the forge, hammering the
+-- planet on the anvil top once per tier. PlotService builds the
+-- anvil exactly here; ForgeAnimation stands the character here.
+PlotLayout.ForgeAnvil = {
+	zOffsetStuds = 4.2, -- south of plot centre, clear of the plinth
+	topHeightStuds = 2.4, -- anvil top surface above BaseTopYStuds
+	standZOffsetStuds = 6.9, -- owner stance, south of the anvil
+}
+
+-- World position of the anvil top surface centre for a plot.
+function PlotLayout.forgeAnvilPosition(center: PlotCenter): (number, number, number)
+	return center.x,
+		PlotLayout.BaseTopYStuds + PlotLayout.ForgeAnvil.topHeightStuds,
+		center.z + PlotLayout.ForgeAnvil.zOffsetStuds
+end
+
+-- World position for the owner's HumanoidRootPart while forging:
+-- south of the anvil, facing the forge (north, -Z).
+function PlotLayout.forgeStandPosition(center: PlotCenter): (number, number, number)
+	return center.x,
+		PlotLayout.BaseTopYStuds + 3.4,
+		center.z + PlotLayout.ForgeAnvil.standZOffsetStuds
+end
+
 -- Spawn point for a plot owner: inside the plot's south edge, clear of
 -- the outer orbit ring (radius 16) and facing the forge at the center.
 -- Returns x, y, z; y is just above the base top.

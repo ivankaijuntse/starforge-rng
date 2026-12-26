@@ -177,10 +177,13 @@ Server enforces cooldown per player. Rolling is manual only
 no offline rolls, ever.
 
 **Timing-slider forge roll (agent-board #606, owner correction
-2026-12-25):** pressing ROLL starts a server-owned slider whose
+2026-12-25):** pressing FORGE starts a server-owned slider whose
 marker oscillates up and down (1.8s full cycle) past a green zone
 (half-width 0.09 of the track, centre server-drawn in [0.15, 0.85]);
-the player strikes (click/tap/space) within a 6s window. The server
+the player strikes by clicking/tapping anywhere (or space; HUD
+button clicks are processed input and never strike) within a 6s
+window, with their character standing at the plot anvil, hammer
+in hand. The server
 computes the marker position from its own elapsed time when the
 strike arrives (0.12s latency tolerance; a client-reported position
 is rejected by the exact-shape validator) and grants a one-roll luck
@@ -209,11 +212,16 @@ returns RateLimited with the slider still pending; the client keeps
 the panel up and retries the same intent-only strike (bounded:
 0.1s wait, 30 retries, agent-board #621) so the roll is collected
 rather than granted unseen by the backstop.
-After the strike, the anvil animation strikes the planet once per
-tier from Common up to the rolled tier (strikes = tier index + 1) at
-0.45s per strike, capped at 3.6s total; the grant is applied at
-strike time (animation is reveal-only) and rolling stays locked for
-the longer of the cooldown and the animation.
+After the strike, the player's own character hammers the planet
+on the plot anvil once per tier from Common up to the rolled tier
+(strikes = tier index + 1) at 0.75s per strike (lengthened from
+0.45s, agent-board #632), capped at 5.25s total (was 3.6s); the
+swing, hammer, and tier-coloured planet are server-driven so other
+players see the hitting, and position/control restore afterwards
+(death/disconnect mid-forge cleans up without touching the grant).
+The grant is applied at strike time (animation is reveal-only) and
+rolling stays locked for the longer of the cooldown and the
+animation.
 
 ## 7. Index
 

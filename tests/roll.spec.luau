@@ -225,7 +225,7 @@ local function run(): number
 		result.outcome ~= nil and result.outcome.strikeGrade == "PERFECT" and approx(result.outcome.luckBonusPoints, 5),
 		"centre strike scores PERFECT +5 server-side"
 	)
-	check(result.cooldownSeconds == 1, "lock is the 1s cooldown (over the 0.45s Common animation)")
+	check(result.cooldownSeconds == 1, "lock is the 1s cooldown (over the 0.75s Common animation)")
 	check(state.lifetime.rolls == 1 and gate.pending == nil, "grant applied once, slider cleared")
 	result = RollCore.strikeRoll(state, gate, true, LOWEST, 100.8)
 	check(not result.ok and result.error == "NoPendingRoll", "duplicate strike is NoPendingRoll")
@@ -315,14 +315,14 @@ local function run(): number
 	check(result.ok and state.lifetime.rolls == 1, "strike after rate window completes once")
 
 	-- Animation lock beats a short cooldown: at max roll speed the
-	-- 0.45s Common animation locks longer than the 0.25s cooldown.
+	-- 0.75s Common animation locks longer than the 0.25s cooldown.
 	state = freshState()
 	state.upgrades.rollSpeed = 10
 	local gate2: RollCore.Gate = {}
 	result = RollCore.beginRoll(state, gate2, true, 0.5, 300)
 	check(result.ok, "max-speed begin succeeds")
 	result = RollCore.strikeRoll(state, gate2, true, LOWEST, 300.45)
-	check(result.ok and approx(result.cooldownSeconds, 0.45), "lock is the 0.45s animation at max speed")
+	check(result.ok and approx(result.cooldownSeconds, 0.75), "lock is the 0.75s animation at max speed")
 	result = RollCore.beginRoll(state, gate2, true, 0.5, 300.75)
 	check(not result.ok and result.error == "Cooldown", "begin inside animation lock is Cooldown")
 	result = RollCore.beginRoll(state, gate2, true, 0.5, 300.95)

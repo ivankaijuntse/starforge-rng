@@ -443,7 +443,7 @@ local function setRollEnabled(enabled: boolean, text: string)
 	hud.rollButton.Text = text
 end
 
-setRollEnabled(false, "ROLL")
+setRollEnabled(false, "FORGE")
 renderState(Types.defaultPlayerState())
 
 -- Anvil reveal (#606): one hammer strike per tier from Common to
@@ -451,7 +451,7 @@ renderState(Types.defaultPlayerState())
 -- per strike; the final strike lands the actual body via showReveal
 -- (name/rarity/NEW/Rare+ odds unchanged). The grant already happened
 -- server-side at strike time -- this is reveal-only and yields for
--- the server-reported animation seconds, during which ROLL stays
+-- the server-reported animation seconds, during which FORGE stays
 -- locked (the server enforces the same lock).
 local function playForgeAnimation(outcome: any)
 	local finalIndex = 0
@@ -475,7 +475,7 @@ local function playForgeAnimation(outcome: any)
 		hud.forgeTierLabel.Text = tierEntry.displayName
 		hud.forgeTierLabel.TextColor3 = TIER_COLORS[visual.tier] or Color3.new(1, 1, 1)
 		-- Hammer swing + impact: fast down-stroke, then recover.
-		local swingSeconds = math.min(0.14, interval * 0.4)
+		local swingSeconds = math.min(0.22, interval * 0.3)
 		TweenService:Create(
 			hud.forgeHammer,
 			TweenInfo.new(swingSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
@@ -494,7 +494,7 @@ local function playForgeAnimation(outcome: any)
 	hud.forgePanel.Visible = false
 end
 
--- One manual roll (#606): ROLL starts the server-owned timing
+-- One manual roll (#606): FORGE starts the server-owned timing
 -- slider, the player strikes (panel click/tap or space) and the
 -- server scores it from its own clock -- the client sends no
 -- position or accuracy, only { action = "strike" }. Yields through
@@ -521,9 +521,9 @@ local function requestRoll()
 			if typeof(startResponse.cooldownSeconds) == "number" then
 				cooldown = startResponse.cooldownSeconds
 			end
-			hud.statusLabel.Text = "Roll failed: " .. tostring(startResponse.error or "unknown")
+			hud.statusLabel.Text = "Forge failed: " .. tostring(startResponse.error or "unknown")
 		else
-			hud.statusLabel.Text = "Roll failed: no response from server"
+			hud.statusLabel.Text = "Forge failed: no response from server"
 		end
 	else
 		-- Slider display from the server-chosen zone; the marker is
@@ -549,19 +549,21 @@ local function requestRoll()
 			else nil
 		hud.forgeGreenZone.Position = UDim2.fromScale(0.5, 1 - zoneCenter)
 		hud.forgeGreenZone.Size = UDim2.fromScale(1, zoneHalfWidth * 2)
-		hud.forgeFeedbackLabel.Text = "Strike the green zone!"
+		hud.forgeFeedbackLabel.Text = "Click anywhere to hit the green zone!"
 		hud.forgeTierLabel.Text = ""
 		hud.forgePlanet.BackgroundColor3 = Color3.fromRGB(168, 158, 145)
 		hud.forgePlanet.Size = UDim2.fromOffset(40, 40)
 		hud.forgeHammer.Rotation = -35
 		hud.forgePanel.Visible = true
 		setRollEnabled(false, "STRIKE!")
+		-- Click anywhere to hit (#632): mouse click, tap, or space
+		-- anywhere strikes; input the game already processed (HUD
+		-- button clicks, chat) never does, so HUD buttons cannot
+		-- double-fire. The FORGE click that started this slider
+		-- happened before this connection existed.
 		local struck = false
-		local strikeConnection = hud.forgeStrikeButton.Activated:Connect(function()
-			struck = true
-		end)
-		local spaceConnection = UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-			if not processed and input.KeyCode == Enum.KeyCode.Space then
+		local inputConnection = UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+			if ForgeMath.shouldStrike(processed, input.UserInputType.Name, input.KeyCode.Name) then
 				struck = true
 			end
 		end)
@@ -578,8 +580,7 @@ local function requestRoll()
 			hud.forgeMarker.Position = UDim2.fromScale(0.5, 1 - position)
 			task.wait()
 		end
-		strikeConnection:Disconnect()
-		spaceConnection:Disconnect()
+		inputConnection:Disconnect()
 		-- Strike (or window timeout, which the server scores as a
 		-- no-bonus MISS): intent only, no position sent. A strike
 		-- inside the gate's 0.05s minimum invoke interval after start
@@ -632,11 +633,11 @@ local function requestRoll()
 				cooldown = math.max(lockDeadline - os.clock(), 0)
 			else
 				hud.forgePanel.Visible = false
-				hud.statusLabel.Text = "Roll failed: " .. tostring(response.error or "unknown")
+				hud.statusLabel.Text = "Forge failed: " .. tostring(response.error or "unknown")
 			end
 		else
 			hud.forgePanel.Visible = false
-			hud.statusLabel.Text = "Roll failed: no response from server"
+			hud.statusLabel.Text = "Forge failed: no response from server"
 		end
 	end
 	-- Deadline-based countdown: remaining time comes from elapsed
@@ -652,7 +653,7 @@ local function requestRoll()
 		task.wait(math.min(0.1, remaining))
 	end
 	rolling = false
-	setRollEnabled(rollRemote ~= nil, "ROLL")
+	setRollEnabled(rollRemote ~= nil, "FORGE")
 end
 
 hud.rollButton.Activated:Connect(function()
@@ -686,7 +687,7 @@ task.spawn(function()
 				applySync(response)
 			end
 			hud.statusLabel.Text = ""
-			setRollEnabled(not rolling, "ROLL")
+			setRollEnabled(not rolling, "FORGE")
 			return
 		end
 		task.wait(1)

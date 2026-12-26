@@ -46,6 +46,7 @@ local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
 local RemoteFactory = require(script.Parent:WaitForChild("RemoteFactory"))
 local RollCore = require(script.Parent:WaitForChild("RollCore"))
+local ForgeAnimation = require(script.Parent:WaitForChild("ForgeAnimation"))
 
 type Gate = RollCore.Gate
 
@@ -130,12 +131,29 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 				}, os.clock())
 				if expired.ok then
 					pushSync(player)
+					-- The character still hammers the anvil for a
+					-- timeout-completed roll (#632), exactly once.
+					local outcome = expired.outcome
+					if outcome ~= nil then
+						ForgeAnimation.play(player, outcome.animationStrikes - 1)
+					end
 				end
 			end)
 		end
 	end
+	if result.ok and result.slider ~= nil then
+		-- Slider started: move the character to their plot anvil,
+		-- hammer in hand, for the timing + tier-hit sequence (#632).
+		-- Reveal-only; the grant logic above/below is untouched.
+		ForgeAnimation.begin(player)
+	end
 	if result.ok and result.outcome ~= nil then
 		pushSync(player)
+		ForgeAnimation.play(player, result.outcome.animationStrikes - 1)
+	elseif action == "strike" and not result.ok and result.error ~= "RateLimited" then
+		-- A strike that did not land (and is not the retryable
+		-- rate-limit case, #621) ends the forge stance cleanly.
+		ForgeAnimation.cancel(player)
 	end
 	return {
 		ok = result.ok,

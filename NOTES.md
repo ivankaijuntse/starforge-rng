@@ -292,7 +292,8 @@
   the edge, 0/no-penalty outside, PERFECT/GREAT/GOOD/MISS, 0.12s
   latency tolerance) and grants exactly once at strike time, before
   the client anvil reveal (one strike per tier Common->final,
-  0.45s/strike capped 3.6s total; `ForgeMath.tierSequence`/
+  0.75s/strike capped 5.25s total (#632, was 0.45s/3.6s);
+  `ForgeMath.tierSequence`/
   `animationSeconds`), so disconnect/reset mid-animation can neither
   lose nor duplicate the grant (StateSync push + DataService
   autosave/save-on-leave). Post-roll lock = max(cooldown, animation),
@@ -321,8 +322,19 @@
   pending slider. Client: `Hud` forge panel (vertical slider/green
   zone/marker, anvil/hammer/planet primitives, feedback+tier labels
   inside the frame, #604) + `HudController` strike input
-  (panel click/tap or space) and tier-by-tier animation ending in
-  the existing `showReveal`. Pinned in `tests/forge.spec.luau`,
+  (click/tap anywhere or space, #632; processed HUD-button input
+  never strikes, `ForgeMath.shouldStrike`) and tier-by-tier
+  animation ending in the existing `showReveal`. The FORGE button
+  (renamed from ROLL, #632; internal roll names unchanged) also
+  moves the player's character to the plot anvil
+  (`PlotService` ForgeAnvil*/ForgePlanet, `PlotLayout.ForgeAnvil`
+  geometry): server `ForgeAnimation` freezes control, equips a
+  code-built hammer, and tweens shoulder/hammer joints
+  (`ForgeMath.hammerSwingRadians`) once per tier while the anvil
+  planet climbs tier colour/size, so other players see the hitting;
+  original position/control restore after, and death/disconnect/
+  reset mid-forge cleans up (grant already exactly-once at strike
+  time, untouched). Pinned in `tests/forge.spec.luau`,
   `tests/roll.spec.luau`, `tests/exploit.spec.luau`,
   `tests/contracts.spec.luau`. Every rolled mutation (including None) is
   recorded in `mutationDiscoveries`, so the Mutation Index can reach
@@ -739,3 +751,24 @@ the same PR.
   Pinned in `tests/hud.spec.luau`. Tier B (same PR). Studio
   playtest owed: immediate click/space strike on low latency
   (no Studio here); CI is the check.
+
+- 2026-12-26 (agent-board #632, muse-builder-2): player-model forge
+  hitting -- FORGE button (was ROLL; internal names unchanged),
+  click/tap anywhere (or space) to strike during the timing phase
+  with the prompt inside the forge frame (processed HUD-button
+  input never strikes, `ForgeMath.shouldStrike`), longer pauses
+  between tier hits (0.45s -> 0.75s per strike, cap 3.6s -> 5.25s;
+  top-tier interval 5.25/9 = 0.583s), and the owner's character
+  stands at the new plot anvil (`PlotLayout.ForgeAnvil`,
+  PlotService ForgeAnvil*/ForgePlanet) hammering the planet once
+  per tier: server `ForgeAnimation` moves/freezes the character,
+  equips a code-built hammer, tweens shoulder/hammer joints and
+  the planet's tier colour/size (replicated, other players see
+  it), then restores original position/control; death/disconnect/
+  reset mid-forge cleans up and the exactly-once grant at strike
+  time is untouched (timeout-completed rolls animate too).
+  Config.Version 0.8.0 -> 0.9.0 (minor, feature). Tier B
+  (roll-adjacent). Studio playtest owed: character stance/hammer
+  grip and swing readability, click-anywhere prompt, FORGE button,
+  longer pauses, version v0.9.0 bottom-right (no Studio here); CI
+  is the check.
