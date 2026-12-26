@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
 local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
@@ -42,7 +43,9 @@ for _, child in playerGui:GetChildren() do
 	end
 end
 
-local hud = Hud.build(playerGui)
+-- Odds panel is a Studio-only dev window (#633): audit found it
+-- was visible to every player with no gate, so gate it here.
+local hud = Hud.build(playerGui, HudMath.oddsPanelVisible(RunService:IsStudio()))
 local panels = Panels.build(playerGui)
 local latestRevision = -1
 local currentState: PlayerState? = nil
@@ -96,7 +99,8 @@ local function renderState(state: PlayerState)
 		HudMath.luckPoints(state, Config),
 		HudMath.formatNumber(state.lifetime.rolls)
 	)
-	-- Disclosed odds come from the shared Odds module (the same math
+	-- Odds for the Studio-only dev panel (#633) and the player-facing
+	-- Index come from the shared Odds module (the same math
 	-- the server rolls with); each column's displayPercent sums to
 	-- exactly 100.0000. The timing strike adds a conditional
 	-- 0..+5 one-roll luck bonus (#619), so the true effective odds
