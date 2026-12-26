@@ -165,7 +165,7 @@ local Config = {
 	-- Single version constant (agent-board #495), shown bottom-right by
 	-- src/client/VersionLabel.client.luau. Bump this on every merged
 	-- change (see AGENTS.md): patch for fixes, minor for features.
-	Version = "0.9.1",
+	Version = "0.10.0",
 
 	RarityTiers = rarityTiers,
 	Bodies = bodies,
@@ -233,15 +233,17 @@ local Config = {
 	UnspentDarkMatterIncomeBonus = 0.2,
 
 	-- Offline and events (#406 section 10; base cap 4h per agent-board
-	-- #526, tree/pass caps unchanged). Friend boost (#526): +15% Stardust
-	-- income per friend in the same server, server-counted, free for
-	-- everyone -- never sold, and it never touches odds/luck/pity.
+	-- #526, tree/pass caps unchanged). Friend boost (#526, cap #635):
+	-- +15% Stardust income per friend in the same server, capped at
+	-- +50% total, server-counted, free for everyone -- never sold, and
+	-- it never touches odds/luck/pity or offline gains.
 	OfflineRateFraction = 0.6,
 	OfflineCapHours = 4,
 	OfflineTreeCapHours = 16,
 	OfflinePassCapHours = 24,
 	OfflineMinAbsenceSeconds = 300,
 	FriendBoostPercentPerFriend = 15,
+	FriendBoostMaxPercent = 50,
 	SupernovaIntervalSeconds = 2_700,
 	SupernovaDurationSeconds = 300,
 	SupernovaAnnounceAheadSeconds = 60,
