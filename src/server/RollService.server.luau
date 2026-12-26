@@ -121,7 +121,10 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 			-- Forge in flight (#634): sell/fuse refuse until the
 			-- strike/timeout stamps the animation lock below; the
 			-- +1s covers the timeout backstop's own delay.
-			ForgeState.markUntil(player, beginAt + (if result.slider ~= nil then result.slider.windowSeconds else 0) + 1)
+			ForgeState.markUntil(
+				player,
+				beginAt + (if result.slider ~= nil then result.slider.windowSeconds else 0) + 1
+			)
 			-- Slider started: move the character to their plot anvil,
 			-- hammer in hand, for the timing + tier-hit sequence
 			-- (#632), and bind this roll to that session (#639).

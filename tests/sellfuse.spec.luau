@@ -37,21 +37,15 @@ local function run(): number
 		Types.isFuseRequest({ bodyIds = { "pebble-asteroid", "dust-comet", "ice-chunk" } }),
 		"valid fuse request accepted"
 	)
-	check(
-		not Types.isFuseRequest({ bodyIds = { "pebble-asteroid", "dust-comet" } }),
-		"two-body fuse request rejected"
-	)
+	check(not Types.isFuseRequest({ bodyIds = { "pebble-asteroid", "dust-comet" } }), "two-body fuse request rejected")
 	check(
 		not Types.isFuseRequest({ bodyIds = { "pebble-asteroid", "dust-comet", "ice-chunk", "rusty-meteoroid" } }),
 		"four-body fuse request rejected"
 	)
-	check(
-		not Types.isFuseRequest({
-			bodyIds = { "pebble-asteroid", "dust-comet", "ice-chunk" },
-			resultBodyId = "event-horizon",
-		}),
-		"fuse with forged result rejected"
-	)
+	check(not Types.isFuseRequest({
+		bodyIds = { "pebble-asteroid", "dust-comet", "ice-chunk" },
+		resultBodyId = "event-horizon",
+	}), "fuse with forged result rejected")
 	check(
 		not Types.isFuseRequest({ bodyIds = { "pebble-asteroid", "dust-comet", 42 } }),
 		"fuse with non-string id rejected"
@@ -164,7 +158,10 @@ local function run(): number
 	end
 	local upgradePreview = SellFuse.fusePreview(upgrader, { "pebble-asteroid", "dust-comet", "rusty-meteoroid" })
 	check(upgradePreview.resultBodyId == "crystal-asteroid", "all-owned fuse picks strongest position")
-	check(upgradePreview.alreadyOwned == true and upgradePreview.mutationUpgrade == true, "fuse mutation upgrade preview")
+	check(
+		upgradePreview.alreadyOwned == true and upgradePreview.mutationUpgrade == true,
+		"fuse mutation upgrade preview"
+	)
 	local upgraded = SellFuse.applyFuse(upgrader, { "pebble-asteroid", "dust-comet", "rusty-meteoroid" })
 	check(upgraded.ok and upgraded.mutationUpgrade == true, "fuse mutation upgrade applies")
 	check(upgrader.ownedBodies["crystal-asteroid"].bestMutation == "Ringed", "owned result mutation upgraded")
@@ -219,7 +216,10 @@ local function run(): number
 	check(fuseError({ "pebble-asteroid", "dust-comet", "amber-moonlet" }) == "InvalidFuse", "mixed-tier fuse rejected")
 	check(fuseError({ "pebble-asteroid", "pebble-asteroid", "dust-comet" }) == "InvalidFuse", "duplicate fuse rejected")
 	check(fuseError({ "pebble-asteroid", "dust-comet", "ice-chunk" }) == "NotOwned", "unowned fuse input rejected")
-	check(fuseError({ "pebble-asteroid", "dust-comet", "free-body" }) == "InvalidRequest", "unknown fuse input rejected")
+	check(
+		fuseError({ "pebble-asteroid", "dust-comet", "free-body" }) == "InvalidRequest",
+		"unknown fuse input rejected"
+	)
 	own(rejecter, "ice-chunk")
 	local forgeFuse = SellFuse.applyFuse(rejecter, { "pebble-asteroid", "dust-comet", "ice-chunk" }, { forging = true })
 	check(not forgeFuse.ok and forgeFuse.error == "ForgeInProgress", "fuse during forge rejected")
@@ -314,7 +314,8 @@ local function run(): number
 		resultBodyId = "event-horizon",
 	}, 200, at(2000))
 	check(not forgedFuse.ok and forgedFuse.error == "InvalidRequest", "handler rejects forged fuse result")
-	local okFuse = fuseHandler.invoke("bob", { bodyIds = { "pebble-asteroid", "dust-comet", "ice-chunk" } }, 201, at(2001))
+	local okFuse =
+		fuseHandler.invoke("bob", { bodyIds = { "pebble-asteroid", "dust-comet", "ice-chunk" } }, 201, at(2001))
 	check(okFuse.ok == true and okFuse.resultBodyId == "amber-moonlet", "handler fuse succeeds")
 	check(bob.ownedBodies["amber-moonlet"] ~= nil and successCalls == 2, "handler fuse grants and pushes once")
 	local fuseThrottled =

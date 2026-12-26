@@ -364,8 +364,7 @@ function SellFuse.fusePreview(state: StateLike, bodyIds: { string }): FusePrevie
 	end
 	local existing = state.ownedBodies[result.id]
 	local alreadyOwned = existing ~= nil
-	local mutationUpgrade = existing ~= nil
-		and mutationMultiplier(mutation) > mutationMultiplier(existing.bestMutation)
+	local mutationUpgrade = existing ~= nil and mutationMultiplier(mutation) > mutationMultiplier(existing.bestMutation)
 	local salvage = 0
 	local shards = 0
 	if alreadyOwned and not mutationUpgrade then

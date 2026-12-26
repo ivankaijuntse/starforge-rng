@@ -168,10 +168,7 @@ local function run(): number
 	check(not Types.isUpgradeRequest(nil), "nil upgrade request rejected")
 	check(Types.isSellRequest({ bodyId = "pebble-asteroid" }), "valid sell request")
 	check(not Types.isSellRequest({ bodyId = "pebble-asteroid", value = 1 }), "sell request with value rejected")
-	check(
-		Types.isFuseRequest({ bodyIds = { "pebble-asteroid", "dust-comet", "ice-chunk" } }),
-		"valid fuse request"
-	)
+	check(Types.isFuseRequest({ bodyIds = { "pebble-asteroid", "dust-comet", "ice-chunk" } }), "valid fuse request")
 	check(not Types.isFuseRequest({ bodyIds = { "pebble-asteroid" } }), "short fuse request rejected")
 	check(Types.isPrestigeRequest({ confirm = true }), "confirmed prestige request")
 	check(not Types.isPrestigeRequest({ confirm = false }), "unconfirmed prestige rejected")

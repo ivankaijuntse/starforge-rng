@@ -854,7 +854,9 @@ local function refreshSellFuse(refs: PanelRefs)
 		if row == nil then
 			selectedSellBodyId = nil
 			pendingSellBodyId = nil
-			button.Text = if #lastSellFuseRows == 0 then "No bodies yet - forge some first" else "SELL: tap an owned body"
+			button.Text = if #lastSellFuseRows == 0
+				then "No bodies yet - forge some first"
+				else "SELL: tap an owned body"
 			button.Active = false
 			button.AutoButtonColor = false
 			button.BackgroundColor3 = color(Theme.PanelBody)
