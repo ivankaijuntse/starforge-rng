@@ -218,9 +218,7 @@ local function run(): number
 	result = RollCore.strikeRoll(state, gate, true, LOWEST, 100.65)
 	check(result.ok and result.outcome ~= nil, "centre strike completes the roll")
 	check(
-		result.outcome ~= nil
-			and result.outcome.strikeGrade == "PERFECT"
-			and approx(result.outcome.luckBonusPoints, 5),
+		result.outcome ~= nil and result.outcome.strikeGrade == "PERFECT" and approx(result.outcome.luckBonusPoints, 5),
 		"centre strike scores PERFECT +5 server-side"
 	)
 	check(result.cooldownSeconds == 1, "lock is the 1s cooldown (over the 0.45s Common animation)")
