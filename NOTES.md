@@ -334,7 +334,14 @@
   planet climbs tier colour/size, so other players see the hitting;
   original position/control restore after, and death/disconnect/
   reset mid-forge cleans up (grant already exactly-once at strike
-  time, untouched). Pinned in `tests/forge.spec.luau`,
+  time, untouched). The freeze zeroes/restores BOTH JumpHeight and
+  JumpPower (plus UseJumpPower), so space-strike cannot jump a
+  JumpPower-mode character (#639), and playback is session-bound:
+  `ForgeAnimation.begin` returns a session id RollService passes to
+  `play`/`cancel` (`ForgeMath.forgeSessionCanPlay`, forge.spec-pinned),
+  so an ended session never replays -- a retained timeout outcome
+  collected after its playback finished is skipped, and a
+  replacement character is never teleported/frozen by an old roll. Pinned in `tests/forge.spec.luau`,
   `tests/roll.spec.luau`, `tests/exploit.spec.luau`,
   `tests/contracts.spec.luau`. Every rolled mutation (including None) is
   recorded in `mutationDiscoveries`, so the Mutation Index can reach
@@ -772,3 +779,20 @@ the same PR.
   grip and swing readability, click-anywhere prompt, FORGE button,
   longer pauses, version v0.9.0 bottom-right (no Studio here); CI
   is the check.
+
+- 2026-12-26 (agent-board #639, muse-builder-2): PR #42 review fix
+  round (#638 Tier B, both Codex findings accepted) -- forge freeze
+  now saves/zeroes/restores JumpPower + UseJumpPower as well as
+  JumpHeight (space-strike could jump a JumpPower-mode frozen
+  character), and `ForgeAnimation.play`/`cancel` are bound to the
+  session id `begin` returned for that roll (no fallback `begin()`
+  in `play`): death/reset/disconnect mid-slider skips playback
+  instead of teleporting/freezing the replacement character, and a
+  retained timeout outcome collected after its playback finished
+  does not replay. Pure predicate `ForgeMath.forgeSessionCanPlay`
+  pinned in tests/forge.spec.luau. Grant/slider/luck unchanged, no
+  new remote, version stays 0.9.0 (unmerged). Studio playtest still
+  owed (see #632 entry, plus: space during timing does not jump in
+  either jump mode; reset mid-slider then strike/timeout does not
+  move the new character; idle timeout plays once, collecting the
+  retained outcome does not replay it).

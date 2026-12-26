@@ -209,4 +209,21 @@ function ForgeMath.planetDiameterStuds(tierIndex: number): number
 	return 0.9 + clamped * 0.18
 end
 
+-- Session-bound forge playback (agent-board #639): play() may run
+-- only for the exact session begin() created for that roll, and
+-- only once. A nil expected id (begin created no session), a nil
+-- current id (that session already ended -- death/reset/disconnect,
+-- or its timeout playback already finished and this is the retained
+-- outcome being collected), a mismatched id (a newer roll's
+-- session is current), or an already-playing session all skip
+-- playback instead of teleporting/freezing a replacement character
+-- or replaying a retained timeout animation. Pure so Lune pins it;
+-- ForgeAnimation supplies the ids.
+function ForgeMath.forgeSessionCanPlay(expectedSessionId: number?, currentSessionId: number?, playing: boolean): boolean
+	return expectedSessionId ~= nil
+		and currentSessionId ~= nil
+		and expectedSessionId == currentSessionId
+		and not playing
+end
+
 return ForgeMath

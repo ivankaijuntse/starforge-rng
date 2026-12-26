@@ -149,6 +149,18 @@ local function run(): number
 	check(approx(ForgeMath.planetDiameterStuds(99), ForgeMath.planetDiameterStuds(8)), "planet size clamps")
 	check(approx(ForgeMath.planetDiameterStuds(0 / 0), 0.9), "NaN tier reads as Common planet")
 
+	-- Session-bound playback (#639): only the exact session created
+	-- for the roll plays, and only once -- an ended session (death/
+	-- reset, or finished timeout playback behind a retained
+	-- outcome), a newer roll's session, no session, and an
+	-- already-playing session all skip.
+	check(ForgeMath.forgeSessionCanPlay(7, 7, false), "own session plays")
+	check(not ForgeMath.forgeSessionCanPlay(7, nil, false), "ended session does not play (no replacement freeze)")
+	check(not ForgeMath.forgeSessionCanPlay(7, 8, false), "newer roll's session does not play old outcome")
+	check(not ForgeMath.forgeSessionCanPlay(nil, 7, false), "no session created does not play")
+	check(not ForgeMath.forgeSessionCanPlay(nil, nil, false), "no session at all does not play")
+	check(not ForgeMath.forgeSessionCanPlay(7, 7, true), "already playing does not replay retained timeout")
+
 	return checks
 end
 

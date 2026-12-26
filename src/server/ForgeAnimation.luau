@@ -10,7 +10,11 @@
 -- once at strike time in RollCore, and nothing here can lose or
 -- duplicate it. Original position/control restore afterwards;
 -- death, reset, or disconnect mid-forge cleans the session up
--- without touching the new character or the grant.
+-- without touching the new character or the grant. Playback is
+-- bound to the session id begin() returned for that roll (#639):
+-- a session that already ended (or a newer roll's session) never
+-- plays, so a retained timeout outcome cannot replay and a
+-- replacement character is never teleported/frozen by an old roll.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,12 +27,15 @@ local PlotLayout = require(ReplicatedStorage:WaitForChild("PlotLayout"))
 local RarityData = require(ReplicatedStorage:WaitForChild("RarityData"))
 
 type Session = {
+	id: number,
 	character: Model,
 	humanoid: Humanoid,
 	center: PlotLayout.PlotCenter,
 	originalCFrame: CFrame,
 	walkSpeed: number,
 	jumpHeight: number,
+	jumpPower: number,
+	useJumpPower: boolean,
 	autoRotate: boolean,
 	shoulder: Motor6D?,
 	shoulderC0: CFrame?,
@@ -41,6 +48,7 @@ type Session = {
 }
 
 local sessions: { [Player]: Session } = {}
+local nextSessionId = 0
 
 local ForgeAnimation = {}
 
@@ -175,6 +183,8 @@ local function endSession(player: Player, restorePosition: boolean)
 	if player.Character == session.character and session.humanoid.Health > 0 then
 		session.humanoid.WalkSpeed = session.walkSpeed
 		session.humanoid.JumpHeight = session.jumpHeight
+		session.humanoid.JumpPower = session.jumpPower
+		session.humanoid.UseJumpPower = session.useJumpPower
 		session.humanoid.AutoRotate = session.autoRotate
 		if restorePosition then
 			session.character:PivotTo(session.originalCFrame)
@@ -182,40 +192,54 @@ local function endSession(player: Player, restorePosition: boolean)
 	end
 end
 
-function ForgeAnimation.cancel(player: Player)
+-- End the frozen stance for one roll's session (#639). A stale id
+-- (session already ended, or a newer roll's session is current)
+-- and a session already playing its reveal are left alone.
+function ForgeAnimation.cancel(player: Player, sessionId: number?)
+	local session = sessions[player]
+	if session == nil or session.id ~= sessionId or session.playing then
+		return
+	end
 	endSession(player, true)
 end
 
 -- Slider started: stand the character at their plot anvil facing
 -- the forge, hammer equipped, control frozen for the timing phase
--- and the tier hits. No-op without a living character/plot (the
--- roll itself proceeds exactly as before).
-function ForgeAnimation.begin(player: Player)
+-- and the tier hits. Returns the new session's id, which the
+-- caller passes back to play/cancel so playback stays bound to
+-- this roll (#639); nil when no session was created (a session is
+-- already current, or no living character/plot -- the roll itself
+-- proceeds exactly as before, just without the character hitting).
+function ForgeAnimation.begin(player: Player): number?
 	if sessions[player] ~= nil then
-		return
+		return nil
 	end
 	local character = player.Character
 	if character == nil then
-		return
+		return nil
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if humanoid == nil or root == nil or not root:IsA("BasePart") or humanoid.Health <= 0 then
-		return
+		return nil
 	end
 	local plot, center = findPlot(player)
 	if plot == nil or center == nil then
-		return
+		return nil
 	end
+	nextSessionId += 1
 	local planet = plot:FindFirstChild("ForgePlanet")
 	local shoulder = findShoulder(character)
 	local session: Session = {
+		id = nextSessionId,
 		character = character,
 		humanoid = humanoid,
 		center = center,
 		originalCFrame = root.CFrame,
 		walkSpeed = humanoid.WalkSpeed,
 		jumpHeight = humanoid.JumpHeight,
+		jumpPower = humanoid.JumpPower,
+		useJumpPower = humanoid.UseJumpPower,
 		autoRotate = humanoid.AutoRotate,
 		shoulder = shoulder,
 		shoulderC0 = if shoulder ~= nil then shoulder.C0 else nil,
@@ -231,7 +255,11 @@ function ForgeAnimation.begin(player: Player)
 		endSession(player, false)
 	end)
 	humanoid.WalkSpeed = 0
+	-- Zero BOTH jump properties (#639): JumpHeight only governs
+	-- UseJumpPower=false humanoids, so a JumpPower-mode character
+	-- could still jump the frozen stance with the space strike.
 	humanoid.JumpHeight = 0
+	humanoid.JumpPower = 0
 	humanoid.AutoRotate = false
 	root.AssemblyLinearVelocity = Vector3.zero
 	local standX, standY, standZ = PlotLayout.forgeStandPosition(center)
@@ -245,6 +273,7 @@ function ForgeAnimation.begin(player: Player)
 			endSession(player, true)
 		end
 	end)
+	return session.id
 end
 
 local function tweenJoint(joint: Motor6D?, baseC0: CFrame?, angle: number, seconds: number)
@@ -261,12 +290,18 @@ end
 -- Strike landed (or timeout-completed): one hammer hit per tier
 -- from Common to the final tier, planet climbing with each hit,
 -- then restore. Runs in its own thread; the grant is already done.
-function ForgeAnimation.play(player: Player, finalTierIndex: number)
-	if sessions[player] == nil then
-		ForgeAnimation.begin(player)
-	end
+-- Bound to the session begin() created for this roll (#639): if
+-- that session already ended (death/reset/disconnect, or the
+-- timeout playback already finished and this is the retained
+-- outcome being collected) or a newer roll's session is current,
+-- skip playback entirely -- never begin() a fresh session here,
+-- which would teleport/freeze the replacement character or
+-- replay the retained timeout animation.
+function ForgeAnimation.play(player: Player, finalTierIndex: number, sessionId: number?)
 	local session = sessions[player]
-	if session == nil or session.playing then
+	local currentId = if session ~= nil then session.id else nil
+	local playing = if session ~= nil then session.playing else false
+	if session == nil or not ForgeMath.forgeSessionCanPlay(sessionId, currentId, playing) then
 		return
 	end
 	session.playing = true

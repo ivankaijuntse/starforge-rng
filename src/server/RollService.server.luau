@@ -52,6 +52,13 @@ type Gate = RollCore.Gate
 
 local rng = Random.new()
 local gates: { [Player]: Gate } = {}
+-- ForgeAnimation session id per player for the current/last roll
+-- (#639): captured at slider start and passed to play/cancel so
+-- playback stays bound to that roll's session; a retained timeout
+-- outcome collected after its playback finished carries the old
+-- id and is skipped instead of replaying. Cleared on leave;
+-- overwritten by the next slider start.
+local forgeSessions: { [Player]: number } = {}
 
 local stateSync = RemoteFactory.getOrCreateEvent(Remotes.StateSyncName)
 RemoteFactory.getOrCreateFunction(Remotes.GetStateName)
@@ -92,6 +99,9 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 	-- toward the rate limit, touches no pending slider).
 	local action = if valid then (request :: { action: string }).action else "start"
 	local result: RollCore.AttemptResult
+	-- Session bound to the roll this invoke may complete (#639):
+	-- the pending slider's, or the retained timeout outcome's.
+	local forgeSessionId: number? = forgeSessions[player]
 	if action == "strike" then
 		result = RollCore.strikeRoll(state, gate, valid, {
 			tier = rng:NextNumber(),
@@ -107,6 +117,15 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 		result = RollCore.beginRoll(state, gate, valid, rng:NextNumber(), beginAt, isLoaded(player), beginAtServerTime)
 		local pending = gate.pending
 		if result.ok and pending ~= nil then
+			-- Slider started: move the character to their plot anvil,
+			-- hammer in hand, for the timing + tier-hit sequence
+			-- (#632), and bind this roll to that session (#639).
+			-- Reveal-only; the grant logic is untouched. Nil (no
+			-- living character/plot, or a session already current)
+			-- simply means no character hitting for this roll.
+			forgeSessionId = ForgeAnimation.begin(player)
+			forgeSessions[player] = forgeSessionId
+			local sessionId = forgeSessionId
 			-- Timeout backstop: if this exact slider is still pending
 			-- when its window expires, complete it as a no-bonus
 			-- strike, push the new state, and retain the outcome in
@@ -135,25 +154,23 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 					-- timeout-completed roll (#632), exactly once.
 					local outcome = expired.outcome
 					if outcome ~= nil then
-						ForgeAnimation.play(player, outcome.animationStrikes - 1)
+						ForgeAnimation.play(player, outcome.animationStrikes - 1, sessionId)
 					end
 				end
 			end)
 		end
 	end
-	if result.ok and result.slider ~= nil then
-		-- Slider started: move the character to their plot anvil,
-		-- hammer in hand, for the timing + tier-hit sequence (#632).
-		-- Reveal-only; the grant logic above/below is untouched.
-		ForgeAnimation.begin(player)
-	end
 	if result.ok and result.outcome ~= nil then
 		pushSync(player)
-		ForgeAnimation.play(player, result.outcome.animationStrikes - 1)
+		-- Bound to this roll's session (#639): a retained timeout
+		-- outcome whose playback already ran carries the old id
+		-- and is skipped, never replayed on a fresh session.
+		ForgeAnimation.play(player, result.outcome.animationStrikes - 1, forgeSessionId)
 	elseif action == "strike" and not result.ok and result.error ~= "RateLimited" then
 		-- A strike that did not land (and is not the retryable
-		-- rate-limit case, #621) ends the forge stance cleanly.
-		ForgeAnimation.cancel(player)
+		-- rate-limit case, #621) ends this roll's forge stance
+		-- cleanly; a stale id leaves any newer session alone.
+		ForgeAnimation.cancel(player, forgeSessionId)
 	end
 	return {
 		ok = result.ok,
@@ -175,6 +192,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	-- abandoned with the gate (nothing granted, no cooldown spent);
 	-- a struck roll was already granted and saved by DataService.
 	gates[player] = nil
+	forgeSessions[player] = nil
 end)
 
 print("[Starforge] roll service ready")
