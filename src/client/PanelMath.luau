@@ -7,6 +7,17 @@
 -- the track name only (Types.UpgradeRequest) and the server computes the
 -- cost and new level from its own state. Costs shown here use the same
 -- Config formula the server charges (docs/DESIGN.md section 6).
+-- Sell/fuse rows + preview (agent-board #634) delegate the result
+-- math to shared SellFuse, the same module the server validates
+-- with, so the previewed value/result is the server's.
+
+-- Roblox: SellFuse lives in ReplicatedStorage; Lune requires by
+-- relative path. Same module either way (RollCore pattern).
+local SellFuse = (
+	if script
+		then require(game:GetService("ReplicatedStorage"):WaitForChild("SellFuse"))
+		else require("../shared/SellFuse")
+) :: typeof(require("../shared/SellFuse"))
 
 export type TierName =
 	"Common"
@@ -83,6 +94,9 @@ export type ConfigLike = {
 	MaxFreeOrbitSlots: number,
 	ForgeIncomeMultiplierPerLevel: number,
 	IndexMilestonePercents: { number },
+	SellIncomeSeconds: number,
+	SellConfirmMinTierIndex: number,
+	FuseBodyCount: number,
 }
 
 -- Mirrors Types.Mutation so a real PlayerState satisfies StateLike
@@ -105,6 +119,7 @@ export type StateLike = {
 	darkMatter: number,
 	dmTree: { [DmTreeNodeName]: number },
 	ownedBodies: { [string]: { bestMutation: MutationName, timesRolled: number } },
+	slottedBodyIds: { string },
 	upgrades: { rollSpeed: number, telescope: number, forge: number, orbitSlots: number },
 	indexDiscoveries: { [string]: boolean },
 	mutationDiscoveries: { [MutationName]: boolean },
@@ -188,6 +203,23 @@ export type DmTreeRow = {
 	-- (x1.2 per unspent DM, DESIGN section 8): the confirm tradeoff.
 	multiplierBefore: number,
 	multiplierAfter: number,
+}
+
+-- One owned body in the SELL/FUSE panel (#634): sell value and the
+-- two-step confirm gate from the same Config formula the server
+-- charges (SellFuse.sellValue / needsSellConfirm).
+export type SellFuseRow = {
+	bodyId: string,
+	displayName: string,
+	tier: TierName,
+	tierDisplayName: string,
+	tierIndex: number,
+	mutation: MutationName,
+	-- Tier base x body multiplier x mutation multiplier.
+	incomePerSecond: number,
+	sellValue: number,
+	needsConfirm: boolean,
+	slotted: boolean,
 }
 
 local DM_NODE_DISPLAY: { [DmTreeNodeName]: string } = {
@@ -536,6 +568,119 @@ function PanelMath.craftConfirmText(entry: IndexEntry): string?
 		entry.tierDisplayName,
 		entry.craftCost
 	)
+end
+
+-- Owned bodies in Config order for the SELL/FUSE panel (#634).
+-- Values use the injected Config (the server recomputes from its
+-- own state; this is display only).
+function PanelMath.sellFuseRows(state: StateLike, config: ConfigLike): { SellFuseRow }
+	local tierByName: { [string]: TierLike } = {}
+	local tierIndexByName: { [string]: number } = {}
+	for index, tier in ipairs(config.RarityTiers) do
+		tierByName[tier.name] = tier
+		tierIndexByName[tier.name] = index - 1
+	end
+	local mutationMultiplier: { [string]: number } = {}
+	for _, mutation in ipairs(config.Mutations) do
+		mutationMultiplier[mutation.id] = mutation.incomeMultiplier
+	end
+	local slotted: { [string]: boolean } = {}
+	for _, bodyId in ipairs(state.slottedBodyIds) do
+		slotted[bodyId] = true
+	end
+	local rows: { SellFuseRow } = {}
+	for _, body in ipairs(config.Bodies) do
+		local owned = state.ownedBodies[body.id]
+		if owned ~= nil then
+			local tier = tierByName[body.tier]
+			local tierIndex = tierIndexByName[body.tier] or 0
+			local income = (if tier ~= nil then tier.baseIncomePerSecond else 0)
+				* body.incomeMultiplier
+				* (mutationMultiplier[owned.bestMutation] or 1)
+			table.insert(rows, {
+				bodyId = body.id,
+				displayName = body.name,
+				tier = body.tier,
+				tierDisplayName = if tier ~= nil then tier.displayName else body.tier,
+				tierIndex = tierIndex,
+				mutation = owned.bestMutation,
+				incomePerSecond = income,
+				sellValue = income * config.SellIncomeSeconds,
+				needsConfirm = tierIndex >= config.SellConfirmMinTierIndex or owned.bestMutation ~= "None",
+				slotted = slotted[body.id] == true,
+			})
+		end
+	end
+	return rows
+end
+
+-- Mirrors SellFuse.FusePreview (shared/SellFuse.luau, keep in sync);
+-- a local type because exported types are not reachable through the
+-- typeof(require(...)) cast above.
+export type FusePreview = {
+	ok: boolean,
+	error: string?,
+	resultBodyId: string?,
+	resultTier: TierName?,
+	mutation: MutationName?,
+	alreadyOwned: boolean?,
+	mutationUpgrade: boolean?,
+	salvageStardust: number?,
+	shardsGained: number?,
+}
+
+-- Exact fuse preview for the current selection (#634), delegated to
+-- shared SellFuse so the panel shows the server's own result math.
+function PanelMath.fusePreview(state: StateLike, bodyIds: { string }): FusePreview
+	return SellFuse.fusePreview(state, bodyIds)
+end
+
+-- Armed (first-click) confirm line for selling a Rare+/mutated body
+-- (#634): exact value shown synchronously, like craftConfirmText.
+function PanelMath.sellConfirmText(row: SellFuseRow, formattedValue: string): string
+	return string.format(
+		"CONFIRM: sell %s (%s, %s) for %s Stardust? It leaves your collection (click again)",
+		row.displayName,
+		row.tierDisplayName,
+		row.mutation,
+		formattedValue
+	)
+end
+
+-- Fuse preview line (#634): result body/tier, carried mutation, and
+-- the duplicate-conversion credit when the result is already owned.
+-- Nil when the selection cannot fuse (preview not ok).
+function PanelMath.fusePreviewText(
+	preview: FusePreview,
+	resultDisplayName: string,
+	resultTierDisplayName: string,
+	formatNumber: (number) -> string
+): string?
+	if not preview.ok then
+		return nil
+	end
+	local mutationText = if preview.mutation ~= nil and preview.mutation ~= "None"
+		then " (" .. preview.mutation .. ")"
+		else ""
+	if preview.mutationUpgrade then
+		return string.format(
+			"FUSE -> %s (%s)%s: mutation upgrade on your owned body",
+			resultDisplayName,
+			resultTierDisplayName,
+			mutationText
+		)
+	end
+	if preview.alreadyOwned then
+		return string.format(
+			"FUSE -> %s (%s)%s already owned: +%s Stardust, +%s Shards",
+			resultDisplayName,
+			resultTierDisplayName,
+			mutationText,
+			formatNumber(preview.salvageStardust or 0),
+			formatNumber(preview.shardsGained or 0)
+		)
+	end
+	return string.format("FUSE -> %s (%s)%s", resultDisplayName, resultTierDisplayName, mutationText)
 end
 
 return PanelMath

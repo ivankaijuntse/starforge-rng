@@ -491,3 +491,20 @@ to the next month's archive) in the same PR.
   pillars. Flags the #497 hidden-pity/exaggerated-odds tension with
   the genre's disclosed-odds boards as an owner decision. Docs only;
   Config.Version 0.2.0 -> 0.2.1 (patch).
+
+- 2026-12-24 (agent-board #522, muse-builder-2): NEXT-goal bar,
+  genre teardown (`docs/research/steal-chop-snipe-genre-teardown.md`,
+  #521) suggested step 1 (HUD only, no economy/remote change) --
+  `PanelMath.nextGoal(state, Config)` picks the nearest goal by
+  progress fraction among next upgrade level (via `upgradeRows`, so
+  the cost shown is the shop cost; orbit slot / Telescope / Forge /
+  Roll Speed), next Index milestone, Big Bang unlock, and Auto-Roll
+  unlock, ties keeping that order; `Hud` adds an always-visible
+  NEXT label + progress fill under the luck line (green + READY at
+  100%), odds panel shifted down to fit. Equip Best / Claim All from
+  the same step are not in this PR: Equip Best needs a new
+  server-validated slot remote (Tier B) and Claim All needs Index
+  set rewards (teardown step 3) to claim. Pinned in
+  `tests/panels.spec.luau`. Config.Version 0.2.1 -> 0.3.0 (minor,
+  feature). Studio playtest for bar placement still owed, no Studio
+  in this environment.

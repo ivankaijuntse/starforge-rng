@@ -47,6 +47,7 @@ local PlayerStates = require(script.Parent:WaitForChild("PlayerStates"))
 local RemoteFactory = require(script.Parent:WaitForChild("RemoteFactory"))
 local RollCore = require(script.Parent:WaitForChild("RollCore"))
 local ForgeAnimation = require(script.Parent:WaitForChild("ForgeAnimation"))
+local ForgeState = require(script.Parent:WaitForChild("ForgeState"))
 
 type Gate = RollCore.Gate
 
@@ -117,6 +118,13 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 		result = RollCore.beginRoll(state, gate, valid, rng:NextNumber(), beginAt, isLoaded(player), beginAtServerTime)
 		local pending = gate.pending
 		if result.ok and pending ~= nil then
+			-- Forge in flight (#634): sell/fuse refuse until the
+			-- strike/timeout stamps the animation lock below; the
+			-- +1s covers the timeout backstop's own delay.
+			ForgeState.markUntil(
+				player,
+				beginAt + (if result.slider ~= nil then result.slider.windowSeconds else 0) + 1
+			)
 			-- Slider started: move the character to their plot anvil,
 			-- hammer in hand, for the timing + tier-hit sequence
 			-- (#632), and bind this roll to that session (#639).
@@ -149,6 +157,7 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 					mutation = rng:NextNumber(),
 				}, os.clock())
 				if expired.ok then
+					ForgeState.markUntil(player, os.clock() + expired.cooldownSeconds)
 					pushSync(player)
 					-- The character still hammers the anvil for a
 					-- timeout-completed roll (#632), exactly once.
@@ -161,12 +170,17 @@ roll.OnServerInvoke = function(player: Player, request: any): any
 		end
 	end
 	if result.ok and result.outcome ~= nil then
+		-- Animation lock (#634): cooldownSeconds is the full lock on a
+		-- fresh strike and the remaining lock on a retained timeout
+		-- outcome, so this stamp never extends past the real reveal.
+		ForgeState.markUntil(player, os.clock() + result.cooldownSeconds)
 		pushSync(player)
 		-- Bound to this roll's session (#639): a retained timeout
 		-- outcome whose playback already ran carries the old id
 		-- and is skipped, never replayed on a fresh session.
 		ForgeAnimation.play(player, result.outcome.animationStrikes - 1, forgeSessionId)
 	elseif action == "strike" and not result.ok and result.error ~= "RateLimited" then
+		ForgeState.clear(player)
 		-- A strike that did not land (and is not the retryable
 		-- rate-limit case, #621) ends this roll's forge stance
 		-- cleanly; a stale id leaves any newer session alone.
@@ -193,6 +207,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	-- a struck roll was already granted and saved by DataService.
 	gates[player] = nil
 	forgeSessions[player] = nil
+	ForgeState.clear(player)
 end)
 
 print("[Starforge] roll service ready")

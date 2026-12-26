@@ -344,6 +344,14 @@ function ForgeAnimation.play(player: Player, finalTierIndex: number, sessionId: 
 	end)
 end
 
+-- True while this player's character is in a forge session (slider
+-- stance or anvil playback). Sell/fuse gate on this plus the
+-- RollService-stamped ForgeState lock (#634), which also covers
+-- rolls with no character session (dead/no plot).
+function ForgeAnimation.isForging(player: Player): boolean
+	return sessions[player] ~= nil
+end
+
 Players.PlayerRemoving:Connect(function(player: Player)
 	endSession(player, false)
 end)

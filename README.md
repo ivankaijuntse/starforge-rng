@@ -106,6 +106,15 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   rate-limited remote -- the client names a body only, a two-click
   confirm shows the exact cost, and the server checks ownership
   and shards before granting and auto-slotting it.
+- **Sell / fuse (#634):** the SELL/FUSE plot stations work from the
+  HUD rail toggles. Sell an owned body for 3 minutes of its income
+  (mutation included; exact value shown first, two-step confirm for
+  Rare+ or mutated bodies; Index discovery kept, credit is balance
+  only, never lifetime totals). Fuse 3 distinct owned bodies of one
+  tier into the next tier (exact result previewed, highest mutation
+  carries; Cosmic is the highest input, so Event Horizon is never
+  minted). Both are server-validated exactly-once over
+  `StarforgeSell`/`StarforgeFuse` and refuse mid-forge.
 - **Balance tuning (#484):** headless greedy-bot simulation in
   `tools/balance_sim.luau`; each Index milestone grants +1 luck point
   and each Forge level multiplies income by x1.12, bringing simulated
@@ -114,7 +123,7 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
 - **World/art (#498/#525):** the Roblox RNG genre language in original
   code-generated primitives only — bright per-rarity accent colors,
   checker-grass plots with studs, cliff walls, fenced Sell/Fuse station
-  pens (coming soon). Sign text is anchored to each sign board's
+  pens whose signs name the working actions. Sign text is anchored to each sign board's
   own face, so signs stay on their boards and do not overlap from
   spawn. No BEST PULL / TOP MONEY boards (#633).
 - **Version:** `Config.Version`, bumped with every merged change, shows
@@ -136,7 +145,7 @@ rokit.toml             pinned toolchain
 src/server/            -> ServerScriptService/Server (authoritative logic)
 src/client/            -> StarterPlayerScripts/Client (input + code-generated HUD, untrusted)
 src/shared/            -> ReplicatedStorage (Config, Remotes, Types, Odds,
-                          RarityData, PlotLayout)
+                          RarityData, PlotLayout, SellFuse)
 tests/                 pure-logic specs, headless via Lune
 docs/DESIGN.md         game design + balance numbers
 ```

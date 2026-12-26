@@ -53,6 +53,8 @@ local rollRemote: RemoteFunction? = nil
 local upgradeRemote: RemoteFunction? = nil
 local dmTreeRemote: RemoteFunction? = nil
 local craftRemote: RemoteFunction? = nil
+local sellRemote: RemoteFunction? = nil
+local fuseRemote: RemoteFunction? = nil
 local rolling = false
 local buying = false
 local revealTween: Tween? = nil
@@ -78,6 +80,15 @@ end
 local buyUpgrade: (PanelMath.TrackName) -> ()
 local buyDmNode: (PanelMath.DmTreeNodeName) -> ()
 local craftBody: (string) -> ()
+local sellBody: (string) -> ()
+local fuseBodies: ({ string }) -> ()
+
+-- Body display names for the fuse preview result (#634), which may
+-- be a body the player does not own yet.
+local BODY_NAMES: { [string]: string } = {}
+for _, body in ipairs(Config.Bodies) do
+	BODY_NAMES[body.id] = body.name
+end
 
 local function renderState(state: PlayerState)
 	currentState = state
@@ -175,6 +186,19 @@ local function renderState(state: PlayerState)
 		state.darkMatter,
 		dmTreeRemote ~= nil and not buying,
 		buyDmNode
+	)
+	-- SELL/FUSE panel (#634): owned bodies with exact sell values /
+	-- fuse preview from the shared SellFuse math; clicks send ids.
+	Panels.renderSellFuse(
+		panels,
+		PanelMath.sellFuseRows(state, Config),
+		state,
+		BODY_NAMES,
+		HudMath.formatNumber,
+		sellRemote ~= nil and not buying,
+		fuseRemote ~= nil and not buying,
+		sellBody,
+		fuseBodies
 	)
 end
 
@@ -296,6 +320,99 @@ craftBody = function(bodyId: string)
 			renderState(currentState)
 		end
 		hud.statusLabel.Text = "Craft failed: no response from server"
+	end
+end
+
+-- Sell one owned body (agent-board #634): the SELL panel already
+-- showed the exact value (and ran the two-step confirm for Rare+ /
+-- mutated bodies); send the body id only, the server recomputes the
+-- value and checks ownership/forge state, returning fresh state.
+sellBody = function(bodyId: string)
+	if buying or sellRemote == nil then
+		return
+	end
+	buying = true
+	if currentState ~= nil then
+		renderState(currentState)
+	end
+	local remote = sellRemote :: RemoteFunction
+	local ok, response = pcall(function(): any
+		return remote:InvokeServer({ bodyId = bodyId })
+	end)
+	buying = false
+	if ok and typeof(response) == "table" then
+		if typeof(response.state) == "table" then
+			renderState(response.state :: PlayerState)
+		elseif currentState ~= nil then
+			renderState(currentState)
+		end
+		if response.ok then
+			local body = Config.bodyById(bodyId)
+			hud.statusLabel.Text = string.format(
+				"Sold %s (+%s Stardust)",
+				if body ~= nil then body.name else bodyId,
+				HudMath.formatNumber(if typeof(response.value) == "number" then response.value else 0)
+			)
+		else
+			hud.statusLabel.Text = "Sell failed: " .. tostring(response.error or "unknown")
+		end
+	else
+		if currentState ~= nil then
+			renderState(currentState)
+		end
+		hud.statusLabel.Text = "Sell failed: no response from server"
+	end
+end
+
+-- Fuse three same-tier owned bodies into the next tier (#634): the
+-- FUSE panel already previewed the exact result and ran its
+-- confirm; send the ids only, the server revalidates everything.
+fuseBodies = function(bodyIds: { string })
+	if buying or fuseRemote == nil then
+		return
+	end
+	buying = true
+	if currentState ~= nil then
+		renderState(currentState)
+	end
+	local remote = fuseRemote :: RemoteFunction
+	local ok, response = pcall(function(): any
+		return remote:InvokeServer({ bodyIds = bodyIds })
+	end)
+	buying = false
+	if ok and typeof(response) == "table" then
+		if typeof(response.state) == "table" then
+			renderState(response.state :: PlayerState)
+		elseif currentState ~= nil then
+			renderState(currentState)
+		end
+		if response.ok then
+			local resultId = if typeof(response.resultBodyId) == "string" then response.resultBodyId else ""
+			local body = Config.bodyById(resultId)
+			local extra = ""
+			if typeof(response.salvageStardust) == "number" and response.salvageStardust > 0 then
+				extra = string.format(
+					" (+%s Stardust, +%s Shards)",
+					HudMath.formatNumber(response.salvageStardust),
+					HudMath.formatNumber(if typeof(response.shardsGained) == "number" then response.shardsGained else 0)
+				)
+			elseif response.mutationUpgrade == true then
+				extra = " (mutation upgrade)"
+			end
+			hud.statusLabel.Text = string.format(
+				"Fused into %s%s%s",
+				if body ~= nil then body.name else resultId,
+				extra,
+				if response.slotted == true then " - slotted" else ""
+			)
+		else
+			hud.statusLabel.Text = "Fuse failed: " .. tostring(response.error or "unknown")
+		end
+	else
+		if currentState ~= nil then
+			renderState(currentState)
+		end
+		hud.statusLabel.Text = "Fuse failed: no response from server"
 	end
 end
 
@@ -743,6 +860,25 @@ task.spawn(function()
 		local dmTree = ReplicatedStorage:FindFirstChild(Remotes.DmTreeName)
 		if dmTree ~= nil and dmTree:IsA("RemoteFunction") then
 			dmTreeRemote = dmTree :: RemoteFunction
+			local state = currentState
+			if state ~= nil then
+				renderState(state)
+			end
+			return
+		end
+		task.wait(1)
+	end
+end)
+
+-- Bind Sell/Fuse separately, same pattern as Craft (#634): the
+-- SELL/FUSE panel buttons stay inert until the handlers exist.
+task.spawn(function()
+	while true do
+		local sell = ReplicatedStorage:FindFirstChild(Remotes.SellName)
+		local fuse = ReplicatedStorage:FindFirstChild(Remotes.FuseName)
+		if sell ~= nil and sell:IsA("RemoteFunction") and fuse ~= nil and fuse:IsA("RemoteFunction") then
+			sellRemote = sell :: RemoteFunction
+			fuseRemote = fuse :: RemoteFunction
 			local state = currentState
 			if state ~= nil then
 				renderState(state)

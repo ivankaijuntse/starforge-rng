@@ -9,6 +9,8 @@
 --   StarforgePrestige        RemoteFunction  PrestigeRequest -> PrestigeResponse
 --   StarforgeDmTree          RemoteFunction  DmTreePurchaseRequest -> DmTreePurchaseResponse
 --   StarforgeCraft           RemoteFunction  CraftRequest -> CraftResponse
+--   StarforgeSell            RemoteFunction  SellRequest -> SellResponse (#634)
+--   StarforgeFuse            RemoteFunction  FuseRequest -> FuseResponse (#634)
 --   StarforgeGetState        RemoteFunction  GetStateRequest -> StateSync
 --   StarforgeStateSync       RemoteEvent     server -> client StateSync push
 --   StarforgePing            RemoteFunction  PingRequest -> PingResponse
@@ -27,6 +29,8 @@ local Remotes = {
 	PrestigeName = "StarforgePrestige",
 	DmTreeName = "StarforgeDmTree",
 	CraftName = "StarforgeCraft",
+	SellName = "StarforgeSell",
+	FuseName = "StarforgeFuse",
 	GetStateName = "StarforgeGetState",
 	StateSyncName = "StarforgeStateSync",
 
@@ -39,6 +43,8 @@ local Remotes = {
 		"StarforgePrestige",
 		"StarforgeDmTree",
 		"StarforgeCraft",
+		"StarforgeSell",
+		"StarforgeFuse",
 		"StarforgeGetState",
 	},
 	EventNames = {
@@ -76,6 +82,14 @@ end
 
 function Remotes.getCraft(): RemoteFunction
 	return getFunction(Remotes.CraftName)
+end
+
+function Remotes.getSell(): RemoteFunction
+	return getFunction(Remotes.SellName)
+end
+
+function Remotes.getFuse(): RemoteFunction
+	return getFunction(Remotes.FuseName)
 end
 
 function Remotes.getGetState(): RemoteFunction

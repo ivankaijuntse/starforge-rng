@@ -1,5 +1,6 @@
 --!strict
--- Code-generated Index (+ shard crafting, agent-board #585) + upgrade-shop + Dark Matter tree panels (agent-board #439;
+-- Code-generated Index (+ shard crafting, agent-board #585) +
+-- upgrade-shop + Dark Matter tree + SELL/FUSE panels (#439/#634;
 -- chunky genre restyle #525): left-rail green SHOP / blue INDEX
 -- buttons, centered modal panels with purple/green headers and a red
 -- X, an Index grid of rarity-outlined silhouette cells (??? + 1-in-N)
@@ -30,6 +31,11 @@ export type PanelRefs = {
 	upgradeButtons: { TextButton },
 	dmList: ScrollingFrame,
 	dmButtons: { TextButton },
+	sellFusePanel: Frame,
+	sellFuseList: ScrollingFrame,
+	sellFuseInstruction: TextLabel,
+	sellFuseAction: TextButton,
+	sellFuseButtons: { TextButton },
 }
 
 local Panels = {}
@@ -147,6 +153,10 @@ local function makePanel(parent: Instance, name: string, title: string, header: 
 	return panel, list
 end
 
+-- SELL/FUSE panel mode (#634), set by the rail toggles in build and
+-- read by renderSellFuse below.
+local sellFuseMode: "Sell" | "Fuse" = "Sell"
+
 function Panels.build(playerGui: PlayerGui): PanelRefs
 	local screenGui = Instance.new("ScreenGui")
 	screenGui.Name = "StarforgePanels"
@@ -155,6 +165,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	local indexPanel, indexList = makePanel(screenGui, "IndexPanel", "INDEX", Theme.HeaderPurple)
 	local upgradePanel, upgradeList = makePanel(screenGui, "UpgradePanel", "SHOP", Theme.HeaderGreen)
 	local dmPanel, dmList = makePanel(screenGui, "DmTreePanel", "DARK MATTER", Theme.HeaderPurple)
+	local sellFusePanel, sellFuseList = makePanel(screenGui, "SellFusePanel", "SELL / FUSE", Theme.HeaderGreen)
 
 	-- Index grid (#525): 4 columns of silhouette cells; the list sits
 	-- below completion/progress and above the detail pane.
@@ -179,6 +190,41 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	dmHeader.Text = "Dark Matter: -"
 	dmHeader.TextWrapped = true
 	dmHeader.ZIndex = 10
+	-- SELL/FUSE panel (#634): instruction band, owned-body list, and
+	-- the action/confirm button, all inside the panel frame. The
+	-- SELL and FUSE rail toggles open it in the matching mode.
+	sellFuseList.Position = UDim2.fromScale(0.5, 0.24)
+	sellFuseList.Size = UDim2.fromScale(0.94, 0.52)
+	local sellFuseLayout = Instance.new("UIListLayout")
+	sellFuseLayout.Padding = UDim.new(0, 6)
+	sellFuseLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	sellFuseLayout.Parent = sellFuseList
+	local sellFuseInstruction = makeLabel(sellFusePanel, "Instruction", 16)
+	sellFuseInstruction.AnchorPoint = Vector2.new(0.5, 0)
+	sellFuseInstruction.Position = UDim2.fromScale(0.5, 0.115)
+	sellFuseInstruction.Size = UDim2.fromScale(0.94, 0.11)
+	sellFuseInstruction.Text = "Tap an owned body"
+	sellFuseInstruction.TextWrapped = true
+	sellFuseInstruction.ZIndex = 10
+	local sellFuseAction = Instance.new("TextButton")
+	sellFuseAction.Name = "SellFuseAction"
+	sellFuseAction.AnchorPoint = Vector2.new(0.5, 0)
+	sellFuseAction.Position = UDim2.fromScale(0.5, 0.795)
+	sellFuseAction.Size = UDim2.fromScale(0.8, 0.09)
+	sellFuseAction.BackgroundColor3 = color(Theme.PanelBody)
+	sellFuseAction.Font = Enum.Font.LuckiestGuy
+	sellFuseAction.Text = "SELL"
+	sellFuseAction.TextColor3 = color(Theme.White)
+	sellFuseAction.TextSize = 16
+	sellFuseAction.TextWrapped = true
+	sellFuseAction.Active = false
+	sellFuseAction.AutoButtonColor = false
+	sellFuseAction.ZIndex = 10
+	sellFuseAction.Parent = sellFusePanel
+	local sellFuseCorner = Instance.new("UICorner")
+	sellFuseCorner.CornerRadius = UDim.new(0, 12)
+	sellFuseCorner.Parent = sellFuseAction
+	outline(sellFuseAction, 3)
 	local upgradeLayout = Instance.new("UIListLayout")
 	upgradeLayout.Padding = UDim.new(0, 6)
 	upgradeLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -257,11 +303,14 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	local shopToggle = makeToggle(screenGui, "UpgradeToggle", "SHOP", 0.26, Theme.ShopGreen)
 	local indexToggle = makeToggle(screenGui, "IndexToggle", "INDEX", 0.39, Theme.IndexBlue)
 	local dmToggle = makeToggle(screenGui, "DmTreeToggle", "DM TREE", 0.52, Theme.HeaderPurple)
+	local sellToggle = makeToggle(screenGui, "SellToggle", "SELL", 0.65, Theme.ShopGreen)
+	local fuseToggle = makeToggle(screenGui, "FuseToggle", "FUSE", 0.78, Theme.HeaderPurple)
 	indexToggle.Activated:Connect(function()
 		indexPanel.Visible = not indexPanel.Visible
 		if indexPanel.Visible then
 			upgradePanel.Visible = false
 			dmPanel.Visible = false
+			sellFusePanel.Visible = false
 		end
 	end)
 	shopToggle.Activated:Connect(function()
@@ -269,6 +318,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 		if upgradePanel.Visible then
 			indexPanel.Visible = false
 			dmPanel.Visible = false
+			sellFusePanel.Visible = false
 		end
 	end)
 	dmToggle.Activated:Connect(function()
@@ -276,7 +326,24 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 		if dmPanel.Visible then
 			indexPanel.Visible = false
 			upgradePanel.Visible = false
+			sellFusePanel.Visible = false
 		end
+	end)
+	local function openSellFuse(mode: "Sell" | "Fuse")
+		local wasVisible = sellFusePanel.Visible and sellFuseMode == mode
+		sellFuseMode = mode
+		sellFusePanel.Visible = not wasVisible
+		if sellFusePanel.Visible then
+			indexPanel.Visible = false
+			upgradePanel.Visible = false
+			dmPanel.Visible = false
+		end
+	end
+	sellToggle.Activated:Connect(function()
+		openSellFuse("Sell")
+	end)
+	fuseToggle.Activated:Connect(function()
+		openSellFuse("Fuse")
 	end)
 
 	screenGui.Parent = playerGui
@@ -297,6 +364,11 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 		upgradeButtons = {},
 		dmList = dmList,
 		dmButtons = {},
+		sellFusePanel = sellFusePanel,
+		sellFuseList = sellFuseList,
+		sellFuseInstruction = sellFuseInstruction,
+		sellFuseAction = sellFuseAction,
+		sellFuseButtons = {},
 	}
 end
 
@@ -722,6 +794,299 @@ function Panels.renderDmTree(
 			end)
 		end
 	end
+end
+
+-- SELL/FUSE panel state (#634): selection + armed confirm survive
+-- StateSync re-renders only while the same bodies stay owned/valid.
+local lastSellFuseRows: { PanelMath.SellFuseRow } = {}
+local lastSellFuseState: PanelMath.StateLike? = nil
+local lastBodyNames: { [string]: string } = {}
+local lastSellEnabled = false
+local lastFuseEnabled = false
+local lastOnSell: (string) -> () = function(_bodyId: string) end
+local lastOnFuse: ({ string }) -> () = function(_bodyIds: { string }) end
+local selectedSellBodyId: string? = nil
+local selectedFuseBodyIds: { string } = {}
+local pendingSellBodyId: string? = nil
+local pendingFuseKey: string? = nil
+
+local TIER_DISPLAY: { [string]: string } = {
+	Common = "Common",
+	Uncommon = "Uncommon",
+	Rare = "Rare",
+	Epic = "Epic",
+	Legendary = "Legendary",
+	Mythic = "Mythic",
+	Cosmic = "Cosmic",
+	Singularity = "Singularity",
+	EventHorizon = "Event Horizon",
+}
+
+local function rowById(bodyId: string?): PanelMath.SellFuseRow?
+	if bodyId == nil then
+		return nil
+	end
+	for _, row in ipairs(lastSellFuseRows) do
+		if row.bodyId == bodyId then
+			return row
+		end
+	end
+	return nil
+end
+
+local function fuseKey(bodyIds: { string }): string
+	local sorted = table.clone(bodyIds)
+	table.sort(sorted)
+	return table.concat(sorted, ",")
+end
+
+-- Refresh instruction + action button from the current selection.
+-- Sell shows the exact value before any click; Rare+/mutated bodies
+-- arm a CONFIRM on first click. Fuse shows the exact previewed
+-- result (PanelMath.fusePreview, the server's own math) and always
+-- arms a CONFIRM before consuming bodies.
+local function refreshSellFuse(refs: PanelRefs)
+	local button = refs.sellFuseAction
+	if sellFuseMode == "Sell" then
+		refs.sellFuseInstruction.Text =
+			"SELL: tap an owned body to see its Stardust value. Rare+ or mutated bodies ask to confirm."
+		local row = rowById(selectedSellBodyId)
+		if row == nil then
+			selectedSellBodyId = nil
+			pendingSellBodyId = nil
+			button.Text = if #lastSellFuseRows == 0
+				then "No bodies yet - forge some first"
+				else "SELL: tap an owned body"
+			button.Active = false
+			button.AutoButtonColor = false
+			button.BackgroundColor3 = color(Theme.PanelBody)
+			return
+		end
+		local armed = pendingSellBodyId == row.bodyId
+		button.Text = if armed
+			then PanelMath.sellConfirmText(row, lastFormat(row.sellValue))
+			else string.format("SELL %s for %s Stardust", row.displayName, lastFormat(row.sellValue))
+		button.Active = lastSellEnabled
+		button.AutoButtonColor = lastSellEnabled
+		button.BackgroundColor3 = if armed and lastSellEnabled
+			then color(Theme.CloseRed)
+			elseif lastSellEnabled then color(Theme.ShopGreen)
+			else color(Theme.PanelBody)
+		return
+	end
+	refs.sellFuseInstruction.Text =
+		"FUSE: tap 3 owned bodies of the same tier to preview the next-tier result. Highest mutation carries."
+	-- Drop selections that are no longer owned.
+	local owned: { [string]: boolean } = {}
+	for _, row in ipairs(lastSellFuseRows) do
+		owned[row.bodyId] = true
+	end
+	local kept: { string } = {}
+	for _, bodyId in ipairs(selectedFuseBodyIds) do
+		if owned[bodyId] then
+			table.insert(kept, bodyId)
+		end
+	end
+	selectedFuseBodyIds = kept
+	if pendingFuseKey ~= nil and pendingFuseKey ~= fuseKey(selectedFuseBodyIds) then
+		pendingFuseKey = nil
+	end
+	if #selectedFuseBodyIds < 3 or lastSellFuseState == nil then
+		button.Text = string.format("FUSE: tap 3 same-tier bodies (%d/3)", #selectedFuseBodyIds)
+		button.Active = false
+		button.AutoButtonColor = false
+		button.BackgroundColor3 = color(Theme.PanelBody)
+		return
+	end
+	local preview = PanelMath.fusePreview(lastSellFuseState :: PanelMath.StateLike, selectedFuseBodyIds)
+	if not preview.ok then
+		pendingFuseKey = nil
+		button.Text = if preview.error == "TopTier"
+			then "Singularity and Event Horizon cannot fuse up"
+			else "FUSE: pick 3 owned bodies of the same tier"
+		button.Active = false
+		button.AutoButtonColor = false
+		button.BackgroundColor3 = color(Theme.PanelBody)
+		return
+	end
+	local resultName = lastBodyNames[preview.resultBodyId or ""] or preview.resultBodyId or "?"
+	local resultTier: string = preview.resultTier or "?"
+	local previewText = PanelMath.fusePreviewText(
+		preview,
+		resultName,
+		TIER_DISPLAY[resultTier] or resultTier,
+		lastFormat
+	) or "FUSE"
+	local armed = pendingFuseKey == fuseKey(selectedFuseBodyIds)
+	button.Text = if armed then "CONFIRM: " .. previewText .. " (click again)" else previewText .. " - click to confirm"
+	button.Active = lastFuseEnabled
+	button.AutoButtonColor = lastFuseEnabled
+	button.BackgroundColor3 = if armed and lastFuseEnabled
+		then color(Theme.CloseRed)
+		elseif lastFuseEnabled then color(Theme.HeaderPurple)
+		else color(Theme.PanelBody)
+end
+
+local renderSellFuseRows: (refs: PanelRefs) -> ()
+
+local function sellFuseButton(refs: PanelRefs, index: number): TextButton
+	local existingButton = refs.sellFuseButtons[index]
+	if existingButton ~= nil then
+		return existingButton
+	end
+	do
+		local button = Instance.new("TextButton")
+		button.Name = "OwnedBody" .. index
+		button.Size = UDim2.new(1, -8, 0, 44)
+		button.BackgroundColor3 = color(Theme.PanelBody)
+		button.Font = Enum.Font.LuckiestGuy
+		button.TextColor3 = color(Theme.White)
+		button.TextSize = 15
+		button.TextWrapped = true
+		button.ZIndex = 10
+		button.LayoutOrder = index
+		button.Parent = refs.sellFuseList
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 12)
+		corner.Parent = button
+		outline(button, 3)
+		refs.sellFuseButtons[index] = button
+		button.Activated:Connect(function()
+			local bodyId = button:GetAttribute("BodyId")
+			if typeof(bodyId) ~= "string" then
+				return
+			end
+			if sellFuseMode == "Sell" then
+				if selectedSellBodyId ~= bodyId then
+					pendingSellBodyId = nil
+				end
+				selectedSellBodyId = bodyId
+			else
+				pendingFuseKey = nil
+				local existing = table.find(selectedFuseBodyIds, bodyId)
+				if existing ~= nil then
+					table.remove(selectedFuseBodyIds, existing)
+				else
+					local row = rowById(bodyId)
+					local first = rowById(selectedFuseBodyIds[1])
+					if row ~= nil and first ~= nil and row.tier ~= first.tier then
+						-- Mixed tiers can never fuse: restart the
+						-- selection at the tapped body (the server
+						-- still rejects mixed selections itself).
+						selectedFuseBodyIds = { bodyId }
+					elseif #selectedFuseBodyIds < 3 then
+						table.insert(selectedFuseBodyIds, bodyId)
+					end
+				end
+			end
+			renderSellFuseRows(refs)
+		end)
+		return button
+	end
+end
+
+-- Re-render only the row buttons + action from the last render's
+-- data (selection taps do not wait for the next StateSync).
+renderSellFuseRows = function(refs: PanelRefs)
+	for index, row in ipairs(lastSellFuseRows) do
+		local button = sellFuseButton(refs, index)
+		button.Visible = true
+		local selected = if sellFuseMode == "Sell"
+			then selectedSellBodyId == row.bodyId
+			else table.find(selectedFuseBodyIds, row.bodyId) ~= nil
+		local mutationText = if row.mutation ~= "None" then ", " .. row.mutation else ""
+		local orbitText = if row.slotted then " [orbit]" else ""
+		button.Text = if sellFuseMode == "Sell"
+			then string.format(
+				"%s%s (%s%s)%s - sell %s Stardust",
+				if selected then "> " else "",
+				row.displayName,
+				row.tierDisplayName,
+				mutationText,
+				orbitText,
+				lastFormat(row.sellValue)
+			)
+			else string.format(
+				"%s%s (%s%s)%s - %s/s",
+				if selected then "[x] " else "[ ] ",
+				row.displayName,
+				row.tierDisplayName,
+				mutationText,
+				orbitText,
+				lastFormat(row.incomePerSecond)
+			)
+		button.BackgroundColor3 = if selected
+			then color(if sellFuseMode == "Sell" then Theme.ShopGreen else Theme.HeaderPurple)
+			else color(Theme.PanelBody)
+		button:SetAttribute("BodyId", row.bodyId)
+	end
+	for index = #lastSellFuseRows + 1, #refs.sellFuseButtons do
+		refs.sellFuseButtons[index].Visible = false
+	end
+	refreshSellFuse(refs)
+end
+Panels.renderSellFuseRows = renderSellFuseRows
+
+-- Render the SELL/FUSE panel from PanelMath rows (#634). Clicks send
+-- body ids only; the server recomputes value/result and checks
+-- ownership/tier/forge state. `sellEnabled`/`fuseEnabled` are false
+-- until the remotes exist / while a request is in flight.
+function Panels.renderSellFuse(
+	refs: PanelRefs,
+	rows: { PanelMath.SellFuseRow },
+	state: PanelMath.StateLike,
+	bodyNames: { [string]: string },
+	formatNumber: (number) -> string,
+	sellEnabled: boolean,
+	fuseEnabled: boolean,
+	onSell: (string) -> (),
+	onFuse: ({ string }) -> ()
+)
+	lastSellFuseRows = rows
+	lastSellFuseState = state
+	lastBodyNames = bodyNames
+	lastFormat = formatNumber
+	lastSellEnabled = sellEnabled
+	lastFuseEnabled = fuseEnabled
+	lastOnSell = onSell
+	lastOnFuse = onFuse
+	local action = refs.sellFuseAction
+	if action:GetAttribute("SellFuseBound") ~= true then
+		action:SetAttribute("SellFuseBound", true)
+		action.Activated:Connect(function()
+			if not action.Active then
+				return
+			end
+			if sellFuseMode == "Sell" then
+				local row = rowById(selectedSellBodyId)
+				if row == nil then
+					return
+				end
+				if row.needsConfirm and pendingSellBodyId ~= row.bodyId then
+					pendingSellBodyId = row.bodyId
+					refreshSellFuse(refs)
+					return
+				end
+				pendingSellBodyId = nil
+				selectedSellBodyId = nil
+				lastOnSell(row.bodyId)
+			else
+				if #selectedFuseBodyIds ~= 3 then
+					return
+				end
+				if pendingFuseKey ~= fuseKey(selectedFuseBodyIds) then
+					pendingFuseKey = fuseKey(selectedFuseBodyIds)
+					refreshSellFuse(refs)
+					return
+				end
+				pendingFuseKey = nil
+				local bodyIds = table.clone(selectedFuseBodyIds)
+				selectedFuseBodyIds = {}
+				lastOnFuse(bodyIds)
+			end
+		end)
+	end
+	renderSellFuseRows(refs)
 end
 
 return Panels
