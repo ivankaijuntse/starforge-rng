@@ -101,8 +101,8 @@
   Legendary+ roll, so the next roll is counter + 1; they reset only by
   hitting their tier — never by prestige, events, or logout. Pity
   counters are hidden from the player (owner #497, confirmed #574
-  option B, 2026-12-25); the odds panel/Index always show the true
-  base/effective odds including the timing strike's conditional
+  option B, 2026-12-25); the Index always shows players the true
+  base/effective odds (odds panel Studio-only, #633 below) including the timing strike's conditional
   bonus as a no-bonus -> perfect-strike (+5 luck) range
   (`Odds.strikeOddsRange`, #619; both columns sum to exactly
   100.0000, in-between strikes scale between), while the Rare+
@@ -126,11 +126,10 @@
   neutral spawn pad (neutral so it stays eligible without teams), waits
   for the character to enter Workspace before teleporting it to the
   plot, and destroys the model / frees the slot on leave.
-  World sign text (#605) is anchored to its board: BEST PULL /
-  TOP MONEY and SELL/FUSE signs are SurfaceGuis on the board
-  part's own faces (heading band above entry band, geometry pure
-  in `PlotLayout.LeaderboardBoard`/`StationSignBoard`, pixels per
-  stud capped), and the owner nameplate is a stud-sized,
+  World sign text (#605) is anchored to its board: SELL/FUSE signs
+  are SurfaceGuis on the board part's own faces (heading band above
+  entry band, geometry pure in `PlotLayout.StationSignBoard`,
+  pixels per stud capped), and the owner nameplate is a stud-sized,
   distance-capped BillboardGui adorning the forge core -- no
   pixel-sized billboards, so sign text scales with distance and
   does not overlap from spawn (`tests/plot.spec.luau` pins the
@@ -169,6 +168,20 @@
   into the freed space, `requestRoll` fires only on a player press),
   and Binary companion separation
   scales with both radii (`OrbitSelection.companionSeparation`).
+- Odds panel + planet labels (#633): audit found the odds panel was
+  visible to every player (no Studio/dev/owner gate in Hud/HudController);
+  it is now a Studio-only dev window (`HudMath.oddsPanelVisible(
+  RunService:IsStudio())` passed to `Hud.build`, backdrop Visible
+  gated; panel text still computed in Studio). Players still get
+  true odds in the Index and the Rare+ reveal line (separate
+  surfaces, unchanged). Planet floating labels show the stardust
+  amount only (`HudMath.planetStardustLabel`, "+3 stardust", no
+  /s or per-second wording); income mechanics and the HUD +N/sec
+  total are unchanged. BEST PULL / TOP MONEY world boards were
+  deleted entirely (PlotService buildLeaderboards + refresh loop,
+  `PlotLayout.LeaderboardBoard`, docs references); SELL/FUSE signs
+  and the nameplate stay. Pinned in tests/hud.spec.luau +
+  tests/plot.spec.luau.
 - Persistence (T8): `src/server/DataSchema.luau` is the pure save
   layer (envelope `{schemaVersion, sessionId, lockedAt, savedAt,
   state}` in DataStore `StarforgePlayerData_v1`, key `player_<userId>`;
@@ -796,3 +809,15 @@ the same PR.
   either jump mode; reset mid-slider then strike/timeout does not
   move the new character; idle timeout plays once, collecting the
   retained outcome does not replay it).
+
+- 2026-12-26 (agent-board #633, muse-builder-2): removed BEST
+  PULL / TOP MONEY world boards entirely (parts, signs, 5s refresh
+  loop, `PlotLayout.LeaderboardBoard`); planet floating labels
+  show stardust amount only ("+3 stardust", no per-second text;
+  mechanics + HUD +N/sec unchanged); odds panel audit: it was
+  player-visible with no dev gate, now Studio-only dev window
+  (Index odds + Rare+ reveal unchanged, separate surfaces).
+  Config.Version 0.9.0 -> 0.9.1. Studio playtest owed: no boards
+  on plot, planet labels, no odds panel in live server / panel
+  present in Studio, v0.9.1 bottom-right (no Studio here); CI is
+  the check.
