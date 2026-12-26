@@ -210,6 +210,15 @@ local function run(): number
 	check(HudMath.strikeRetryDelaySeconds(1, nil) == nil, "missing strike error not retried")
 	check(HudMath.strikeRetryDelaySeconds(0, "RateLimited") == nil, "attempt count is 1-based")
 
+	-- Odds panel gate (#633): Studio/dev only, never players.
+	check(HudMath.oddsPanelVisible(true) == true, "odds panel visible in Studio")
+	check(HudMath.oddsPanelVisible(false) == false, "odds panel hidden for players")
+
+	-- Planet label (#633): stardust amount only, no per-second text.
+	check(HudMath.planetStardustLabel(3) == "+3 stardust", "planet label amount only")
+	check(HudMath.planetStardustLabel(0) == "+0 stardust", "planet label zero")
+	check(string.find(HudMath.planetStardustLabel(120), "/s", 1, true) == nil, "planet label has no /s")
+
 	return checks
 end
 
