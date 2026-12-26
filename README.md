@@ -3,7 +3,8 @@
 A Roblox RNG collection game: every roll creates a star, rare rolls create
 black holes, and your best bodies orbit your plot where other players can
 see them. Free core rolls always — no paid rolls, luck, or pity — with the true
-base and effective odds disclosed in the odds panel/Index at all times
+base and effective odds disclosed in the Index at all times (the
+odds panel is a Studio-only dev window, #633)
 (pity counters are hidden; the Rare+ reveal "1 in X" is
 presentation-exaggerated 10x rarer than the true base odds).
 
@@ -22,8 +23,8 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
 - **Orbit renderer (T10):** your best bodies orbit as primitives using
   the shared rarity visual params (evenly spaced per ring, outer rings
   slower, rare tiers glowing harder), with aura discs, circling orbs,
-  floating name/tier titles from Rare up, particles, and floating +$/s
-  labels. The orbit anchors to your assigned plot's centre (re-resolved
+  floating name/tier titles from Rare up, particles, and floating
+  "+N stardust" amount-only labels (#633). The orbit anchors to your assigned plot's centre (re-resolved
   on respawn and plot-slot reuse; spawn position is only a
   pre-assignment fallback).
 - **HUD (T11):** Stardust, luck points (pity counters are hidden; the
@@ -31,8 +32,8 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   base -> effective -> perfect-strike true odds from the shared odds
   math (each column summing to exactly 100.0000%; the timing strike's
   conditional +0..5 luck bonus makes the effective odds a disclosed
-  range, in-between strikes scaling between the ends) in the odds
-  panel/Index, a roll button with a
+  range, in-between strikes scaling between the ends) in the Index
+  (odds panel is Studio-only, #633), a roll button with a
   tier-scaled reveal (Rare+ reveals also show "1 in X" odds,
   presentation-exaggerated 10x rarer than the true base odds), and
   chunky genre UI (left-rail Shop/Index modals, bottom-left
@@ -112,9 +113,9 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
 - **World/art (#498/#525):** the Roblox RNG genre language in original
   code-generated primitives only — bright per-rarity accent colors,
   checker-grass plots with studs, cliff walls, fenced Sell/Fuse station
-  pens (coming soon), BEST PULL / TOP MONEY owner boards. Board
-  text is anchored to each board's own face, so signs stay on
-  their boards and do not overlap from spawn.
+  pens (coming soon). Sign text is anchored to each sign board's
+  own face, so signs stay on their boards and do not overlap from
+  spawn. No BEST PULL / TOP MONEY boards (#633).
 - **Version:** `Config.Version`, bumped with every merged change, shows
   in the bottom-right corner.
 
