@@ -7,9 +7,13 @@
 -- top-center pill, dark charcoal panels with a bright green header
 -- bar + red X, rarity-tinted cards, green primary / pink secondary
 -- buttons, greyed unaffordable state, "-- SECTION --" dividers,
--- dark navy tooltips. Style only, original code-generated UI, no
--- copied assets. Pure (RGB triples, no DataModel) so Lune specs
--- pin the helpers; builders convert triples to Color3.
+-- dark navy tooltips. Brainrot style pass 1/3 (agent-board #805):
+-- thick dark UIStroke + saturated UIGradient shading on rail
+-- buttons, panels, cards and FORGE/SELL/FUSE, FredokaOne display
+-- font (SourceSansBold gain popups), spec rarity palette on Index
+-- cards. Style only, original code-generated UI, no copied
+-- assets/code/text. Pure (RGB triples, no DataModel) so Lune
+-- specs pin the helpers; builders convert triples to Color3.
 
 export type Rgb = { r: number, g: number, b: number }
 
@@ -31,6 +35,15 @@ local Theme = {
 	Gold = { r = 255, g = 196, b = 40 } :: Rgb,
 	Outline = { r = 12, g = 10, b = 24 } :: Rgb,
 	White = { r = 255, g = 255, b = 255 } :: Rgb,
+	-- Brainrot pass (#805): UIGradient shading stops (multiplied
+	-- with the saturated fill, so state colours survive) and the
+	-- spec mutation accents.
+	GradientTop = { r = 255, g = 255, b = 255 } :: Rgb,
+	GradientBottom = { r = 165, g = 165, b = 165 } :: Rgb,
+	MutationPink = { r = 255, g = 105, b = 180 } :: Rgb,
+	MutationSky = { r = 37, g = 196, b = 254 } :: Rgb,
+	MutationGold = { r = 237, g = 194, b = 86 } :: Rgb,
+	MutationPurple = { r = 87, g = 0, b = 186 } :: Rgb,
 	-- World palette (style pass 2/5 #724; PlotService mirrors these
 	-- values -- the server cannot require a client module): lime
 	-- checker grass, tan paths, light stone floor, red stall roofs,
@@ -91,20 +104,45 @@ function Theme.oneIn(percent: number): number?
 	return math.max(1, 100 / percent)
 end
 
--- Rarity-tinted card fill by 0-based tier index (#723): brown
--- Common, blue Rare, purple Epic, then hotter/darker tints up the
--- ladder. Out-of-range indices clamp to the ends.
+-- Rarity card fill by 0-based tier index (#805 brainrot palette
+-- mapped to the 9 starforge tiers): green Common/Uncommon, blue
+-- Rare, purple Epic, yellow Legendary, red Mythic, magenta
+-- Cosmic, near-black Singularity, deep-purple Event Horizon.
+-- Yellow/red/magenta are darkened from the spec values so white
+-- chunky text stays readable on the card. Out-of-range indices
+-- clamp to the ends.
 local RARITY_CARDS: { Rgb } = {
-	{ r = 122, g = 82, b = 48 },
-	{ r = 62, g = 104, b = 62 },
-	{ r = 40, g = 90, b = 170 },
-	{ r = 110, g = 60, b = 180 },
-	{ r = 150, g = 110, b = 30 },
-	{ r = 150, g = 52, b = 110 },
-	{ r = 34, g = 110, b = 140 },
-	{ r = 30, g = 30, b = 64 },
-	{ r = 44, g = 20, b = 66 },
+	{ r = 0, g = 128, b = 30 },
+	{ r = 0, g = 171, b = 40 },
+	{ r = 0, g = 131, b = 171 },
+	{ r = 134, g = 0, b = 171 },
+	{ r = 176, g = 156, b = 0 },
+	{ r = 204, g = 0, b = 0 },
+	{ r = 196, g = 0, b = 168 },
+	{ r = 44, g = 44, b = 44 },
+	{ r = 87, g = 0, b = 186 },
 }
+
+-- UIGradient shading stops (#805): builders parent a gradient
+-- with these stops; the fill colour provides the saturation.
+function Theme.gradientStops(): (Rgb, Rgb)
+	return Theme.GradientTop, Theme.GradientBottom
+end
+
+-- Mutation accent by mutation id (#805 spec accents); unknown or
+-- None mutations keep plain white.
+function Theme.mutationAccent(mutationId: string): Rgb
+	if mutationId == "Ringed" then
+		return Theme.MutationSky
+	elseif mutationId == "Binary" then
+		return Theme.MutationGold
+	elseif mutationId == "Unstable" then
+		return Theme.MutationPink
+	elseif mutationId == "VoidTouched" then
+		return Theme.MutationPurple
+	end
+	return Theme.White
+end
 
 function Theme.rarityCard(tierIndex: number): Rgb
 	local clamped = math.clamp(math.floor(tierIndex), 0, #RARITY_CARDS - 1)

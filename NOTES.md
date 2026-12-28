@@ -330,7 +330,23 @@
   green primary / pink secondary / grey inert (`DisabledGrey`,
   never PanelBody) / red armed-confirm; "-- SECTION --" list
   dividers. Style only: no copied assets, no reference gameplay,
-  labels/odds/version placement unchanged.
+  labels/odds/version placement unchanged. Brainrot style pass
+  1/3 (agent-board #805, style facts only from the owner-supplied
+  uncopylocked place; no code/assets/text/mechanics copied):
+  FredokaOne display font everywhere in HUD/panels/version
+  (SourceSansBold gain popups; Studio odds panel keeps Code for
+  column alignment), thick dark UIStroke (4-5px) + white-to-grey
+  UIGradient shading (Theme.gradientStops; multiplies the fill so
+  dynamic state colours survive) on left-rail toggles, panels +
+  headers + red X, Index/row cards, FORGE, SELL/FUSE action and
+  craft buttons; Index card fills are the spec rarity palette
+  mapped to the 9 tiers (Theme.rarityCard; yellow/red/magenta
+  darkened for white-text contrast, card stroke now dark instead
+  of tier-tinted), mutation line uses the spec hot-pink accent
+  (Theme.mutationAccent). Reveal/odds tier colours still come
+  from RarityData accents (shared with orbit/world, pass 2/3
+  territory). Panel Title+X+scrolling card-grid layout already
+  matched the spec and is unchanged.
 - World style spec (agent-board #724, style pass 2/5 vs reference
   video; passes 3-5 #725-#727): `PlotService` pins bright midday
   Lighting (ClockTime 13, saturated flat look) and builds, per
@@ -1308,3 +1324,19 @@ the same PR.
   density from spawn, no script/GUI/seat/spawn remnants,
   fallback dressing + full playability with assets unavailable,
   v0.17.2 bottom-right; publish only after that check.
+
+- 2026-12-28 (agent-board #805, muse-builder-2): brainrot style
+  pass 1/3 (UI/font/panels; passes 2-3 #806/#807 world + final).
+  FredokaOne HUD/panel/version font (SourceSansBold popups, Code
+  kept for the Studio odds columns), thick dark UIStroke +
+  UIGradient shading on rail/panels/headers/cards/FORGE/SELL/FUSE
+  (Theme.gradientStops white-to-grey multiply, state colours
+  preserved), spec rarity palette on Index cards
+  (Theme.rarityCard remapped; dark card stroke), spec mutation
+  accents (Theme.mutationAccent). Style only: no source
+  code/assets/text/mechanics, gameplay/economy/odds/timing and
+  manual rolls unchanged, version bottom-right. Config.Version
+  0.17.2 -> 0.18.0 (minor, feature). Tier B (packet). Studio
+  playtest owed: FredokaOne rendering at HUD/panel sizes, gradient
+  + stroke look on rail/cards/FORGE, Index card contrast per tier,
+  v0.18.0 bottom-right.

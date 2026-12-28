@@ -42,7 +42,7 @@ local function run(): number
 
 	-- Style pass 1/5 (#723): rarity cards, dividers, button states,
 	-- charcoal panel / grey inert / navy tooltip palette.
-	check(Theme.rarityCard(0).r > Theme.rarityCard(0).b, "common card is brown")
+	check(Theme.rarityCard(0).g > Theme.rarityCard(0).r, "common card is green")
 	check(Theme.rarityCard(2).b > Theme.rarityCard(2).r, "rare card is blue")
 	check(
 		Theme.rarityCard(3).r > Theme.rarityCard(3).g and Theme.rarityCard(3).b > Theme.rarityCard(3).g,
@@ -119,6 +119,31 @@ local function run(): number
 	check(maxSize == 20 and minSize == 8, "fitted text range caps at design, floors at 8")
 	local smallMax, smallMin = Theme.fittedTextSizeRange(6)
 	check(smallMax == 6 and smallMin == 6, "fitted text range never inverts")
+
+	-- Brainrot pass 1/3 (#805): spec rarity palette mapped to the
+	-- 9 tiers, gradient shading stops, mutation accents.
+	check(Theme.rarityCard(1).g == 171 and Theme.rarityCard(1).r == 0, "uncommon card is spec green")
+	check(Theme.rarityCard(2).b == 171 and Theme.rarityCard(2).g == 131, "rare card is spec blue")
+	check(Theme.rarityCard(3).r == 134 and Theme.rarityCard(3).b == 171, "epic card is spec purple")
+	check(
+		Theme.rarityCard(4).r > 150 and Theme.rarityCard(4).g > 120 and Theme.rarityCard(4).b == 0,
+		"legendary card is darkened spec yellow"
+	)
+	check(Theme.rarityCard(5).r > 180 and Theme.rarityCard(5).g == 0, "mythic card is spec red family")
+	check(Theme.rarityCard(6).r > 150 and Theme.rarityCard(6).b > 120, "cosmic card is spec magenta family")
+	check(Theme.rarityCard(7).r == 44 and Theme.rarityCard(7).g == 44, "singularity card is spec near-black")
+	check(
+		Theme.rarityCard(8).r == Theme.MutationPurple.r and Theme.rarityCard(8).b == Theme.MutationPurple.b,
+		"event horizon card is deep purple"
+	)
+	local gradTop, gradBottom = Theme.gradientStops()
+	check(gradTop.r == 255 and gradBottom.r < gradTop.r and gradBottom.r > 100, "gradient shades top to bottom")
+	check(Theme.mutationAccent("Ringed") == Theme.MutationSky, "ringed accent is sky")
+	check(Theme.mutationAccent("Binary") == Theme.MutationGold, "binary accent is gold")
+	check(Theme.mutationAccent("Unstable") == Theme.MutationPink, "unstable accent is hot pink")
+	check(Theme.mutationAccent("VoidTouched") == Theme.MutationPurple, "void-touched accent is deep purple")
+	check(Theme.mutationAccent("None") == Theme.White, "no mutation keeps white")
+	check(Theme.mutationAccent("nope") == Theme.White, "unknown mutation keeps white")
 
 	return checks
 end
