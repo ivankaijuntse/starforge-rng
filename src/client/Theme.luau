@@ -120,7 +120,7 @@ end
 -- greyed inert/unaffordable, red armed-confirm.
 function Theme.buttonFill(state: string): Rgb
 	if state == "active" then
-return Theme.ShopGreen
+		return Theme.ShopGreen
 	elseif state == "secondary" then
 		return Theme.RailPink
 	elseif state == "confirm" then
