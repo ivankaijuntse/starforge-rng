@@ -66,15 +66,11 @@ local function spawnPopup(text: string, popupColor: Color3, yScale: number?)
 	popup.TextTransparency = 0
 	popup.TextStrokeTransparency = 0
 	popup.Visible = true
-	TweenService:Create(
-		popup,
-		TweenInfo.new(profile.seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{
-			Position = UDim2.fromScale(0.42 + (index % 3) * 0.08, startY - profile.riseScale),
-			TextTransparency = 1,
-			TextStrokeTransparency = 1,
-		}
-	):Play()
+	TweenService:Create(popup, TweenInfo.new(profile.seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = UDim2.fromScale(0.42 + (index % 3) * 0.08, startY - profile.riseScale),
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	}):Play()
 	task.delay(profile.seconds, function()
 		if popupGenerations[index] == generation then
 			popup.Visible = false
