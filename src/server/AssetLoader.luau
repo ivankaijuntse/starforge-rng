@@ -1,6 +1,6 @@
 --!strict
 -- Server-side loader for owner-supplied Creator Store assets
--- (agent-board #784, asset pass 1/3). The ID list, verified store
+-- (agent-board #784, asset pass 1/3; #785 pass 2/3 placement fixes). The ID list, verified store
 -- identity, placements and fallbacks live in
 -- src/shared/AssetConfig.luau; this module only loads and places.
 --
@@ -16,8 +16,10 @@
 --    inert geometry. Parts are anchored, non-colliding, non-query,
 --    non-touch, shadowless.
 -- 3. Bound the blast radius: a prop over the descendant cap is
---    skipped, scale is clamped, and placement is code-positioned
---    inside the plot fence. Gameplay/economy/odds never read this.
+--    skipped, scale is clamped by height AND footprint, and
+--    placement is code-positioned inside the plot fence, clear of
+--    paths/pens (AssetConfig.validate). Gameplay/economy/odds
+--    never read this.
 
 local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -106,14 +108,26 @@ end
 -- when there is nothing sensible to pick from.
 local function pickProps(template: Model, count: number): { Instance }
 	local container: Instance = template
-	-- Descend through single-folder wrappers (organized packs).
+	-- Descend through single-child Folder/Model wrappers (organized
+	-- packs; LoadAsset may wrap a pack Model in another Model, #785
+	-- review #789). Only unwrap when the inner container itself holds
+	-- at least two pickable props, so a single prop model is never
+	-- dismantled into its parts.
 	for _ = 1, 3 do
 		local children = container:GetChildren()
-		if #children == 1 and children[1]:IsA("Folder") then
-			container = children[1]
-		else
+		if #children ~= 1 or not (children[1]:IsA("Folder") or children[1]:IsA("Model")) then
 			break
 		end
+		local innerCandidates = 0
+		for _, inner in ipairs(children[1]:GetChildren()) do
+			if inner:IsA("Model") or inner:IsA("BasePart") then
+				innerCandidates += 1
+			end
+		end
+		if innerCandidates < 2 then
+			break
+		end
+		container = children[1]
 	end
 	local candidates: { Instance } = {}
 	for _, child in ipairs(container:GetChildren()) do
@@ -157,11 +171,20 @@ local function placeProp(
 		clone.Parent = model
 	end
 	model.Name = string.format("OwnerAsset_%d", entry.id)
-	-- Scale to the configured height, clamped so a mis-sized asset
-	-- can never swallow the plot or vanish.
+	-- Scale to the configured height, capped by footprint so a
+	-- wide/flat piece cannot cover a path/pen/fence, and clamped so
+	-- a mis-sized asset can never swallow the plot or vanish.
+	-- ScaleTo is absolute, not relative (#785 review #789): the
+	-- bounding box already reflects the authored model:GetScale(),
+	-- so the absolute target is current scale times the factor.
 	local _, size = model:GetBoundingBox()
 	if size.Y > 0.01 then
-		local scale = math.clamp(placement.targetHeightStuds / size.Y, AssetConfig.MinScale, AssetConfig.MaxScale)
+		local factor = placement.targetHeightStuds / size.Y
+		local footprint = math.max(size.X, size.Z)
+		if footprint > 0.01 then
+			factor = math.min(factor, placement.maxFootprintStuds / footprint)
+		end
+		local scale = math.clamp(model:GetScale() * factor, AssetConfig.MinScale, AssetConfig.MaxScale)
 		model:ScaleTo(scale)
 	end
 	-- Centre the bounding box on the placement, bottom on the floor

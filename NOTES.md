@@ -414,7 +414,7 @@
   icons instead of copied art. Style only; gameplay/economy/
   odds/timing/labels/version placement unchanged.
 - Owner assets (agent-board #784, asset pass 1/3 vs reference
-  video; passes 2-3 #785-#786 check/polish): the only external
+  video; #785 pass 2/3 placement/composition, #786 pass 3/3): the only external
   assets are the eight owner-supplied Creator Store IDs in
   `src/shared/AssetConfig.luau` (verified name/type/creator/price,
   video element, placements, primitive fallback; pinned in
@@ -425,6 +425,18 @@
   parts non-colliding/non-query, clamps scale, skips props over
   300 descendants, and clones per plot inside the fence; any load
   failure leaves the v0.16.0 primitive dressing untouched.
+  Pass 2/3 (#785, v0.17.1): pickProps unwraps single-child
+  Folder/Model pack wrappers (only when the inner container holds
+  2+ props, so a lone prop is never dismantled); placeProp treats
+  ScaleTo as absolute (factors in model:GetScale()) and caps each
+  placement's footprint (maxFootprintStuds) as well as its height;
+  placements moved off the station-pen corner, crystal clusters
+  and the south pen-to-fence corridor to frame the entrance,
+  north path end, edges and pedestal; validate() pins footprint
+  inside the +/-27 fence and clear of the path cross/station
+  pens, and the spec pins mirror symmetry. Deferred to pass 3
+  (#786): zone-colour prop tinting, stall/sign dressing density,
+  late-plot density, load-failure safety extras.
   Placed: Stud Nature Starter Pack 97424713340885 (@Erenderjeager,
   corner/edge nature props), Stud pack V1 128071741625902
   (@Gaelrivera135, contents unverified, small fence props), Studded
@@ -1212,3 +1224,31 @@ the same PR.
   free-asset insertion if LoadAsset fails), scale/pivot of
   picked pack children, no script/GUI remnants, fallback with
   assets unavailable, v0.17.0 bottom-right.
+
+- 2026-12-28 (agent-board #785, muse-builder-1): asset pass 2/3,
+  placement/composition check vs reference video (youtube
+  0SAmzM5OJzs) + review #789 Codex P2 handoffs. Ranked fixes:
+  (1) pickProps unwraps single-Model pack wrappers (guarded: inner
+  container must hold 2+ props) so a wrapped pack is picked per
+  prop, not cloned/skipped whole; (2) placeProp ScaleTo is
+  absolute, so scale now factors in model:GetScale(); (3) new
+  per-placement maxFootprintStuds cap so a wide/flat pack piece
+  scaled by height alone cannot cover paths/pens/fence, with
+  validate() pinning footprints inside the +/-27 fence and clear
+  of the path cross + station pens, spec pinning mirror symmetry;
+  (4) placements: nature pulled inboard (+/-22 edges, +/-12 north,
+  off the (+/-24, 8) station-pen corner), stud-pack props out of
+  the south corridor/off crystal clusters to flank the entrance
+  (+/-9, 24) and north path end (+/-7, -22.5), pedestal eggs eased
+  to (+/-8.5, 1.5) at 2.8 studs so the pedestal glow stays focal.
+  Matches kept: dense dressed edges/fences/paths (0:26-1:20),
+  stalls/signs unobstructed (2:12), pedestal glow (0:44/1:16).
+  Deferred to pass 3 (#786): zone-colour prop tinting (3:08/7:24/
+  7:50), stall/sign extra dressing, late-plot density (11:30-
+  12:44), Explosion/SpawnLocation/Seat stripping. Style only;
+  scripts in assets still stripped, fallbacks retained, no
+  gameplay/economy/odds change. Config.Version 0.17.0 -> 0.17.1
+  (patch, placement fixes). Tier B (external asset loading).
+  Studio playtest owed: actual pack-child scale/pivot/colour at
+  the new placements, entrance/north framing from spawn, eggs vs
+  pedestal glow, v0.17.1 bottom-right.

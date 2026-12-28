@@ -1,5 +1,6 @@
 --!strict
--- Pure-logic spec for the owner asset config (agent-board #784):
+-- Pure-logic spec for the owner asset config (agent-board #784;
+-- #785 pass 2/3 composition pins):
 -- every owner-supplied ID is logged exactly once with a verified
 -- identity, enabled assets have in-fence placements, and disabled
 -- assets state why. The loader itself needs the DataModel, so it is
@@ -51,6 +52,33 @@ local function run(): number
 			)
 			-- Keep props off the spawn path cross and station pens.
 			check(math.abs(placement.dx) >= 7, "placement off centre path: " .. entry.name)
+			-- Footprint cap present and the capped footprint stays
+			-- inside the +/-27 perimeter fence (#785).
+			check(placement.maxFootprintStuds > 0, "footprint cap set: " .. entry.name)
+			check(
+				math.abs(placement.dx) + placement.maxFootprintStuds / 2
+					<= AssetConfig.FenceHalfExtentStuds,
+				"footprint inside fence x: " .. entry.name
+			)
+			check(
+				math.abs(placement.dz) + placement.maxFootprintStuds / 2
+					<= AssetConfig.FenceHalfExtentStuds,
+				"footprint inside fence z: " .. entry.name
+			)
+			-- Composition is mirror-symmetric about the path cross,
+			-- like the reference plots: every placement has a twin.
+			local mirrored = false
+			for _, other in ipairs(entry.placements) do
+				if
+					other.dx == -placement.dx
+					and other.dz == placement.dz
+					and other.targetHeightStuds == placement.targetHeightStuds
+					and other.maxFootprintStuds == placement.maxFootprintStuds
+				then
+					mirrored = true
+				end
+			end
+			check(mirrored, "placement mirrored: " .. entry.name)
 		end
 	end
 	for _, entry in ipairs(AssetConfig.Entries) do
