@@ -32,7 +32,12 @@ claimed coding task per builder (WIP limit 1).
 - **Code-first primitives only.** Spheres/cylinders, Neon/Glass materials,
   ParticleEmitters, capped PointLights, tweens, code-generated UI. No
   custom meshes, textures, or audio for v1. GUI instances are built in
-  code (`src/client/`), not authored in Studio.
+  code (`src/client/`), not authored in Studio. Sole exception
+  (owner dispatch, agent-board #784): owner-supplied Creator Store
+  assets listed in `src/shared/AssetConfig.luau`, loaded server-side
+  by `src/server/AssetLoader.luau` with all scripts stripped before
+  parenting, inert geometry only, primitive fallback on any failure.
+  Never add an asset ID the owner did not supply.
 - **Filesystem is source of truth.** Never edit Rojo-synced scripts in
   Studio; never commit binary place files (`.rbxl`/`.rbxlx`), Roblox
   credentials, place/universe IDs, or tokens.
