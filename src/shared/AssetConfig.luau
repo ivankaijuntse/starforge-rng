@@ -68,7 +68,7 @@ local PATH_TINT: ZoneTint = { r = 232, g = 199, b = 138 }
 local STALL_TINT: ZoneTint = { r = 214, g = 52, b = 48 }
 local PEDESTAL_TINT: ZoneTint = { r = 255, g = 214, b = 64 }
 
-local function placement(
+local function makePlacement(
 	dx: number,
 	dz: number,
 	targetHeightStuds: number,
@@ -103,16 +103,16 @@ local entries: { AssetEntry } = {
 			.. "(#786) adds mid-edge density; final: placed, grass-zone tint.",
 		fallback = "blocky crystal/rock corner clusters (#724) stay",
 		placements = {
-			placement(-22, -16, 7, 7, 20, GRASS_TINT),
-			placement(22, -16, 7, 7, -35, GRASS_TINT),
-			placement(-22, -2, 5.5, 6, 110, GRASS_TINT),
-			placement(22, -2, 5.5, 6, -80, GRASS_TINT),
-			placement(-12, -21.5, 4.5, 5, 55, GRASS_TINT),
-			placement(12, -21.5, 4.5, 5, -140, GRASS_TINT),
+			makePlacement(-22, -16, 7, 7, 20, GRASS_TINT),
+			makePlacement(22, -16, 7, 7, -35, GRASS_TINT),
+			makePlacement(-22, -2, 5.5, 6, 110, GRASS_TINT),
+			makePlacement(22, -2, 5.5, 6, -80, GRASS_TINT),
+			makePlacement(-12, -21.5, 4.5, 5, 55, GRASS_TINT),
+			makePlacement(12, -21.5, 4.5, 5, -140, GRASS_TINT),
 			-- Pass 3/3 (#786) late-plot density (11:30-12:44): fill
 			-- the mid-edge gap so edges read dressed, not spaced.
-			placement(-22, -9, 6, 6, -60, GRASS_TINT),
-			placement(22, -9, 6, 6, 75, GRASS_TINT),
+			makePlacement(-22, -9, 6, 6, -60, GRASS_TINT),
+			makePlacement(22, -9, 6, 6, 75, GRASS_TINT),
 		},
 	},
 	{
@@ -132,15 +132,15 @@ local entries: { AssetEntry } = {
 			.. "corner dressing; final: placed, path/stall-zone tints.",
 		fallback = "post-rail perimeter fence + crystal clusters (#724) stay",
 		placements = {
-			placement(-9, 24, 3, 3.5, 0, PATH_TINT),
-			placement(9, 24, 3, 3.5, 90, PATH_TINT),
-			placement(-7, -22.5, 3, 3.5, 45, PATH_TINT),
-			placement(7, -22.5, 3, 3.5, -45, PATH_TINT),
+			makePlacement(-9, 24, 3, 3.5, 0, PATH_TINT),
+			makePlacement(9, 24, 3, 3.5, 90, PATH_TINT),
+			makePlacement(-7, -22.5, 3, 3.5, 45, PATH_TINT),
+			makePlacement(7, -22.5, 3, 3.5, -45, PATH_TINT),
 			-- Pass 3/3 (#786) stall/sign dressing: small props inside
 			-- the stall row's north corners, clear of pens/row/paths
 			-- (validate), roof-red zone tint.
-			placement(-11, 20.5, 2.5, 3, 30, STALL_TINT),
-			placement(11, 20.5, 2.5, 3, -30, STALL_TINT),
+			makePlacement(-11, 20.5, 2.5, 3, 30, STALL_TINT),
+			makePlacement(11, 20.5, 2.5, 3, -30, STALL_TINT),
 		},
 	},
 	{
@@ -159,8 +159,8 @@ local entries: { AssetEntry } = {
 			.. "pedestal-zone tint.",
 		fallback = "glowing yellow pedestal disc + stone plinth (#724) stay",
 		placements = {
-			placement(-8.5, 1.5, 2.8, 3, 15, PEDESTAL_TINT),
-			placement(8.5, 1.5, 2.8, 3, -15, PEDESTAL_TINT),
+			makePlacement(-8.5, 1.5, 2.8, 3, 15, PEDESTAL_TINT),
+			makePlacement(8.5, 1.5, 2.8, 3, -15, PEDESTAL_TINT),
 		},
 	},
 	{
