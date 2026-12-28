@@ -272,9 +272,12 @@ local function render(state: PlayerState, selected: { OrbitSelection.SelectedBod
 		-- never for sale), each row its own colour.
 		do
 			local mutationMultiplier = 1
+			local mutationDisplay = item.mutation
 			for _, mutation in ipairs(Config.Mutations) do
 				if mutation.id == item.mutation then
 					mutationMultiplier = mutation.incomeMultiplier
+					-- Display name ("Void-touched"), not the raw id (#807).
+					mutationDisplay = mutation.name
 				end
 			end
 			local income = (if bodyData then bodyData.incomePerSecond else 0) * mutationMultiplier
@@ -287,7 +290,7 @@ local function render(state: PlayerState, selected: { OrbitSelection.SelectedBod
 						tierDisplay = tierEntry.displayName
 					end
 				end
-				rows = Theme.overheadLabelStack(item.mutation, tierDisplay, incomeText, item.body.name)
+				rows = Theme.overheadLabelStack(mutationDisplay, tierDisplay, incomeText, item.body.name)
 			else
 				rows = { { kind = "income", text = incomeText } }
 			end
@@ -320,6 +323,10 @@ local function render(state: PlayerState, selected: { OrbitSelection.SelectedBod
 				label.TextStrokeTransparency = 0
 				label.Font = Enum.Font.FredokaOne
 				label.TextSize = if row.kind == "name" then 18 else 16
+				local rowStroke = Instance.new("UIStroke")
+				rowStroke.Color = Color3.fromRGB(Theme.Outline.r, Theme.Outline.g, Theme.Outline.b)
+				rowStroke.Thickness = 2
+				rowStroke.Parent = label
 				label.Parent = billboard
 			end
 			billboard.Parent = part
