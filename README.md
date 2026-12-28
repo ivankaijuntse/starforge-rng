@@ -65,8 +65,10 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   style pass 1/3 #805 adds thick dark strokes + gradient shading
   on rail/panels/cards/FORGE/SELL/FUSE, FredokaOne display font
   (SourceSansBold gain popups), and the spec rarity palette on
-  Index cards). Panel text
-  is parented inside its panel frame and wraps/scales to fit the
+  Index cards; pass 3/3 #807 is the final consistency polish --
+  FredokaOne world signs/nameplate, display-name mutation label
+  rows, last unshaded surfaces shaded, effects budget pinned).
+  Panel text is parented inside its panel frame and wraps/scales to fit the
   box at any aspect ratio; there is no next-upgrade HUD bar.
 - **Manual rolling only (#607):** one centred FORGE button; there is
   no auto-roll toggle, unlock, Dark Matter node, or pass. Every roll

@@ -391,6 +391,8 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	local trackCorner = Instance.new("UICorner")
 	trackCorner.CornerRadius = UDim.new(0.5, 0)
 	trackCorner.Parent = forgeTrack
+	shade(forgeTrack)
+	outline(forgeTrack, 2)
 	local forgeGreenZone = Instance.new("Frame")
 	forgeGreenZone.Name = "GreenZone"
 	forgeGreenZone.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -401,6 +403,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	forgeGreenZone.BorderSizePixel = 0
 	forgeGreenZone.ZIndex = 6
 	forgeGreenZone.Parent = forgeTrack
+	shade(forgeGreenZone)
 	local forgeMarker = Instance.new("Frame")
 	forgeMarker.Name = "Marker"
 	forgeMarker.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -428,6 +431,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	local forgeHammer =
 		forgePart("Hammer", UDim2.fromScale(0.84, 0.5), UDim2.fromOffset(14, 96), color(Theme.HammerWood), 7)
 	forgeHammer.Rotation = -35
+	outline(forgeHammer, 2)
 	local hammerHead = Instance.new("Frame")
 	hammerHead.Name = "HammerHead"
 	hammerHead.AnchorPoint = Vector2.new(0.5, 0.5)

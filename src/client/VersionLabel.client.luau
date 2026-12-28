@@ -34,7 +34,12 @@ versionLabel.Font = Enum.Font.FredokaOne
 versionLabel.Text = "v" .. Config.Version
 versionLabel.TextColor3 = Color3.fromRGB(Theme.VersionText.r, Theme.VersionText.g, Theme.VersionText.b)
 versionLabel.TextSize = 13
-versionLabel.TextStrokeTransparency = 0.4
+versionLabel.TextStrokeTransparency = 0
+-- Brainrot final (#807): same chunky dark text outline as HUD labels.
+local versionStroke = Instance.new("UIStroke")
+versionStroke.Color = Color3.fromRGB(Theme.Outline.r, Theme.Outline.g, Theme.Outline.b)
+versionStroke.Thickness = 2
+versionStroke.Parent = versionLabel
 versionLabel.TextXAlignment = Enum.TextXAlignment.Right
 versionLabel.TextYAlignment = Enum.TextYAlignment.Bottom
 versionLabel.Parent = screenGui

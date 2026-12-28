@@ -1370,3 +1370,38 @@ the same PR.
   sign framing from spawn, label stack legibility at orbit
   distance per tier/mutation, asset props still integrated,
   v0.19.0 bottom-right.
+
+- 2026-12-28 (agent-board #807, muse-builder-3): brainrot style
+  pass 3/3 final check/polish vs spec (passes 1-2 #805/#806).
+  Fresh-eyes gaps fixed: world sign/nameplate/plot-sign font
+  LuckiestGuy -> FredokaOne (spec font now everywhere except
+  SourceSansBold popups + Studio odds Code) with a thick dark
+  border stroke on the nameplate banner; overhead mutation row
+  shows the display name ("Void-touched", was raw id) and every
+  label row gets a 2px dark UIStroke; last unshaded client
+  surfaces shaded (rail icon badge, notify dot, Index progress
+  back + detail pane -- duplicate detail outline dropped, forge
+  slider track/green zone) and forge hammer handle + version
+  label get the chunky dark outline. Performance sanity pinned
+  in tests/config.spec.luau: worst-case particles 14 rendered
+  bodies x 40/s cap + 28/s forge = 588/s (<=600), point lights
+  4 best bodies + 1 forge = 5/plot; source spec's thousands of
+  emitters/lights rejected as a budget, adopted as look only.
+  Accepted differences: no Sky asset (code-first post chain +
+  primitive clouds), no Price label row (bodies never for sale),
+  Common/Uncommon keep stardust-only label (#633), rarity
+  yellow/red/magenta darkened for white-text contrast, podium
+  row is display-only (bodies stay in orbit), laser door /
+  multi-floor bases / mutation pattern skins not adopted
+  (layout + code-first primitives unchanged). Style only: no
+  source code/assets/text/mechanics, gameplay/economy/odds/
+  timing and manual rolls unchanged. Config.Version 0.19.0 ->
+  0.19.1 (patch, final polish). Tier B (packet). Owner Studio
+  checklist (all 3 passes, publish gate): FredokaOne at
+  HUD/panel/sign/nameplate sizes; stroke+gradient look on
+  rail/cards/FORGE/panels; Index card contrast per tier;
+  grade/atmosphere/sun-ray strength at spawn + forge;
+  carpet/podium/plot-sign framing from spawn; overhead label
+  stack legibility per tier/mutation incl. "Void-touched";
+  asset-pack props still integrated; frame rate with a full
+  14-body orbit; v0.19.1 bottom-right.

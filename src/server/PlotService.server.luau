@@ -227,7 +227,7 @@ local function boardSign(part: Part, face: Enum.NormalId, heading: string, entry
 		label.Text = text
 		label.TextColor3 = color
 		label.TextStrokeTransparency = 0
-		label.Font = Enum.Font.LuckiestGuy
+		label.Font = Enum.Font.FredokaOne
 		label.TextScaled = true
 		label.TextWrapped = true
 		label.Parent = gui
@@ -928,9 +928,16 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	label.Text = string.format("%s's Starforge", player.DisplayName)
 	label.TextColor3 = Color3.fromRGB(255, 255, 255)
 	label.TextStrokeTransparency = 0
-	label.Font = Enum.Font.LuckiestGuy
+	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
 	label.TextWrapped = true
+	-- Brainrot final (#807): thick dark border stroke on the banner,
+	-- matching the client panel/button language.
+	local bannerStroke = Instance.new("UIStroke")
+	bannerStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	bannerStroke.Color = Color3.fromRGB(24, 18, 32)
+	bannerStroke.Thickness = 3
+	bannerStroke.Parent = label
 	label.Parent = billboard
 	billboard.Parent = core
 

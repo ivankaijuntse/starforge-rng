@@ -207,6 +207,7 @@ local function makeToggle(
 	local badgeCorner = Instance.new("UICorner")
 	badgeCorner.CornerRadius = UDim.new(0, 8)
 	badgeCorner.Parent = badge
+	shade(badge)
 	outline(badge, 2)
 	-- Drawn icon (#726): shape frames from Theme.iconShapes, in
 	-- the toggle colour / gold / white / outline -- no letter
@@ -246,6 +247,7 @@ local function makeToggle(
 	local dotCorner = Instance.new("UICorner")
 	dotCorner.CornerRadius = UDim.new(0.5, 0)
 	dotCorner.Parent = dot
+	shade(dot)
 	outline(dot, 2)
 	juiceButton(button)
 	return button
@@ -442,6 +444,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	local progressCorner = Instance.new("UICorner")
 	progressCorner.CornerRadius = UDim.new(0.5, 0)
 	progressCorner.Parent = progressBack
+	shade(progressBack)
 	outline(progressBack, 2)
 	local progressFill = Instance.new("Frame")
 	progressFill.Name = "ProgressFill"
@@ -470,7 +473,9 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	local detailCorner = Instance.new("UICorner")
 	detailCorner.CornerRadius = UDim.new(0, 10)
 	detailCorner.Parent = indexDetail
-	outline(indexDetail, 2)
+	-- Gradient shading like every other card/panel (#807); makeLabel
+	-- already gave the pane its text outline, so no second stroke.
+	shade(indexDetail)
 	-- Shard-craft button for the tapped Index cell (#585): two-click
 	-- confirm like the DM tree; inert until a craftable missing body
 	-- is selected and affordable. Wiring in renderIndex below.

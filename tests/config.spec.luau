@@ -22,6 +22,14 @@ local function run(): number
 	checks += 1
 	assert(Config.LegendaryHardPityRolls == 300, "Legendary hard pity at 300 (#406)")
 	checks += 1
+	-- Effects budget (brainrot final #807): worst case is every rendered
+	-- body at the per-body particle cap plus the forge emitter (28/s in
+	-- PlotService); lights are capped to the best bodies + 1 forge light.
+	-- Far under the source spec's thousands of emitters/lights by design.
+	assert(Config.MaxRenderedBodiesPerPlot * Config.ParticleRateCapPerBody + 28 <= 600, "particle budget <= 600/s")
+	checks += 1
+	assert(Config.PointLightBestBodies + 1 <= 5, "point-light budget <= 5 per plot")
+	checks += 1
 	return checks
 end
 
