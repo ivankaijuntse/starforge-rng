@@ -59,6 +59,18 @@ local function outline(parent: Instance, thickness: number, rgb: Theme.Rgb?): UI
 	return stroke
 end
 
+-- Brainrot gradient (agent-board #805): UIGradient multiplies
+-- BackgroundColor3, so white-to-grey shading keeps every dynamic
+-- state colour while giving the saturated top-lit fill.
+local function shade(parent: Instance)
+	local gradient = Instance.new("UIGradient")
+	local top, bottom = Theme.gradientStops()
+	gradient.Color = ColorSequence.new(color(top), color(bottom))
+	gradient.Rotation = 90
+	gradient.Parent = parent
+end
+
+
 -- Fit text to its own box (#727, same rule as Hud #604): wrap +
 -- scale down (never above the design size) so panel text stays
 -- inside its frame at narrow aspects instead of clipping.
@@ -76,7 +88,7 @@ local function makeLabel(parent: Instance, name: string, textSize: number): Text
 	local textLabel = Instance.new("TextLabel")
 	textLabel.Name = name
 	textLabel.BackgroundTransparency = 1
-	textLabel.Font = Enum.Font.LuckiestGuy
+	textLabel.Font = Enum.Font.FredokaOne
 	textLabel.TextColor3 = color(Theme.White)
 	textLabel.TextSize = textSize
 	textLabel.TextStrokeTransparency = 0
@@ -170,7 +182,7 @@ local function makeToggle(
 	button.Position = UDim2.fromScale(0.048, y)
 	button.Size = UDim2.fromScale(0.08, 0.11)
 	button.BackgroundColor3 = color(fill)
-	button.Font = Enum.Font.LuckiestGuy
+	button.Font = Enum.Font.FredokaOne
 	button.Text = text
 	button.TextColor3 = color(Theme.White)
 	button.TextSize = 20
@@ -182,6 +194,7 @@ local function makeToggle(
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 14)
 	corner.Parent = button
+	shade(button)
 	outline(button, 4)
 	local badge = Instance.new("Frame")
 	badge.Name = "IconBadge"
@@ -264,6 +277,7 @@ local function makePanel(parent: Instance, name: string, title: string, header: 
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 16)
 	corner.Parent = panel
+	shade(panel)
 	outline(panel, 4)
 	local panelScale = Instance.new("UIScale")
 	panelScale.Parent = panel
@@ -275,6 +289,7 @@ local function makePanel(parent: Instance, name: string, title: string, header: 
 	headerFrame.BorderSizePixel = 0
 	headerFrame.ZIndex = 9
 	headerFrame.Parent = panel
+	shade(headerFrame)
 	local titleLabel = makeLabel(panel, "Title", 30)
 	titleLabel.AnchorPoint = Vector2.new(0.5, 0)
 	titleLabel.Position = UDim2.fromScale(0.5, 0.015)
@@ -288,7 +303,7 @@ local function makePanel(parent: Instance, name: string, title: string, header: 
 	close.Position = UDim2.fromScale(0.985, 0.015)
 	close.Size = UDim2.fromScale(0.07, 0.085)
 	close.BackgroundColor3 = color(Theme.CloseRed)
-	close.Font = Enum.Font.LuckiestGuy
+	close.Font = Enum.Font.FredokaOne
 	close.Text = "X"
 	close.TextColor3 = color(Theme.White)
 	close.TextSize = 26
@@ -298,7 +313,8 @@ local function makePanel(parent: Instance, name: string, title: string, header: 
 	local closeCorner = Instance.new("UICorner")
 	closeCorner.CornerRadius = UDim.new(0, 10)
 	closeCorner.Parent = close
-	outline(close, 3)
+	shade(close)
+	outline(close, 4)
 	juiceButton(close)
 	close.Activated:Connect(function()
 		setPanelVisible(panel, false)
@@ -384,7 +400,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	sellFuseAction.Position = UDim2.fromScale(0.5, 0.795)
 	sellFuseAction.Size = UDim2.fromScale(0.8, 0.09)
 	sellFuseAction.BackgroundColor3 = color(Theme.DisabledGrey)
-	sellFuseAction.Font = Enum.Font.LuckiestGuy
+	sellFuseAction.Font = Enum.Font.FredokaOne
 	sellFuseAction.Text = "SELL"
 	sellFuseAction.TextColor3 = color(Theme.White)
 	sellFuseAction.TextSize = 16
@@ -397,7 +413,8 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	local sellFuseCorner = Instance.new("UICorner")
 	sellFuseCorner.CornerRadius = UDim.new(0, 12)
 	sellFuseCorner.Parent = sellFuseAction
-	outline(sellFuseAction, 3)
+	shade(sellFuseAction)
+	outline(sellFuseAction, 4)
 	juiceButton(sellFuseAction)
 	local upgradeLayout = Instance.new("UIListLayout")
 	upgradeLayout.Padding = UDim.new(0, 6)
@@ -437,6 +454,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	local fillCorner = Instance.new("UICorner")
 	fillCorner.CornerRadius = UDim.new(0.5, 0)
 	fillCorner.Parent = progressFill
+	shade(progressFill)
 
 	-- Detail pane under the grid: tapped cell's 1-in-N / odds / income.
 	local indexDetail = makeLabel(indexPanel, "Detail", 17)
@@ -463,7 +481,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	craftButton.Position = UDim2.fromScale(0.5, 0.795)
 	craftButton.Size = UDim2.fromScale(0.66, 0.07)
 	craftButton.BackgroundColor3 = color(Theme.DisabledGrey)
-	craftButton.Font = Enum.Font.LuckiestGuy
+	craftButton.Font = Enum.Font.FredokaOne
 	craftButton.Text = "CRAFT: tap a missing Epic+ body"
 	craftButton.TextColor3 = color(Theme.White)
 	craftButton.TextSize = 16
@@ -476,7 +494,8 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	local craftCorner = Instance.new("UICorner")
 	craftCorner.CornerRadius = UDim.new(0, 12)
 	craftCorner.Parent = craftButton
-	outline(craftButton, 3)
+	shade(craftButton)
+	outline(craftButton, 4)
 	juiceButton(craftButton)
 
 	local mutationLabel = makeLabel(indexPanel, "Mutations", 14)
@@ -741,7 +760,7 @@ local function indexCell(refs: PanelRefs, index: number): TextButton
 		cell = Instance.new("TextButton")
 		cell.Name = "Body" .. index
 		cell.BackgroundColor3 = color(Theme.CounterDark)
-		cell.Font = Enum.Font.LuckiestGuy
+		cell.Font = Enum.Font.FredokaOne
 		cell.TextColor3 = color(Theme.White)
 		cell.TextSize = 15
 		cell.TextWrapped = true
@@ -752,7 +771,8 @@ local function indexCell(refs: PanelRefs, index: number): TextButton
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 12)
 		corner.Parent = cell
-		outline(cell, 3)
+		shade(cell)
+		outline(cell, 4)
 		refs.indexCells[index] = cell
 		cell.Activated:Connect(function()
 			selectedCell = index
@@ -812,12 +832,12 @@ function Panels.renderIndex(
 	for index, entry in ipairs(entries) do
 		local cell = indexCell(refs, index)
 		cell.Visible = true
-		local tierColor = tierColors[entry.tier] or color(Theme.White)
 		cell.BackgroundColor3 = color(Theme.rarityCard(TIER_INDEX[entry.tier] or 0))
 		cell.TextColor3 = color(Theme.White)
+		-- Thick dark stroke (#805); tier identity is the card fill.
 		local stroke = cell:FindFirstChildOfClass("UIStroke")
 		if stroke ~= nil then
-			stroke.Color = tierColor
+			stroke.Color = color(Theme.Outline)
 		end
 		local oneIn = Theme.oneIn(entry.displayOddsPercent)
 		local maxOneIn = Theme.oneIn(entry.displayMaxBonusOddsPercent)
@@ -861,6 +881,7 @@ function Panels.renderIndex(
 			)
 		)
 	end
+	refs.mutationLabel.TextColor3 = color(Theme.mutationAccent("Unstable"))
 	refs.mutationLabel.Text = "Mutations: " .. table.concat(mutationLines, "  |  ")
 end
 
@@ -871,7 +892,7 @@ local function upgradeButton(refs: PanelRefs, index: number): TextButton
 		button.Name = "Upgrade" .. index
 		button.Size = UDim2.new(1, -8, 0, 52)
 		button.BackgroundColor3 = color(Theme.DisabledGrey)
-		button.Font = Enum.Font.LuckiestGuy
+		button.Font = Enum.Font.FredokaOne
 		button.TextColor3 = color(Theme.White)
 		button.TextSize = 16
 		button.TextWrapped = true
@@ -882,7 +903,8 @@ local function upgradeButton(refs: PanelRefs, index: number): TextButton
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 12)
 		corner.Parent = button
-		outline(button, 3)
+		shade(button)
+		outline(button, 4)
 		refs.upgradeButtons[index] = button
 	end
 	return button
@@ -953,7 +975,7 @@ local function dmButton(refs: PanelRefs, index: number): TextButton
 		button.Name = "DmNode" .. index
 		button.Size = UDim2.new(1, -8, 0, 52)
 		button.BackgroundColor3 = color(Theme.DisabledGrey)
-		button.Font = Enum.Font.LuckiestGuy
+		button.Font = Enum.Font.FredokaOne
 		button.TextColor3 = color(Theme.White)
 		button.TextSize = 16
 		button.TextWrapped = true
@@ -964,7 +986,8 @@ local function dmButton(refs: PanelRefs, index: number): TextButton
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 12)
 		corner.Parent = button
-		outline(button, 3)
+		shade(button)
+		outline(button, 4)
 		refs.dmButtons[index] = button
 	end
 	return button
@@ -1210,7 +1233,7 @@ local function sellFuseButton(refs: PanelRefs, index: number): TextButton
 		button.Name = "OwnedBody" .. index
 		button.Size = UDim2.new(1, -8, 0, 44)
 		button.BackgroundColor3 = color(Theme.DisabledGrey)
-		button.Font = Enum.Font.LuckiestGuy
+		button.Font = Enum.Font.FredokaOne
 		button.TextColor3 = color(Theme.White)
 		button.TextSize = 15
 		button.TextWrapped = true
@@ -1221,7 +1244,8 @@ local function sellFuseButton(refs: PanelRefs, index: number): TextButton
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0, 12)
 		corner.Parent = button
-		outline(button, 3)
+		shade(button)
+		outline(button, 4)
 		refs.sellFuseButtons[index] = button
 		button.Activated:Connect(function()
 			local bodyId = button:GetAttribute("BodyId")
