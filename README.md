@@ -19,7 +19,11 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
 - **Plots (T4):** on join the server assigns you a plot — a code-built
   64x64 base with a forge, owner nameplate, orbit rings, and a spawn pad
   on a shared grid (lowest free slot, reused when a player leaves); you
-  spawn and respawn at your own plot.
+  spawn and respawn at your own plot. Chunky genre world (style pass
+  2/5, #724: bright midday lighting, lime studded checker grass around
+  a light stone tile floor, tan studded paths, post-rail perimeter
+  fence, red-roof SELL/FUSE stalls with navy signs, glowing yellow
+  forge pedestal, colour-accented crystal props).
 - **Orbit renderer (T10):** your best bodies orbit as primitives using
   the shared rarity visual params (evenly spaced per ring, outer rings
   slower, rare tiers glowing harder), with aura discs, circling orbs,

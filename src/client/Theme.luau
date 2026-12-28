@@ -31,13 +31,23 @@ local Theme = {
 	Gold = { r = 255, g = 196, b = 40 } :: Rgb,
 	Outline = { r = 12, g = 10, b = 24 } :: Rgb,
 	White = { r = 255, g = 255, b = 255 } :: Rgb,
-	-- Checker-grass world palette (PlotService mirrors these values;
-	-- the server cannot require a client module).
-	GrassLight = { r = 92, g = 214, b = 82 } :: Rgb,
-	GrassDark = { r = 62, g = 178, b = 66 } :: Rgb,
+	-- World palette (style pass 2/5 #724; PlotService mirrors these
+	-- values -- the server cannot require a client module): lime
+	-- checker grass, tan paths, light stone floor, red stall roofs,
+	-- cream/navy signs, glowing yellow forge pedestal.
+	GrassLight = { r = 118, g = 230, b = 72 } :: Rgb,
+	GrassDark = { r = 76, g = 196, b = 64 } :: Rgb,
 	CliffBrown = { r = 146, g = 96, b = 58 } :: Rgb,
 	CliffGrey = { r = 128, g = 126, b = 138 } :: Rgb,
 	FenceWood = { r = 168, g = 116, b = 62 } :: Rgb,
+	PathTan = { r = 232, g = 199, b = 138 } :: Rgb,
+	PathTanDark = { r = 214, g = 176, b = 110 } :: Rgb,
+	StoneLight = { r = 226, g = 224, b = 214 } :: Rgb,
+	StoneDark = { r = 202, g = 200, b = 190 } :: Rgb,
+	RoofRed = { r = 214, g = 52, b = 48 } :: Rgb,
+	SignCream = { r = 250, g = 240, b = 214 } :: Rgb,
+	SignNavy = { r = 20, g = 26, b = 64 } :: Rgb,
+	PedestalYellow = { r = 255, g = 214, b = 64 } :: Rgb,
 }
 
 -- Checkerboard parity for grass tiles / studs: adjacent tiles always

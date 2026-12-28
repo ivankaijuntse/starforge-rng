@@ -14,6 +14,7 @@
 -- or the player's PlotSlot attribute; geometry constants live in
 -- PlotLayout so the orbit renderer (T10) agrees with the server.
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,13 +28,35 @@ local TRIM_COLOR = Color3.fromRGB(90, 200, 255)
 local FORGE_COLOR = Color3.fromRGB(255, 170, 60)
 local RING_COLORS = { Color3.fromRGB(90, 200, 255), Color3.fromRGB(180, 120, 255) }
 local RING_SEGMENTS = 36
--- Chunky world palette (#525, mirrors client Theme): checker grass,
--- cliff walls, wooden fences. Original primitives only.
-local GRASS_LIGHT = Color3.fromRGB(92, 214, 82)
-local GRASS_DARK = Color3.fromRGB(62, 178, 66)
+-- Chunky world palette (#525; style pass 2/5 #724 vs the reference
+-- video, mirrors client Theme): saturated lime checker grass, tan
+-- studded paths, light stone plot floor, wooden fences, red stall
+-- roofs, cream/navy signs, glowing yellow forge pedestal. Style
+-- only, original primitives, no copied assets or gameplay.
+local GRASS_LIGHT = Color3.fromRGB(118, 230, 72)
+local GRASS_DARK = Color3.fromRGB(76, 196, 64)
 local CLIFF_BROWN = Color3.fromRGB(146, 96, 58)
 local CLIFF_GREY = Color3.fromRGB(128, 126, 138)
 local FENCE_WOOD = Color3.fromRGB(168, 116, 62)
+local PATH_TAN = Color3.fromRGB(232, 199, 138)
+local PATH_TAN_DARK = Color3.fromRGB(214, 176, 110)
+local STONE_LIGHT = Color3.fromRGB(226, 224, 214)
+local STONE_DARK = Color3.fromRGB(202, 200, 190)
+local ROOF_RED = Color3.fromRGB(214, 52, 48)
+local SIGN_CREAM = Color3.fromRGB(250, 240, 214)
+local SIGN_NAVY = Color3.fromRGB(20, 26, 64)
+local PEDESTAL_YELLOW = Color3.fromRGB(255, 214, 64)
+
+-- Bright midday sky (#724): the reference world is flat, saturated
+-- and sunlit, so pin Lighting instead of inheriting place defaults.
+Lighting.ClockTime = 13
+Lighting.GeographicLatitude = 35
+Lighting.Brightness = 2
+Lighting.Ambient = Color3.fromRGB(150, 160, 175)
+Lighting.OutdoorAmbient = Color3.fromRGB(170, 185, 205)
+Lighting.GlobalShadows = true
+Lighting.EnvironmentDiffuseScale = 0.6
+Lighting.EnvironmentSpecularScale = 0.3
 
 type PlotRecord = {
 	slotIndex: number,
@@ -98,13 +121,13 @@ local function boardSign(part: Part, face: Enum.NormalId, heading: string, entry
 	gui.PixelsPerStud = PlotLayout.SignPixelsPerStud
 	gui.AlwaysOnTop = false
 	gui.LightInfluence = 0
-	local function band(text: string, topScale: number, heightScale: number): TextLabel
+	local function band(text: string, topScale: number, heightScale: number, color: Color3): TextLabel
 		local label = Instance.new("TextLabel")
 		label.Position = UDim2.fromScale(0.04, topScale)
 		label.Size = UDim2.fromScale(0.92, heightScale)
 		label.BackgroundTransparency = 1
 		label.Text = text
-		label.TextColor3 = accent
+		label.TextColor3 = color
 		label.TextStrokeTransparency = 0
 		label.Font = Enum.Font.LuckiestGuy
 		label.TextScaled = true
@@ -113,8 +136,10 @@ local function boardSign(part: Part, face: Enum.NormalId, heading: string, entry
 		return label
 	end
 	local headingFraction = PlotLayout.SignHeadingFraction
-	band(heading, 0.02, headingFraction - 0.02)
-	local entryLabel = band(entry, headingFraction, 1 - headingFraction - 0.02)
+	-- White bold heading on the navy board, accent entry under it
+	-- (#724, reference sign boards).
+	band(heading, 0.02, headingFraction - 0.02, Color3.fromRGB(255, 255, 255))
+	local entryLabel = band(entry, headingFraction, 1 - headingFraction - 0.02, accent)
 	gui.Parent = part
 	return entryLabel
 end
@@ -139,6 +164,11 @@ local function buildCheckerGrass(model: Model, center: { x: number, z: number },
 			tile.CanCollide = true
 			tile.CanQuery = true
 			tile.Parent = model
+			-- No grass studs inside the stone plot floor (#724);
+			-- the courtyard slabs cover those tiles.
+			if math.abs(x - center.x) < 24 and math.abs(z - center.z) < 24 then
+				continue
+			end
 			local stud = makePart(
 				"GrassStud",
 				Vector3.new(0.35, 2.6, 2.6),
@@ -215,6 +245,146 @@ local function buildFencePen(model: Model, cx: number, cz: number, baseTopY: num
 	end
 end
 
+-- Light stone tile floor (#724): the fenced plot interior reads as
+-- pale checker stone against the lime grass outside it. Slabs sit
+-- a hair above the grass tiles so feet/anvil/stations keep their
+-- heights; the forge and station pens stand on this floor.
+local function buildStoneFloor(model: Model, center: { x: number, z: number }, baseTopY: number)
+	local tiles = 6
+	local tileSize = 8
+	for tileX = 0, tiles - 1 do
+		for tileZ = 0, tiles - 1 do
+			local slab = makePart(
+				"StoneTile",
+				Vector3.new(tileSize, 0.3, tileSize),
+				CFrame.new(
+					center.x - 24 + tileSize * (tileX + 0.5),
+					baseTopY + 0.3,
+					center.z - 24 + tileSize * (tileZ + 0.5)
+				),
+				if (tileX + tileZ) % 2 == 0 then STONE_LIGHT else STONE_DARK,
+				Enum.Material.SmoothPlastic
+			)
+			slab.CanCollide = true
+			slab.CanQuery = true
+			slab.Parent = model
+		end
+	end
+end
+
+-- Tan studded paths (#724): a cross over the stone floor -- spawn
+-- (south) to forge to cliffs, and west-east along the station row
+-- linking SELL/FUSE -- with fat studs down each centreline.
+local function buildPaths(model: Model, center: { x: number, z: number }, baseTopY: number)
+	local function strip(name: string, size: Vector3, x: number, z: number)
+		local path = makePart(name, size, CFrame.new(x, baseTopY + 0.5, z), PATH_TAN, Enum.Material.SmoothPlastic)
+		path.Parent = model
+	end
+	strip("PathNorthSouth", Vector3.new(6, 0.12, 58), center.x, center.z + 3)
+	strip("PathStationRow", Vector3.new(52, 0.12, 6), center.x, center.z + 15)
+	local function stud(x: number, z: number)
+		local part = makePart(
+			"PathStud",
+			Vector3.new(0.22, 2.2, 2.2),
+			CFrame.new(x, baseTopY + 0.62, z) * CFrame.Angles(0, 0, math.pi / 2),
+			PATH_TAN_DARK,
+			Enum.Material.SmoothPlastic
+		)
+		part.Shape = Enum.PartType.Cylinder
+		part.Parent = model
+	end
+	for offset = -24, 24, 6 do
+		stud(center.x, center.z + offset)
+	end
+	for offset = -24, 24, 6 do
+		if offset ~= 0 then
+			stud(center.x + offset, center.z + 15)
+		end
+	end
+end
+
+-- Wooden post-rail fence (#724) around the plot at +/-27 studs,
+-- with a south entrance gap on the spawn path. Visual only (like
+-- the station pens), so movement/gameplay are unchanged; cliffs
+-- still wall the north and sides behind it.
+local function buildPerimeterFence(model: Model, center: { x: number, z: number }, baseTopY: number)
+	local edge = 27
+	local function rail(x: number, z: number, sx: number, sz: number)
+		for _, y in ipairs({ baseTopY + 1.1, baseTopY + 2.1 }) do
+			local part =
+				makePart("PlotFenceRail", Vector3.new(sx, 0.35, sz), CFrame.new(x, y, z), FENCE_WOOD, Enum.Material.Wood)
+			part.Parent = model
+		end
+	end
+	rail(center.x, center.z - edge, edge * 2, 0.35)
+	rail(center.x - edge, center.z, 0.35, edge * 2)
+	rail(center.x + edge, center.z, 0.35, edge * 2)
+	rail(center.x - 15.5, center.z + edge, 23, 0.35)
+	rail(center.x + 15.5, center.z + edge, 23, 0.35)
+	local function post(x: number, z: number)
+		local part = makePart(
+			"PlotFencePost",
+			Vector3.new(0.6, 2.6, 0.6),
+			CFrame.new(x, baseTopY + 1.3, z),
+			FENCE_WOOD,
+			Enum.Material.Wood
+		)
+		part.Parent = model
+	end
+	for offset = -edge, edge, 6 do
+		post(center.x + offset, center.z - edge)
+		if offset ~= -edge then
+			post(center.x - edge, center.z + offset)
+			post(center.x + edge, center.z + offset)
+		end
+		if math.abs(offset) >= 6 and math.abs(offset) ~= edge then
+			post(center.x + offset, center.z + edge)
+		end
+	end
+end
+
+-- Blocky crystal/rock props (#724): original space-themed cubes in
+-- the reference's flat chunky style, colour-accented per corner
+-- (pink/grape/cyan/gold -- recolour identity, no zones). Low and
+-- clear of paths, pens, spawn and the forge stance.
+local function buildProps(model: Model, center: { x: number, z: number }, baseTopY: number)
+	local clusters = {
+		{ x = -24, z = -20, color = Color3.fromRGB(240, 80, 160) },
+		{ x = 24, z = -20, color = Color3.fromRGB(150, 80, 255) },
+		{ x = -24, z = 24, color = Color3.fromRGB(64, 200, 235) },
+		{ x = 24, z = 24, color = Color3.fromRGB(255, 196, 40) },
+	}
+	for _, cluster in ipairs(clusters) do
+		local rock = makePart(
+			"PropRock",
+			Vector3.new(3, 1.6, 3),
+			CFrame.new(center.x + cluster.x, baseTopY + 1.1, center.z + cluster.z),
+			CLIFF_GREY,
+			Enum.Material.Slate
+		)
+		rock.Parent = model
+		for index, crystal in ipairs({
+			{ dx = -0.9, dz = 0.4, height = 3.4, tilt = 0.28 },
+			{ dx = 0.8, dz = -0.5, height = 2.4, tilt = -0.34 },
+			{ dx = 0.1, dz = 1, height = 1.7, tilt = 0.12 },
+		}) do
+			local part = makePart(
+				"PropCrystal" .. index,
+				Vector3.new(0.9, crystal.height, 0.9),
+				CFrame.new(
+					center.x + cluster.x + crystal.dx,
+					baseTopY + 1.4 + crystal.height / 2,
+					center.z + cluster.z + crystal.dz
+				) * CFrame.Angles(crystal.tilt, index * 0.7, crystal.tilt),
+				cluster.color,
+				Enum.Material.Neon
+			)
+			part.Transparency = 0.15
+			part.Parent = model
+		end
+	end
+end
+
 -- Sell/Fuse station (#525, mechanic #634): chunky counter, glowing
 -- ring marker on the grass, big sign naming the working action
 -- (SELL/FUSE panels in the HUD; the pads are the world markers).
@@ -230,7 +400,7 @@ local function buildStation(
 	local ring = makePart(
 		name .. "Ring",
 		Vector3.new(0.15, 11, 11),
-		CFrame.new(cx, baseTopY + 0.5, cz) * CFrame.Angles(0, 0, math.pi / 2),
+		CFrame.new(cx, baseTopY + 0.72, cz) * CFrame.Angles(0, 0, math.pi / 2),
 		accent,
 		Enum.Material.Neon
 	)
@@ -254,6 +424,16 @@ local function buildStation(
 		Enum.Material.Neon
 	)
 	top.Parent = model
+	-- Cream stall front (#724) facing the pen approach, under the
+	-- accent counter top; the red pitched roof goes over the sign.
+	local front = makePart(
+		name .. "CounterFront",
+		Vector3.new(6.6, 2.2, 0.2),
+		CFrame.new(cx, baseTopY + 1.6, cz + 1.65),
+		SIGN_CREAM,
+		Enum.Material.SmoothPlastic
+	)
+	front.Parent = model
 	-- Sign board on posts above the counter (#605): the text is a
 	-- SurfaceGui on this board's faces (both sides, so it reads from
 	-- the pen approach and from spawn), never floating beside the pad.
@@ -261,8 +441,8 @@ local function buildStation(
 	for _, postX in ipairs({ cx - sign.widthStuds / 2 + 0.8, cx + sign.widthStuds / 2 - 0.8 }) do
 		local post = makePart(
 			name .. "SignPost",
-			Vector3.new(0.5, sign.centerHeightStuds, 0.5),
-			CFrame.new(postX, baseTopY + sign.centerHeightStuds / 2, cz + 3),
+			Vector3.new(0.5, sign.centerHeightStuds + 2.6, 0.5),
+			CFrame.new(postX, baseTopY + (sign.centerHeightStuds + 2.6) / 2, cz + 3),
 			FENCE_WOOD,
 			Enum.Material.Wood
 		)
@@ -272,12 +452,33 @@ local function buildStation(
 		name .. "SignBoard",
 		Vector3.new(sign.widthStuds, sign.heightStuds, 0.4),
 		CFrame.new(cx, baseTopY + sign.centerHeightStuds, cz + 3),
-		Color3.fromRGB(24, 22, 44),
+		SIGN_NAVY,
 		Enum.Material.SmoothPlastic
 	)
 	signBoard.Parent = model
 	boardSign(signBoard, Enum.NormalId.Front, name, entry, accent)
 	boardSign(signBoard, Enum.NormalId.Back, name, entry, accent)
+	-- Red strip under the navy board + red pitched stall roof
+	-- (#724; reference stall/price-board language, style only).
+	local strip = makePart(
+		name .. "SignStrip",
+		Vector3.new(sign.widthStuds, 0.5, 0.45),
+		CFrame.new(cx, baseTopY + sign.centerHeightStuds - sign.heightStuds / 2 - 0.3, cz + 3),
+		ROOF_RED,
+		Enum.Material.SmoothPlastic
+	)
+	strip.Parent = model
+	for _, side in ipairs({ -1, 1 }) do
+		local roof = makePart(
+			name .. "Roof",
+			Vector3.new(sign.widthStuds + 1.6, 0.35, 2.8),
+			CFrame.new(cx, baseTopY + sign.centerHeightStuds + 2.3, cz + 3 + side * 1.15)
+				* CFrame.Angles(side * 0.5, 0, 0),
+			ROOF_RED,
+			Enum.Material.SmoothPlastic
+		)
+		roof.Parent = model
+	end
 	buildFencePen(model, cx, cz, baseTopY)
 end
 
@@ -311,7 +512,11 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	-- walls, Sell/Fuse station pens. No BEST PULL / TOP MONEY boards
 	-- (removed #633, owner dispatch).
 	buildCheckerGrass(model, center, size, baseTopY)
+	buildStoneFloor(model, center, baseTopY)
+	buildPaths(model, center, baseTopY)
 	buildCliffs(model, center, half, baseTopY)
+	buildPerimeterFence(model, center, baseTopY)
+	buildProps(model, center, baseTopY)
 	buildStation(
 		model,
 		"SELL",
@@ -348,14 +553,25 @@ local function buildPlot(player: Player, slotIndex: number): Model
 		trim.Parent = model
 	end
 
-	-- Forge at the center: cylinder plinth + neon core sphere + the
-	-- plot's single PointLight (light caps per AGENTS.md / DESIGN.md).
+	-- Forge at the center: light stone cylinder plinth on a glowing
+	-- yellow pedestal disc (#724) + neon core sphere + the plot's
+	-- single PointLight (light caps per AGENTS.md / DESIGN.md).
+	local pedestal = makePart(
+		"ForgePedestalDisc",
+		Vector3.new(0.25, 11, 11),
+		CFrame.new(center.x, baseTopY + 0.68, center.z) * CFrame.Angles(0, 0, math.pi / 2),
+		PEDESTAL_YELLOW,
+		Enum.Material.Neon
+	)
+	pedestal.Shape = Enum.PartType.Cylinder
+	pedestal.Transparency = 0.15
+	pedestal.Parent = model
 	local plinth = makePart(
 		"ForgePlinth",
 		Vector3.new(2, 6, 6),
 		CFrame.new(center.x, baseTopY + 1, center.z) * CFrame.Angles(0, 0, math.pi / 2),
-		Color3.fromRGB(48, 48, 64),
-		Enum.Material.Metal
+		STONE_DARK,
+		Enum.Material.SmoothPlastic
 	)
 	plinth.Shape = Enum.PartType.Cylinder
 	plinth.CanCollide = true
@@ -405,7 +621,7 @@ local function buildPlot(player: Player, slotIndex: number): Model
 		local aura = makePart(
 			"ForgeAura" .. discIndex,
 			Vector3.new(0.08, disc.diameter, disc.diameter),
-			CFrame.new(center.x, baseTopY + 0.06 + 0.04 * discIndex, center.z) * CFrame.Angles(0, 0, math.pi / 2),
+			CFrame.new(center.x, baseTopY + 0.58 + 0.04 * discIndex, center.z) * CFrame.Angles(0, 0, math.pi / 2),
 			disc.color,
 			Enum.Material.Neon
 		)
@@ -499,10 +715,12 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	billboard.AlwaysOnTop = false
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
+	-- Coloured banner board with white outlined text (#724).
+	label.BackgroundColor3 = Color3.fromRGB(132, 62, 220)
+	label.BackgroundTransparency = 0.1
 	label.Text = string.format("%s's Starforge", player.DisplayName)
-	label.TextColor3 = Color3.fromRGB(170, 235, 255)
-	label.TextStrokeTransparency = 0.2
+	label.TextColor3 = Color3.fromRGB(255, 255, 255)
+	label.TextStrokeTransparency = 0
 	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.TextWrapped = true

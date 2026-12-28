@@ -60,6 +60,18 @@ local function run(): number
 	check(Theme.TooltipNavy.b > Theme.TooltipNavy.r, "tooltip is navy")
 	check(Theme.RailPink.r > 200 and Theme.RailOrange.g > 100, "rail pink/orange saturated")
 
+	-- Style pass 2/5 (#724) world palette: lime grass, warm tan
+	-- path, pale stone, red roof, navy sign, yellow pedestal.
+	check(Theme.GrassLight.g > 200 and Theme.GrassLight.g > Theme.GrassLight.r, "grass is saturated lime")
+	check(Theme.PathTan.r > Theme.PathTan.g and Theme.PathTan.g > Theme.PathTan.b, "path is warm tan")
+	check(Theme.PathTanDark.r < Theme.PathTan.r, "path studs darker than path")
+	check(Theme.StoneLight.r > 200 and Theme.StoneDark.r > 180, "stone floor is light")
+	check(Theme.StoneLight.r > Theme.StoneDark.r, "stone checker shades differ")
+	check(Theme.RoofRed.r > 180 and Theme.RoofRed.g < 90, "stall roof is red")
+	check(Theme.SignCream.r > 240 and Theme.SignCream.b > 180, "sign cream is pale")
+	check(Theme.SignNavy.b > Theme.SignNavy.r and Theme.SignNavy.r < 40, "sign board is dark navy")
+	check(Theme.PedestalYellow.r > 240 and Theme.PedestalYellow.g > 180, "pedestal disc is glowing yellow")
+
 	return checks
 end
 
