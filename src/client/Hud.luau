@@ -78,7 +78,6 @@ local function shade(parent: Instance)
 	gradient.Parent = parent
 end
 
-
 -- Button hover/press juice (#725): a UIScale tweens to the Theme
 -- motion scales; restores on leave/release so a press that slides
 -- off never leaves the button squashed.
