@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local PlotLayout = require(ReplicatedStorage:WaitForChild("PlotLayout"))
+local AssetLoader = require(script.Parent:WaitForChild("AssetLoader"))
 local ForgeMath = require(ReplicatedStorage:WaitForChild("ForgeMath"))
 
 local BASE_COLOR = Color3.fromRGB(16, 16, 30)
@@ -806,6 +807,10 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	spawn.Parent = model
 
 	model.Parent = plotsFolder
+	-- Owner Creator Store props (asset pass 1/3, #784): loaded async
+	-- and script-stripped by AssetLoader; the primitive dressing
+	-- above is the fallback if any load fails.
+	AssetLoader.decoratePlot(model, center, baseTopY)
 	return model
 end
 

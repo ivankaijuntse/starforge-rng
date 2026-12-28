@@ -24,6 +24,10 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   a light stone tile floor, tan studded paths, post-rail perimeter
   fence, red-roof SELL/FUSE stalls with navy signs, glowing yellow
   forge pedestal, colour-accented crystal props; pass 4/5 #726 adds chunky primitive clouds and denser grass/path studs).
+  Owner-supplied Creator Store prop packs (asset pass 1/3, #784)
+  dress the plot edges/pedestal when they load server-side
+  (script-stripped, inert); the primitive dressing is the
+  fallback if a load fails.
 - **Orbit renderer (T10):** your best bodies orbit as primitives using
   the shared rarity visual params (evenly spaced per ring, outer rings
   slower, rare tiers glowing harder), with aura discs, circling orbs,

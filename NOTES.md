@@ -413,6 +413,33 @@
   constant income popups (1s tick spam), letter-free drawn
   icons instead of copied art. Style only; gameplay/economy/
   odds/timing/labels/version placement unchanged.
+- Owner assets (agent-board #784, asset pass 1/3 vs reference
+  video; passes 2-3 #785-#786 check/polish): the only external
+  assets are the eight owner-supplied Creator Store IDs in
+  `src/shared/AssetConfig.luau` (verified name/type/creator/price,
+  video element, placements, primitive fallback; pinned in
+  `tests/assets.spec.luau`). `src/server/AssetLoader.luau` loads
+  each enabled asset once per server via InsertService:LoadAsset
+  in pcall, destroys every Script/LocalScript/ModuleScript (plus
+  prompts/GUIs/sounds/lights/emitters) before parenting, anchors
+  parts non-colliding/non-query, clamps scale, skips props over
+  300 descendants, and clones per plot inside the fence; any load
+  failure leaves the v0.16.0 primitive dressing untouched.
+  Placed: Stud Nature Starter Pack 97424713340885 (@Erenderjeager,
+  corner/edge nature props), Stud pack V1 128071741625902
+  (@Gaelrivera135, contents unverified, small fence props), Studded
+  Egg Pack V2 88819831632185 (@6umpk1n, two static pedestal props,
+  no egg gameplay). Logged but NOT placed, with reasons in config:
+  UIverse Main HUD Kit 111515176976335, Skill Tree Kit
+  77441472563864 (STEAL/HATCHING/EGG THIEF), Nametag Kit
+  77461106559173, Daily Reward Popup Kit 119058874566751 (all
+  @BeePlayz000, script-dependent; existing HUD/DM tree/nameplate/
+  popups cover those video elements), and Steal An Egg
+  106206596734864 (Muslim Staff; contents unverified, prohibited
+  mechanic). Style only; gameplay/economy/odds/timing unchanged.
+  If loads fail in Studio the owner may need to own/get the free
+  assets or enable free-asset insertion for the experience;
+  agents never buy assets.
 - Roll (T5): `src/server/RollService.server.luau` is the
   server-authoritative roll handler wiring; the pure core is
   `src/server/RollCore.luau` (ModuleScript, since a .server Script
@@ -1155,3 +1182,33 @@ the same PR.
   Studio playtest owed (no Studio here; owner checklist in PR
   covers all 5 passes): hover preview vs tap/craft, narrow +
   wide aspect text fit, v0.16.0 bottom-right.
+
+- 2026-12-28 (agent-board #784, muse-builder-2): asset pass 1/3,
+  owner Creator Store assets vs reference video (youtube
+  0SAmzM5OJzs; style only, no gameplay mimicry). All eight IDs
+  verified on their Creator Store pages (all free Models):
+  UIverse Main HUD/Skill Tree/Nametag/Daily Reward kits
+  (@BeePlayz000), Steal An Egg (Muslim Staff, contents
+  unverified), Stud Nature Starter Pack (@Erenderjeager), Stud
+  pack V1 (@Gaelrivera135, contents unverified), Studded Egg
+  Pack V2 (@6umpk1n). New `src/shared/AssetConfig.luau` (single
+  ID config + asset log + validate()) and
+  `src/server/AssetLoader.luau` (load once, pcall, strip all
+  scripts/prompts/GUIs/sounds/lights/emitters before parenting,
+  anchored non-colliding, scale-clamped, descendant-capped,
+  clone per plot, primitive fallback); PlotService decorates
+  each plot async so spawn never waits on a load. Placed the
+  three prop packs (nature corners/edges, stud-pack fence
+  props, two static pedestal eggs); the four UI kits and Steal
+  An Egg are logged unplaced with exact reasons (script-
+  dependent and/or prohibited steal/egg/hatch mechanics;
+  existing surfaces already match those video elements).
+  Config.Version 0.16.0 -> 0.17.0 (minor, feature). Tier B
+  (external asset loading). CHECK vs video: nature/stud props
+  at plot edges (opening/0:44), pedestal eggs (0:44-2:12),
+  HUD/tree/nameplate/reveal elements unchanged from passes 1-5
+  (2:14-6:28 panels, 4:26 reveals). Studio playtest owed:
+  props actually load (own/get free assets or enable
+  free-asset insertion if LoadAsset fails), scale/pivot of
+  picked pack children, no script/GUI remnants, fallback with
+  assets unavailable, v0.17.0 bottom-right.
