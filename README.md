@@ -25,11 +25,12 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   fence, red-roof SELL/FUSE stalls with navy signs, glowing yellow
   forge pedestal, colour-accented crystal props; pass 4/5 #726 adds chunky primitive clouds and denser grass/path studs).
   Owner-supplied Creator Store prop packs (asset pass 1/3, #784;
-  pass 2/3 #785 placement/composition fixes) dress the plot
-  edges/entrance/pedestal when they load server-side
-  (script-stripped, inert, footprint-capped clear of paths and
-  station pens); the primitive dressing is the fallback if a
-  load fails.
+  pass 2/3 #785 placement/composition fixes; pass 3/3 #786 final
+  polish/load-failure safety) dress the plot edges/entrance/
+  stalls/pedestal when they load server-side (script- and
+  function-stripped, inert, footprint- and budget-capped clear of
+  paths and station pens, zone-tinted placeholders); the
+  primitive dressing is the fallback if a load fails.
 - **Orbit renderer (T10):** your best bodies orbit as primitives using
   the shared rarity visual params (evenly spaced per ring, outer rings
   slower, rare tiers glowing harder), with aura discs, circling orbs,

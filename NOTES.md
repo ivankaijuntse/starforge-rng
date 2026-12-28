@@ -418,13 +418,19 @@
   assets are the eight owner-supplied Creator Store IDs in
   `src/shared/AssetConfig.luau` (verified name/type/creator/price,
   video element, placements, primitive fallback; pinned in
-  `tests/assets.spec.luau`). `src/server/AssetLoader.luau` loads
-  each enabled asset once per server via InsertService:LoadAsset
-  in pcall, destroys every Script/LocalScript/ModuleScript (plus
-  prompts/GUIs/sounds/lights/emitters) before parenting, anchors
-  parts non-colliding/non-query, clamps scale, skips props over
-  300 descendants, and clones per plot inside the fence; any load
-  failure leaves the v0.16.0 primitive dressing untouched.
+  `tests/assets.spec.luau`; this section + that table are the
+  final asset log). `src/server/AssetLoader.luau` loads each
+  enabled asset once per server via InsertService:LoadAsset in
+  pcall (concurrent plots wait for the one load), destroys every
+  Script/LocalScript/ModuleScript (plus prompts/GUIs/sounds/
+  lights/emitters/explosions/spawn locations/seats/movers/
+  joints/constraints/force fields) before parenting, anchors
+  parts non-colliding/non-query, clamps scale, enforces per-prop
+  (300) and per-plot (16 placements, 1800 descendants) budgets,
+  and clones per plot inside the fence; any failure -- load
+  error, script-only/empty prop, oversized prop, placement
+  error -- leaves the v0.16.0 primitive dressing untouched,
+  warns at most once per asset, and never blocks spawn.
   Pass 2/3 (#785, v0.17.1): pickProps unwraps single-child
   Folder/Model pack wrappers (only when the inner container holds
   2+ props, so a lone prop is never dismantled); placeProp treats
@@ -434,9 +440,18 @@
   and the south pen-to-fence corridor to frame the entrance,
   north path end, edges and pedestal; validate() pins footprint
   inside the +/-27 fence and clear of the path cross/station
-  pens, and the spec pins mirror symmetry. Deferred to pass 3
-  (#786): zone-colour prop tinting, stall/sign dressing density,
-  late-plot density, load-failure safety extras.
+  pens, and the spec pins mirror symmetry. Pass 3/3 (#786,
+  v0.17.2, final): explicit `isPack` discriminator (only verified
+  packs are picked/unwrapped; a single prop is placed whole,
+  closing review #791's Codex P2), Explosion/SpawnLocation/Seat/
+  mover/joint stripping incl. prop roots, zone tinting (only
+  near-grey placeholder parts blend 35% toward the placement's
+  grass/path/stall-roof/pedestal zone colour; saturated authored
+  colours and Neon stay exact, pure `AssetConfig.tintForPart`),
+  mid-edge nature density + stall-corner dressing (16 placements
+  per plot, all mirror-symmetric, validate-clear of paths/pens),
+  per-plot descendant budget, warn-once failure paths, and no
+  per-clone re-sanitize (template sanitized once at load).
   Placed: Stud Nature Starter Pack 97424713340885 (@Erenderjeager,
   corner/edge nature props), Stud pack V1 128071741625902
   (@Gaelrivera135, contents unverified, small fence props), Studded
@@ -1252,3 +1267,44 @@ the same PR.
   Studio playtest owed: actual pack-child scale/pivot/colour at
   the new placements, entrance/north framing from spawn, eggs vs
   pedestal glow, v0.17.1 bottom-right.
+
+- 2026-12-28 (agent-board #786, muse-builder-3): asset pass 3/3
+  (final) vs reference video (youtube 0SAmzM5OJzs), base eb70d45
+  (pass 2/3 PR #53 merged, review #791). Closed every pass-2
+  deferral: zone-colour tinting (3:08/7:24/7:50; near-grey
+  placeholder parts only, authored colours exact), stall/sign
+  dressing (small roof-tinted props at the stall row's north
+  corners, clear of pens/row), late-plot density (11:30-12:44;
+  mid-edge nature pair, 16 placements/plot total), and
+  Explosion/SpawnLocation/Seat (+mover/joint/constraint/force
+  field) stripping incl. prop roots; plus review #791's Codex
+  P2 explicit `isPack` discriminator, per-plot descendant
+  budget (1800) beside the per-prop cap (300), warn-once
+  failure paths (load error / empty-after-strip / over-cap /
+  placement error all keep primitive fallback, game playable),
+  concurrent plots waiting on the single cached load instead of
+  skipping dressing, and dropping the redundant per-clone
+  re-sanitize. Final per-asset table: PLACED Stud Nature
+  Starter Pack 97424713340885 (8 edge placements, grass tint),
+  Stud pack V1 128071741625902 (6 entrance/north/stall
+  placements, path/stall tints), Studded Egg Pack V2
+  88819831632185 (2 pedestal placements, pedestal tint);
+  REJECTED with reasons in AssetConfig: UIverse Main HUD
+  111515176976335, Skill Tree 77441472563864, Nametag
+  77461106559173, Daily Reward 119058874566751 (script-
+  dependent and/or prohibited steal/egg/hatch surfaces,
+  existing code-built surfaces match the video), Steal An Egg
+  106206596734864 (contents unverified, prohibited mechanic).
+  Accepted remaining differences: pack-child identity/scale/
+  colour and actual load success are Studio-only (no load in
+  CI), props are static (wind scripts stripped), UI/egg kits
+  stay unplaced by design. Style only; no gameplay/economy/
+  odds change. Config.Version 0.17.1 -> 0.17.2 (patch, final
+  polish). Tier B (external asset loading). Studio playtest
+  owed (all 3 passes): props load (own/get the free assets or
+  enable free-asset insertion for the experience if LoadAsset
+  warns once per asset in output), picked-child scale/pivot/
+  colour incl. zone tint on grey parts, stall-corner/edge
+  density from spawn, no script/GUI/seat/spawn remnants,
+  fallback dressing + full playability with assets unavailable,
+  v0.17.2 bottom-right; publish only after that check.

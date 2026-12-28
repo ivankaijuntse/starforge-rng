@@ -1,6 +1,7 @@
 --!strict
 -- Server-side loader for owner-supplied Creator Store assets
--- (agent-board #784, asset pass 1/3; #785 pass 2/3 placement fixes). The ID list, verified store
+-- (agent-board #784, asset pass 1/3; #785 pass 2/3 placement fixes;
+-- #786 pass 3/3 final safety/perf audit). The ID list, verified store
 -- identity, placements and fallbacks live in
 -- src/shared/AssetConfig.luau; this module only loads and places.
 --
@@ -12,13 +13,17 @@
 --    the v0.16.0 primitive dressing in place and warns once.
 -- 2. Strip before parenting: every Script/LocalScript/ModuleScript
 --    (backdoor prevention), plus prompts/detectors, GUIs, sounds,
---    lights and particle emitters, so a loaded prop can only be
---    inert geometry. Parts are anchored, non-colliding, non-query,
---    non-touch, shadowless.
--- 3. Bound the blast radius: a prop over the descendant cap is
---    skipped, scale is clamped by height AND footprint, and
---    placement is code-positioned inside the plot fence, clear of
---    paths/pens (AssetConfig.validate). Gameplay/economy/odds
+--    lights, emitters, explosions, spawn locations, seats, movers,
+--    joints/constraints and force fields (#786), so a loaded prop
+--    can only be inert geometry. Parts are anchored, non-colliding,
+--    non-query, non-touch, shadowless.
+-- 3. Bound the blast radius: per-prop and per-plot descendant caps,
+--    scale clamped by height AND footprint, placement code-
+--    positioned inside the plot fence, clear of paths/pens
+--    (AssetConfig.validate). Every failure path -- load error,
+--    script-only/empty prop, oversized prop, placement error --
+--    keeps the primitive fallback, warns at most once per asset,
+--    and never blocks spawn or gameplay. Gameplay/economy/odds
 --    never read this.
 
 local InsertService = game:GetService("InsertService")
@@ -33,23 +38,48 @@ type Placement = AssetConfig.Placement
 -- remembered failure so a broken asset warns once, not per plot.
 local templates: { [number]: Model | false } = {}
 local loading: { [number]: boolean } = {}
+-- One warning per asset per failure kind, never per plot (#786).
+local warned: { [string]: boolean } = {}
+
+local function warnOnce(key: string, message: string)
+	if not warned[key] then
+		warned[key] = true
+		warn(message)
+	end
+end
+
+-- Classes that must never survive into a placed prop: code, UI,
+-- sound/light/effects, and anything functional (explosion, spawn,
+-- seat, mover, joint/constraint, force field). Checked for every
+-- descendant and for the prop root itself (#786).
+local function isStripped(instance: Instance): boolean
+	return instance:IsA("LuaSourceContainer")
+		or instance:IsA("ProximityPrompt")
+		or instance:IsA("ClickDetector")
+		or instance:IsA("GuiObject")
+		or instance:IsA("BillboardGui")
+		or instance:IsA("SurfaceGui")
+		or instance:IsA("Sound")
+		or instance:IsA("Light")
+		or instance:IsA("ParticleEmitter")
+		or instance:IsA("Trail")
+		or instance:IsA("Beam")
+		or instance:IsA("Humanoid")
+		or instance:IsA("Explosion")
+		or instance:IsA("SpawnLocation")
+		or instance:IsA("Seat")
+		or instance:IsA("BodyMover")
+		or instance:IsA("JointInstance")
+		or instance:IsA("Constraint")
+		or instance:IsA("ForceField")
+		or instance:IsA("Fire")
+		or instance:IsA("Smoke")
+		or instance:IsA("Sparkles")
+end
 
 local function sanitize(root: Instance)
 	for _, descendant in ipairs(root:GetDescendants()) do
-		if
-			descendant:IsA("LuaSourceContainer")
-			or descendant:IsA("ProximityPrompt")
-			or descendant:IsA("ClickDetector")
-			or descendant:IsA("GuiObject")
-			or descendant:IsA("BillboardGui")
-			or descendant:IsA("SurfaceGui")
-			or descendant:IsA("Sound")
-			or descendant:IsA("Light")
-			or descendant:IsA("ParticleEmitter")
-			or descendant:IsA("Trail")
-			or descendant:IsA("Beam")
-			or descendant:IsA("Humanoid")
-		then
+		if isStripped(descendant) then
 			descendant:Destroy()
 		elseif descendant:IsA("BasePart") then
 			descendant.Anchored = true
@@ -67,8 +97,20 @@ local function loadTemplate(entry: AssetEntry): Model?
 		return if cached == false then nil else cached
 	end
 	if loading[entry.id] then
-		-- Another plot is already loading it; that plot's clones are
-		-- the ones that matter, this plot keeps its primitives.
+		-- Another plot is already loading it (#786): wait (bounded,
+		-- off the spawn path) for that one load, then share the
+		-- cached template/failure instead of this plot keeping
+		-- primitives forever or LoadAsset running twice.
+		for _ = 1, 300 do
+			if not loading[entry.id] then
+				break
+			end
+			task.wait(0.1)
+		end
+		local waited = templates[entry.id]
+		if waited ~= nil then
+			return if waited == false then nil else waited
+		end
 		return nil
 	end
 	loading[entry.id] = true
@@ -106,7 +148,12 @@ end
 -- prop asset arrives as one model. Return the child models/parts to
 -- place (spread across the pack for variety), or the whole template
 -- when there is nothing sensible to pick from.
-local function pickProps(template: Model, count: number): { Instance }
+local function pickProps(template: Model, count: number, isPack: boolean): { Instance }
+	if not isPack then
+		-- Explicit discriminator (#786): a single prop is placed
+		-- whole, never unwrapped/dismantled into its parts.
+		return { template }
+	end
 	local container: Instance = template
 	-- Descend through single-child Folder/Model wrappers (organized
 	-- packs; LoadAsset may wrap a pack Model in another Model, #785
@@ -148,20 +195,53 @@ local function pickProps(template: Model, count: number): { Instance }
 	return picked
 end
 
+-- Returns placed descendant count (0 = skipped, fallback stays).
+-- maxDescendants is the tighter of the per-prop cap and the plot's
+-- remaining budget, computed by the caller (#786).
 local function placeProp(
 	prop: Instance,
 	placement: Placement,
 	center: { x: number, z: number },
 	baseTopY: number,
 	parent: Instance,
-	entry: AssetEntry
-)
-	if #prop:GetDescendants() > AssetConfig.MaxDescendantsPerProp then
-		warn(string.format("[Starforge] asset %d (%s) prop over descendant cap, skipped", entry.id, entry.name))
-		return
+	entry: AssetEntry,
+	maxDescendants: number
+): number
+	if isStripped(prop) then
+		warnOnce(
+			"stripped-root-" .. entry.id,
+			string.format("[Starforge] asset %d (%s) prop root is a stripped class, skipped", entry.id, entry.name)
+		)
+		return 0
 	end
+	local descendants = prop:GetDescendants()
+	if #descendants > maxDescendants then
+		warnOnce(
+			"over-cap-" .. entry.id,
+			string.format("[Starforge] asset %d (%s) prop over descendant cap/budget, skipped", entry.id, entry.name)
+		)
+		return 0
+	end
+	local hasPart = prop:IsA("BasePart")
+	if not hasPart then
+		for _, descendant in ipairs(descendants) do
+			if descendant:IsA("BasePart") then
+				hasPart = true
+				break
+			end
+		end
+	end
+	if not hasPart then
+		-- Script/GUI-only asset: stripping left nothing to place.
+		warnOnce(
+			"empty-" .. entry.id,
+			string.format("[Starforge] asset %d (%s) has no geometry after stripping, skipped", entry.id, entry.name)
+		)
+		return 0
+	end
+	-- Template was sanitized once at load; clones inherit anchored/
+	-- stripped state, so no per-clone re-sanitize (#786 perf).
 	local clone = prop:Clone()
-	sanitize(clone)
 	local model: Model
 	if clone:IsA("Model") then
 		model = clone
@@ -202,7 +282,24 @@ local function placeProp(
 				targetZ - boxCFrame.Position.Z
 			)
 	)
+	-- Zone tint (#786): only near-grey placeholder parts blend
+	-- toward the zone colour; authored colours/Neon stay exact.
+	local function tintPart(part: BasePart)
+		if part.Material ~= Enum.Material.Neon then
+			local r, g, b = AssetConfig.tintForPart(part.Color.R, part.Color.G, part.Color.B, placement.zoneTint)
+			part.Color = Color3.new(r, g, b)
+		end
+	end
+	if clone:IsA("BasePart") then
+		tintPart(clone)
+	end
+	for _, descendant in ipairs(clone:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			tintPart(descendant)
+		end
+	end
 	model.Parent = parent
+	return #descendants
 end
 
 local AssetLoader = {}
@@ -216,16 +313,40 @@ function AssetLoader.decoratePlot(plotModel: Model, center: { x: number, z: numb
 	local folder = Instance.new("Folder")
 	folder.Name = "OwnerAssets"
 	folder.Parent = plotModel
+	-- Shared per-plot descendant budget across the async entries;
+	-- check+place+charge is one synchronous segment per prop, so
+	-- concurrent entry threads cannot overspend it (#786).
+	local placedDescendants = 0
 	for _, entry in ipairs(AssetConfig.enabledEntries()) do
 		task.spawn(function()
 			local template = loadTemplate(entry)
 			if template == nil or folder.Parent == nil then
 				return
 			end
-			local props = pickProps(template, #entry.placements)
+			local props = pickProps(template, #entry.placements, entry.isPack)
 			for index, placement in ipairs(entry.placements) do
+				if folder.Parent == nil then
+					return
+				end
 				local prop = props[((index - 1) % #props) + 1]
-				placeProp(prop, placement, center, baseTopY, folder, entry)
+				local budget = math.min(
+					AssetConfig.MaxDescendantsPerProp,
+					AssetConfig.MaxDescendantsPerPlot - placedDescendants
+				)
+				local ok, placed = pcall(placeProp, prop, placement, center, baseTopY, folder, entry, budget)
+				if ok then
+					placedDescendants += placed
+				else
+					warnOnce(
+						"place-error-" .. entry.id,
+						string.format(
+							"[Starforge] asset %d (%s) placement failed, keeping primitive fallback: %s",
+							entry.id,
+							entry.name,
+							tostring(placed)
+						)
+					)
+				end
 			end
 		end)
 	end
