@@ -46,6 +46,7 @@ local ROOF_RED = Color3.fromRGB(214, 52, 48)
 local SIGN_CREAM = Color3.fromRGB(250, 240, 214)
 local SIGN_NAVY = Color3.fromRGB(20, 26, 64)
 local PEDESTAL_YELLOW = Color3.fromRGB(255, 214, 64)
+local CLOUD_WHITE = Color3.fromRGB(248, 250, 255)
 
 -- Bright midday sky (#724): the reference world is flat, saturated
 -- and sunlit, so pin Lighting instead of inheriting place defaults.
@@ -84,6 +85,50 @@ local function makePart(name: string, size: Vector3, cframe: CFrame, color: Colo
 	part.CanTouch = false
 	return part
 end
+
+-- Chunky primitive clouds (style pass 4/5 #726): the reference sky
+-- carries flat white cloud blobs over the plots; pass 2 left the
+-- sky Lighting-only. Built once, shared by every plot, purely
+-- visual (no collision/query/touch, no shadows).
+local function buildClouds()
+	local folder = Instance.new("Folder")
+	folder.Name = "StarforgeSky"
+	folder.Parent = Workspace
+	-- Deterministic clusters: { x, y, z, scale }.
+	local clusters = {
+		{ -120, 92, -140, 1.2 },
+		{ -40, 104, -170, 1.5 },
+		{ 60, 96, -150, 1.1 },
+		{ 150, 108, -120, 1.4 },
+		{ -160, 100, -40, 1.3 },
+		{ 180, 94, 20, 1.2 },
+		{ -90, 110, 90, 1.4 },
+		{ 90, 102, 130, 1.3 },
+	}
+	for _, cluster in ipairs(clusters) do
+		local cx, cy, cz, scale = cluster[1], cluster[2], cluster[3], cluster[4]
+		-- Overlapping flattened spheres read as one chunky blob.
+		for _, puff in ipairs({
+			{ 0, 0, 0, 16 },
+			{ -11, -1, 2, 11 },
+			{ 11, -1, -2, 12 },
+			{ -5, 2, -3, 10 },
+			{ 6, 2, 3, 9 },
+		}) do
+			local part = makePart(
+				"Cloud",
+				Vector3.new(puff[4] * scale, puff[4] * 0.42 * scale, puff[4] * 0.8 * scale),
+				CFrame.new(cx + puff[1] * scale, cy + puff[2] * scale, cz + puff[3] * scale),
+				CLOUD_WHITE,
+				Enum.Material.SmoothPlastic
+			)
+			part.Shape = Enum.PartType.Ball
+			part.CastShadow = false
+			part.Parent = folder
+		end
+	end
+end
+buildClouds()
 
 -- One orbit ring as short neon segments laid along the circle (code-first
 -- primitives only, AGENTS.md). Segments are visual guides for where
@@ -169,15 +214,22 @@ local function buildCheckerGrass(model: Model, center: { x: number, z: number },
 			if math.abs(x - center.x) < 24 and math.abs(z - center.z) < 24 then
 				continue
 			end
-			local stud = makePart(
-				"GrassStud",
-				Vector3.new(0.35, 2.6, 2.6),
-				CFrame.new(x, baseTopY + 0.55, z) * CFrame.Angles(0, 0, math.pi / 2),
-				if light then GRASS_DARK else GRASS_LIGHT,
-				Enum.Material.SmoothPlastic
-			)
-			stud.Shape = Enum.PartType.Cylinder
-			stud.Parent = model
+			-- Denser studs (#726, pass 4/5): 2x2 smaller studs per
+			-- tile instead of one fat stud, closer to the reference
+			-- baseplate texture.
+			for _, dx in ipairs({ -2, 2 }) do
+				for _, dz in ipairs({ -2, 2 }) do
+					local stud = makePart(
+						"GrassStud",
+						Vector3.new(0.35, 1.7, 1.7),
+						CFrame.new(x + dx, baseTopY + 0.55, z + dz) * CFrame.Angles(0, 0, math.pi / 2),
+						if light then GRASS_DARK else GRASS_LIGHT,
+						Enum.Material.SmoothPlastic
+					)
+					stud.Shape = Enum.PartType.Cylinder
+					stud.Parent = model
+				end
+			end
 		end
 	end
 end
@@ -293,10 +345,11 @@ local function buildPaths(model: Model, center: { x: number, z: number }, baseTo
 		part.Shape = Enum.PartType.Cylinder
 		part.Parent = model
 	end
-	for offset = -24, 24, 6 do
+	-- Studs every 3 studs (#726 density), was every 6.
+	for offset = -24, 24, 3 do
 		stud(center.x, center.z + offset)
 	end
-	for offset = -24, 24, 6 do
+	for offset = -24, 24, 3 do
 		if offset ~= 0 then
 			stud(center.x + offset, center.z + 15)
 		end
