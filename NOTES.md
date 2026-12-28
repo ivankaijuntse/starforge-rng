@@ -373,6 +373,21 @@
   FORGE/CLAIM buttons. Style only: no copied assets/animations,
   slider/luck/server logic and tier pauses unchanged, no constant
   income popups (1s tick would spam; orbit +N labels stay).
+- Style pass 4/5 spec (agent-board #726, fresh-eyes check of
+  passes 1-3 vs reference video; pass 5 #727 remains): ranked
+  gaps were letter-glyph rail icons, Lighting-only sky, and low
+  stud density. Fixed: rail badges are drawn shape icons
+  (Theme.iconShapes pure descriptors -- shop bag, index book,
+  DM gem, sell coin, fuse merging bodies -- rendered as frames
+  in Panels.makeToggle, pinned in theme.spec); chunky white
+  primitive clouds (PlotService buildClouds, once, shared,
+  visual only, Theme.CloudWhite mirrored); grass studs 2x2 per
+  tile and path studs every 3 studs. Deferred to pass 5: hover
+  tooltip (tap detail pane exists, touch-first), stone-floor
+  studs (part count/feet), chunk physics bounce/trails, top
+  pill icon buttons (no features to attach), zone recolouring
+  (by design, no zones). Style only; gameplay/economy/odds/
+  labels/version placement unchanged.
 - Roll (T5): `src/server/RollService.server.luau` is the
   server-authoritative roll handler wiring; the pure core is
   `src/server/RollCore.luau` (ModuleScript, since a .server Script
@@ -1054,3 +1069,28 @@ the same PR.
   UIStrokes are retained and faded/restored with their text
   (generation/tween-cancel guarded), so no dark outline remains
   after the fade; version stays v0.14.0 (PR #49 unmerged).
+
+- 2026-12-28 (agent-board #726, muse-builder-2): style pass 4/5,
+  fresh-eyes check of passes 1-3 vs reference video (youtube
+  0SAmzM5OJzs; style only, no gameplay/assets copied). Ranked
+  gaps: (1) rail icon badges were letter glyphs ($ ? D S F) vs
+  drawn reference icons; (2) sky was Lighting-only, no clouds;
+  (3) stud density low (one fat stud per grass tile, path studs
+  every 6). Fixed all three: Theme.iconShapes drawn shape icons
+  (bag/book/gem/coin/merging bodies) rendered in Panels badges;
+  PlotService chunky primitive clouds built once (visual only);
+  grass studs 2x2 per tile, path studs every 3. Deferred to
+  pass 5 (#727): hover tooltip, stone-floor studs, chunk
+  physics bounce/trails, top pill buttons, zone recolouring
+  (by design). Gameplay/economy/odds/labels unchanged, version
+  bottom-right. Config.Version 0.14.0 -> 0.15.0 (minor,
+  feature). Pass log: passes 1-3 = #723-#725 entries above;
+  pass 4 = this entry; pass 5 = #727. CHECK vs video: opening
+  plots/UI 0:00-1:20 (drawn rail icons, clouds, denser studs),
+  panels 2:14/4:44/5:00/6:28 (unchanged pass-1 match), zone
+  identities 3:08/7:24/7:50/9:30/11:08 (corner accents, no
+  zones, deferred by design), reveals 4:26/10:22/11:16/11:48
+  (unchanged pass-3 match), late-game density 11:30-12:44
+  (denser studs; hover tooltip deferred). Studio playtest owed
+  (no Studio here): icon readability at rail size, clouds over
+  spawn/forge views, stud density/perf, v0.15.0 bottom-right.

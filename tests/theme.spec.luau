@@ -81,6 +81,31 @@ local function run(): number
 	check(Theme.PanelOpenSeconds > 0 and Theme.PanelOpenSeconds < 0.5, "panel open is snappy")
 	check(Theme.PanelCloseSeconds > 0 and Theme.PanelCloseSeconds <= Theme.PanelOpenSeconds, "panel close is snappier")
 
+	-- Style pass 4/5 (#726): drawn rail icons + cloud palette.
+	-- Every rail icon is multi-shape, in badge bounds, known kinds
+	-- and fills only; unknown names fall back to one diamond.
+	for _, name in ipairs({ "shop", "index", "dm", "sell", "fuse" }) do
+		local shapes = Theme.iconShapes(name)
+		check(#shapes >= 3, name .. " icon is drawn from shapes")
+		for _, shape in ipairs(shapes) do
+			check(
+				shape.kind == "rect" or shape.kind == "circle" or shape.kind == "diamond",
+				name .. " icon shape kind known"
+			)
+			check(
+				shape.fill == "main" or shape.fill == "accent" or shape.fill == "white" or shape.fill == "dark",
+				name .. " icon fill known"
+			)
+			check(
+				shape.x >= 0 and shape.y >= 0 and shape.x + shape.w <= 1 and shape.y + shape.h <= 1,
+				name .. " icon shape inside badge"
+			)
+		end
+	end
+	local fallback = Theme.iconShapes("nope")
+	check(#fallback == 1 and fallback[1].kind == "diamond", "unknown icon falls back to diamond")
+	check(Theme.CloudWhite.r > 240 and Theme.CloudWhite.b >= Theme.CloudWhite.r, "clouds are near-white")
+
 	return checks
 end
 
