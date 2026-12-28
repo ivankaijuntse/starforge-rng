@@ -70,7 +70,6 @@ local function shade(parent: Instance)
 	gradient.Parent = parent
 end
 
-
 -- Fit text to its own box (#727, same rule as Hud #604): wrap +
 -- scale down (never above the design size) so panel text stays
 -- inside its frame at narrow aspects instead of clipping.
