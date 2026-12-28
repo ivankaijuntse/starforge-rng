@@ -133,6 +133,15 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   pens whose signs name the working actions. Sign text is anchored to each sign board's
   own face, so signs stay on their boards and do not overlap from
   spawn. No BEST PULL / TOP MONEY boards (#633).
+- **Animation/feedback (style pass 3/5, #725):** every forge tier
+  hit bursts pooled chunky blocks + capped sparks in tier colour
+  and pops the anvil planet (server, visible to everyone; client
+  panel planet pops too), floating outlined gain popups (duplicate
+  Stardust/shards, strike luck, sell/fuse) rise and fade from a
+  fixed pool, the rarity reveal adds a big floating tier-coloured
+  rarity word, panels pop open/shrink closed, and chunky buttons
+  grow on hover / squash on press. Style only; slider/luck/server
+  logic and tier pauses unchanged.
 - **Version:** `Config.Version`, bumped with every merged change, shows
   in the bottom-right corner.
 

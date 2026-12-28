@@ -161,6 +161,24 @@ local function run(): number
 	check(not ForgeMath.forgeSessionCanPlay(nil, nil, false), "no session at all does not play")
 	check(not ForgeMath.forgeSessionCanPlay(7, 7, true), "already playing does not replay retained timeout")
 
+	-- Impact feedback (#725): chunks/sparks/pop grow with tier and
+	-- stay hard-capped (pool bound), NaN/out-of-range clamp.
+	local commonImpact = ForgeMath.impactProfile(0)
+	local topImpact = ForgeMath.impactProfile(8)
+	check(commonImpact.chunkCount == 6 and commonImpact.sparkCount == 8, "common impact burst is small")
+	check(topImpact.chunkCount == 14 and topImpact.sparkCount == 32, "top impact burst hits the cap")
+	check(topImpact.popScale > commonImpact.popScale and commonImpact.popScale > 1, "planet pop overshoots, more at top")
+	for tierIndex = 0, 8 do
+		local profile = ForgeMath.impactProfile(tierIndex)
+		check(profile.chunkCount <= 14 and profile.sparkCount <= 32, "impact capped at tier " .. tierIndex)
+		check(
+			profile.settleSeconds > 0 and profile.settleSeconds < ForgeMath.strikeIntervalSeconds(0),
+			"impact settles inside a strike pause"
+		)
+	end
+	check(ForgeMath.impactProfile(99).chunkCount == topImpact.chunkCount, "impact clamps high")
+	check(ForgeMath.impactProfile(0 / 0).chunkCount == commonImpact.chunkCount, "NaN impact reads as Common")
+
 	return checks
 end
 

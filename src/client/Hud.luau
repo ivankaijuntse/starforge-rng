@@ -25,6 +25,8 @@ export type HudRefs = {
 	welcomeClaimButton: TextButton,
 	oddsLabel: TextLabel,
 	revealLabel: TextLabel,
+	revealTierLabel: TextLabel,
+	popups: { TextLabel },
 	revealBackdrop: Frame,
 	revealFlash: Frame,
 	revealStroke: UIStroke,
@@ -44,6 +46,8 @@ export type HudRefs = {
 }
 
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local HudMath = require(script.Parent:WaitForChild("HudMath"))
+local TweenService = game:GetService("TweenService")
 
 local Hud = {}
 
@@ -59,6 +63,33 @@ local function outline(parent: Instance, thickness: number): UIStroke
 	stroke.Thickness = thickness
 	stroke.Parent = parent
 	return stroke
+end
+
+-- Button hover/press juice (#725): a UIScale tweens to the Theme
+-- motion scales; restores on leave/release so a press that slides
+-- off never leaves the button squashed.
+local function juiceButton(button: TextButton)
+	local scale = Instance.new("UIScale")
+	scale.Parent = button
+	local function to(state: string)
+		TweenService:Create(
+			scale,
+			TweenInfo.new(Theme.ButtonTweenSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Scale = Theme.buttonScale(state) }
+		):Play()
+	end
+	button.MouseEnter:Connect(function()
+		to("hover")
+	end)
+	button.MouseLeave:Connect(function()
+		to("rest")
+	end)
+	button.MouseButton1Down:Connect(function()
+		to("press")
+	end)
+	button.MouseButton1Up:Connect(function()
+		to("hover")
+	end)
 end
 
 -- Semi-transparent dark panel behind a label group so white text stays
@@ -224,6 +255,48 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 		label(revealBackdrop, "Reveal", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.98, 0.95), 30, false)
 	revealLabel.Text = ""
 
+	-- Big floating rarity word above the reveal line (#725): the
+	-- reference reveal beat (UNCOMMON/LEGENDARY/MYTHIC in tier
+	-- colour), controller-popped/faded with the reveal. Built
+	-- directly, not via label(): it floats on the screen by design.
+	local revealTierLabel = Instance.new("TextLabel")
+	revealTierLabel.Name = "RevealTier"
+	revealTierLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	revealTierLabel.Position = UDim2.fromScale(0.5, 0.545)
+	revealTierLabel.Size = UDim2.fromScale(0.7, 0.08)
+	revealTierLabel.BackgroundTransparency = 1
+	revealTierLabel.Font = Enum.Font.LuckiestGuy
+	revealTierLabel.Text = ""
+	revealTierLabel.TextSize = 30
+	revealTierLabel.TextTransparency = 1
+	revealTierLabel.TextStrokeTransparency = 1
+	revealTierLabel.ZIndex = 3
+	revealTierLabel.Parent = screenGui
+	outline(revealTierLabel, 3)
+
+	-- Pooled floating gain popups (#725): fixed pool built once,
+	-- controller reuses round-robin (rise + fade), never allocates
+	-- per gain. Outlined, tier/gain coloured by the controller.
+	local popups: { TextLabel } = {}
+	for index = 1, HudMath.popupProfile().poolSize do
+		local popup = Instance.new("TextLabel")
+		popup.Name = "GainPopup" .. index
+		popup.AnchorPoint = Vector2.new(0.5, 0.5)
+		popup.Position = UDim2.fromScale(0.5, 0.58)
+		popup.Size = UDim2.fromScale(0.4, 0.06)
+		popup.BackgroundTransparency = 1
+		popup.Font = Enum.Font.LuckiestGuy
+		popup.Text = ""
+		popup.TextSize = 26
+		popup.TextTransparency = 1
+		popup.TextStrokeTransparency = 1
+		popup.Visible = false
+		popup.ZIndex = 12
+		popup.Parent = screenGui
+		outline(popup, 3)
+		table.insert(popups, popup)
+	end
+
 	local statusLabel = label(screenGui, "Status", UDim2.fromScale(0.5, 0.92), UDim2.fromScale(0.8, 0.04), 15)
 	statusLabel.Text = "Waiting for server..."
 
@@ -247,6 +320,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = rollButton
 	outline(rollButton, 4)
+	juiceButton(rollButton)
 
 	-- Timing-slider forge panel (#606): shown while a roll's slider
 	-- runs and during the anvil reveal. Every child is positioned by
@@ -412,6 +486,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	claimCorner.CornerRadius = UDim.new(0, 12)
 	claimCorner.Parent = welcomeClaimButton
 	outline(welcomeClaimButton, 3)
+	juiceButton(welcomeClaimButton)
 	welcomeClaimButton.Activated:Connect(function()
 		welcomePanel.Visible = false
 	end)
@@ -428,6 +503,8 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 		welcomeClaimButton = welcomeClaimButton,
 		oddsLabel = oddsLabel,
 		revealLabel = revealLabel,
+		revealTierLabel = revealTierLabel,
+		popups = popups,
 		revealBackdrop = revealBackdrop,
 		revealFlash = revealFlash,
 		revealStroke = revealStroke,

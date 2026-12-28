@@ -48,6 +48,11 @@ local Theme = {
 	SignCream = { r = 250, g = 240, b = 214 } :: Rgb,
 	SignNavy = { r = 20, g = 26, b = 64 } :: Rgb,
 	PedestalYellow = { r = 255, g = 214, b = 64 } :: Rgb,
+	-- Motion (#725): panel pop + button juice timing/scales.
+	PanelPopFromScale = 0.92,
+	PanelOpenSeconds = 0.18,
+	PanelCloseSeconds = 0.12,
+	ButtonTweenSeconds = 0.08,
 }
 
 -- Checkerboard parity for grass tiles / studs: adjacent tiles always
@@ -102,6 +107,19 @@ function Theme.buttonFill(state: string): Rgb
 		return Theme.CloseRed
 	end
 	return Theme.DisabledGrey
+end
+
+-- Motion language (agent-board #725, style pass 3/5): buttons grow
+-- a touch on hover and squash on press; panels pop in from
+-- PanelPopFromScale and shrink out to it. Pure numbers so specs
+-- pin the feel; builders tween a UIScale to these.
+function Theme.buttonScale(state: string): number
+	if state == "hover" then
+		return 1.05
+	elseif state == "press" then
+		return 0.94
+	end
+	return 1
 end
 
 return Theme

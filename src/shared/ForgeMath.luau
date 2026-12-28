@@ -226,4 +226,28 @@ function ForgeMath.forgeSessionCanPlay(expectedSessionId: number?, currentSessio
 		and not playing
 end
 
+export type ImpactProfile = {
+	chunkCount: number, -- pooled chunky blocks burst per hit
+	sparkCount: number, -- one-shot spark particles emitted per hit
+	popScale: number, -- planet overshoot scale on tier-up
+	settleSeconds: number, -- chunk fly/settle + planet pop duration
+}
+
+-- Hammer-impact feedback by tier (agent-board #725, style pass
+-- 3/5): every tier hit bursts chunky blocks + sparks and pops the
+-- planet, bigger/hotter up the ladder, hard-capped so a top-tier
+-- sequence never floods the plot (pool size = the cap). Pure so
+-- Lune pins monotonicity/caps; ForgeAnimation only renders it.
+-- Timing/slider/luck logic above is untouched by this profile.
+function ForgeMath.impactProfile(tierIndex: number): ImpactProfile
+	local last = #Config.RarityTiers - 1
+	local clamped = if tierIndex == tierIndex then math.clamp(math.floor(tierIndex), 0, last) else 0
+	return {
+		chunkCount = math.min(6 + clamped, 14),
+		sparkCount = math.min(8 + clamped * 3, 32),
+		popScale = 1.18 + clamped * 0.03,
+		settleSeconds = 0.45,
+	}
+end
+
 return ForgeMath
