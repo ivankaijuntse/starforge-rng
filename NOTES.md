@@ -315,6 +315,22 @@
   error code is surfaced on the HUD status line. Client never decides
   currency, cost, or level. `PanelMath.StateLike` mirrors
   `Types.Mutation` so a real PlayerState passes the luau-lsp pass.
+- UI style spec (agent-board #723, style pass 1/5 vs reference
+  video; passes 2-5 #724-#727): `src/client/Theme.luau` is the
+  single palette + pure helpers (`rarityCard`, `sectionDivider`,
+  `buttonFill`, pinned in `tests/theme.spec.luau`). Left rail:
+  one saturated color per toggle (SHOP green/INDEX blue/DM TREE
+  purple/SELL orange/FUSE pink), white icon badge + bold outlined
+  label, red notify dot (SHOP = an upgrade is affordable, set in
+  `Panels.renderUpgrades`). Bottom-left stats have NO panel
+  (transparent group, big outlined Stardust, small +/s under);
+  top-center pill title; panels dark charcoal (`PanelBody`) with
+  bright green header + red X; Index cards rarity-tinted, detail
+  pane dark navy (`TooltipNavy`) with rarity-tinted text; buttons
+  green primary / pink secondary / grey inert (`DisabledGrey`,
+  never PanelBody) / red armed-confirm; "-- SECTION --" list
+  dividers. Style only: no copied assets, no reference gameplay,
+  labels/odds/version placement unchanged.
 - Roll (T5): `src/server/RollService.server.luau` is the
   server-authoritative roll handler wiring; the pure core is
   `src/server/RollCore.luau` (ModuleScript, since a .server Script
@@ -898,3 +914,33 @@ the same PR.
   switch to FUSE (rows/action flip at once, confirm cleared),
   switch back, v0.11.1 bottom-right (no Studio here); CI is the
   check.
+
+- 2026-12-28 (agent-board #723, muse-builder-2): style pass 1/5,
+  UI/HUD restyle vs reference video (youtube 0SAmzM5OJzs; style
+  only, no gameplay/assets copied). Already present from #525:
+  LuckiestGuy outlined text, left rail, red X, chunky FORGE.
+  Added: one-saturated-color-each rail (SHOP green / INDEX blue /
+  DM TREE purple / SELL orange / FUSE pink) with white icon badges
+  + red notify dot on SHOP while an upgrade is affordable;
+  bottom-left stats with NO panel (transparent group, bigger
+  Stardust, +/s line under) and no-panel friend boost; top-center
+  pill title; charcoal panels (Theme.PanelBody) with bright green
+  headers on every panel incl. Welcome Back; rarity-tinted Index
+  cards (Theme.rarityCard: brown Common/blue Rare/purple Epic...);
+  navy Index detail pane tinted by selected rarity; green primary
+  / pink secondary (craft, fuse) / greyed inert buttons
+  (Theme.buttonFill + DisabledGrey); "-- SECTION --" dividers in
+  shop/DM/sell-fuse lists (Theme.sectionDivider). Pure helpers
+  pinned in tests/theme.spec.luau. Gameplay/economy/odds/labels
+  unchanged, odds panel still Studio-only, version bottom-right.
+  Config.Version 0.11.1 -> 0.12.0 (minor, feature). Pass log:
+  pass 1 = this entry; passes 2-5 (#724-#727) check/fix vs video.
+  CHECK vs video: left rail + dot (opening), stats no panel
+  1:12/4:54, panels 2:14/5:00/6:28 (charcoal/green header/red X/
+  rarity cards/dividers/greyed), tooltip navy 12:22 (detail pane).
+  Gaps for pass 4/5: icon badges are letter glyphs not drawn
+  icons; no hover tooltip (tap detail only, touch-first); top pill
+  is title-only (no icon pill buttons -- no such features);
+  saturation/spacing density not yet compared in Studio.
+  Studio playtest owed (no Studio here): rail badges/dot, stats
+  readability over bright plot, panel/card colors, v0.12.0.

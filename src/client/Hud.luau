@@ -155,18 +155,23 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	screenGui.Name = "StarforgeHud"
 	screenGui.ResetOnSpawn = false
 
-	-- Title bar only (#604: no NEXT line/progress bar under it).
+	-- Top-center pill title (#723; #604: no NEXT line under it).
 	local topBackdrop =
-		backdrop(screenGui, "TopBackdrop", UDim2.fromScale(0.5, 0.01), UDim2.fromScale(0.54, 0.09), 0.15, true)
+		backdrop(screenGui, "TopBackdrop", UDim2.fromScale(0.5, 0.01), UDim2.fromScale(0.4, 0.09), 0.15, true)
+	local topCorner = topBackdrop:FindFirstChildOfClass("UICorner")
+	if topCorner ~= nil then
+		topCorner.CornerRadius = UDim.new(0.5, 0)
+	end
 	local oddsBackdrop =
 		backdrop(screenGui, "OddsBackdrop", UDim2.fromScale(0.87, 0.01), UDim2.fromScale(0.24, 0.36), 0.15, true)
 	oddsBackdrop.Visible = showOddsPanel
-	-- Bottom-left currency/stat counters + bottom-right friend boost
-	-- slot (#525 screenshot layout).
+	-- Bottom-left stats with NO panel (#723, video 1:12/4:54): the
+	-- backdrop frame only groups/scales the outlined labels, it is
+	-- fully transparent with no stroke. Same for friend boost.
 	local counterBackdrop =
-		backdrop(screenGui, "CounterBackdrop", UDim2.fromScale(0.115, 0.775), UDim2.fromScale(0.21, 0.2), 0.1, true)
+		backdrop(screenGui, "CounterBackdrop", UDim2.fromScale(0.115, 0.775), UDim2.fromScale(0.21, 0.2), 1, false)
 	local friendBoostBackdrop =
-		backdrop(screenGui, "FriendBoostBackdrop", UDim2.fromScale(0.9, 0.83), UDim2.fromScale(0.18, 0.12), 0.1, true)
+		backdrop(screenGui, "FriendBoostBackdrop", UDim2.fromScale(0.9, 0.83), UDim2.fromScale(0.18, 0.12), 1, false)
 	local revealBackdrop =
 		backdrop(screenGui, "RevealBackdrop", UDim2.fromScale(0.5, 0.615), UDim2.fromScale(0.84, 0.09), 1, false)
 
@@ -196,10 +201,10 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	titleGradient.Color = ColorSequence.new(Color3.fromRGB(90, 240, 255), Color3.fromRGB(190, 110, 255))
 	titleGradient.Parent = title
 
-	local stardustLabel = label(counterBackdrop, "Stardust", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.96, 0.36), 24)
+	local stardustLabel = label(counterBackdrop, "Stardust", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.96, 0.4), 36)
 	stardustLabel.Text = "Stardust: -"
 	stardustLabel.TextColor3 = color(Theme.Gold)
-	local statsLabel = label(counterBackdrop, "Stats", UDim2.fromScale(0.5, 0.54), UDim2.fromScale(0.96, 0.28), 16)
+	local statsLabel = label(counterBackdrop, "Stats", UDim2.fromScale(0.5, 0.56), UDim2.fromScale(0.96, 0.28), 18)
 	statsLabel.Text = "+0/sec"
 	local luckLabel = label(counterBackdrop, "Luck", UDim2.fromScale(0.5, 0.83), UDim2.fromScale(0.96, 0.28), 16)
 	luckLabel.Text = "Luck: -"
@@ -359,7 +364,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	forgeStrikeButton.Parent = forgePanel
 
 	-- Welcome Back modal (#525 visuals + #526 session payload,
-	-- unified #535): purple header, exact server offline math for
+	-- unified #535; green header since #723): exact server offline math for
 	-- earnings already credited, CLAIM dismisses (never re-grants,
 	-- no paid multiplier). Controller shows it once per join.
 	local welcomePanel = Instance.new("Frame")
@@ -380,7 +385,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	local welcomeHeader = Instance.new("Frame")
 	welcomeHeader.Name = "Header"
 	welcomeHeader.Size = UDim2.fromScale(1, 0.22)
-	welcomeHeader.BackgroundColor3 = color(Theme.HeaderPurple)
+	welcomeHeader.BackgroundColor3 = color(Theme.HeaderGreen)
 	welcomeHeader.BorderSizePixel = 0
 	welcomeHeader.ZIndex = 11
 	welcomeHeader.Parent = welcomePanel
