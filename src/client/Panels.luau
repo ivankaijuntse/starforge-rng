@@ -138,7 +138,7 @@ local function setPanelVisible(panel: Frame, visible: boolean)
 end
 
 -- Left-rail chunky toggle (#525; #723): one saturated color each,
--- white icon badge (original letter glyph, no copied art) above a
+-- white icon badge (drawn shapes, #726; no copied art) above a
 -- bold outlined label, red notify dot top-right (hidden unless a
 -- render turns it on -- SHOP while an upgrade is affordable).
 local function makeToggle(
@@ -180,13 +180,31 @@ local function makeToggle(
 	badgeCorner.CornerRadius = UDim.new(0, 8)
 	badgeCorner.Parent = badge
 	outline(badge, 2)
-	local glyph = makeLabel(badge, "Icon", 20)
-	glyph.AnchorPoint = Vector2.new(0.5, 0.5)
-	glyph.Position = UDim2.fromScale(0.5, 0.5)
-	glyph.Size = UDim2.fromScale(1, 1)
-	glyph.Text = icon
-	glyph.TextColor3 = color(Theme.Outline)
-	glyph.ZIndex = 3
+	-- Drawn icon (#726): shape frames from Theme.iconShapes, in
+	-- the toggle colour / gold / white / outline -- no letter
+	-- glyph, no copied art.
+	for _, shape in ipairs(Theme.iconShapes(icon)) do
+		local piece = Instance.new("Frame")
+		piece.Name = "IconShape"
+		piece.Position = UDim2.fromScale(shape.x, shape.y)
+		piece.Size = UDim2.fromScale(shape.w, shape.h)
+		piece.BackgroundColor3 = color(
+			if shape.fill == "accent"
+				then Theme.Gold
+				elseif shape.fill == "white" then Theme.White
+				elseif shape.fill == "dark" then Theme.Outline
+				else fill
+		)
+		piece.BorderSizePixel = 0
+		piece.ZIndex = 3
+		if shape.kind == "diamond" then
+			piece.Rotation = 45
+		end
+		piece.Parent = badge
+		local pieceCorner = Instance.new("UICorner")
+		pieceCorner.CornerRadius = if shape.kind == "circle" then UDim.new(0.5, 0) else UDim.new(0, 3)
+		pieceCorner.Parent = piece
+	end
 	local dot = Instance.new("Frame")
 	dot.Name = "NotifyDot"
 	dot.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -450,11 +468,11 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	mutationLabel.TextWrapped = true
 	mutationLabel.ZIndex = 10
 
-	local shopToggle = makeToggle(screenGui, "UpgradeToggle", "SHOP", "$", 0.26, Theme.ShopGreen)
-	local indexToggle = makeToggle(screenGui, "IndexToggle", "INDEX", "?", 0.39, Theme.IndexBlue)
-	local dmToggle = makeToggle(screenGui, "DmTreeToggle", "DM TREE", "D", 0.52, Theme.HeaderPurple)
-	local sellToggle = makeToggle(screenGui, "SellToggle", "SELL", "S", 0.65, Theme.RailOrange)
-	local fuseToggle = makeToggle(screenGui, "FuseToggle", "FUSE", "F", 0.78, Theme.RailPink)
+	local shopToggle = makeToggle(screenGui, "UpgradeToggle", "SHOP", "shop", 0.26, Theme.ShopGreen)
+	local indexToggle = makeToggle(screenGui, "IndexToggle", "INDEX", "index", 0.39, Theme.IndexBlue)
+	local dmToggle = makeToggle(screenGui, "DmTreeToggle", "DM TREE", "dm", 0.52, Theme.HeaderPurple)
+	local sellToggle = makeToggle(screenGui, "SellToggle", "SELL", "sell", 0.65, Theme.RailOrange)
+	local fuseToggle = makeToggle(screenGui, "FuseToggle", "FUSE", "fuse", 0.78, Theme.RailPink)
 	local shopNotifyDot = shopToggle:FindFirstChild("NotifyDot") :: Frame
 	local function togglePanel(panel: Frame, others: { Frame })
 		local opening = not isPanelOpen(panel)
