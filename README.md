@@ -23,7 +23,7 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   2/5, #724: bright midday lighting, lime studded checker grass around
   a light stone tile floor, tan studded paths, post-rail perimeter
   fence, red-roof SELL/FUSE stalls with navy signs, glowing yellow
-  forge pedestal, colour-accented crystal props).
+  forge pedestal, colour-accented crystal props; pass 4/5 #726 adds chunky primitive clouds and denser grass/path studs).
 - **Orbit renderer (T10):** your best bodies orbit as primitives using
   the shared rarity visual params (evenly spaced per ring, outer rings
   slower, rare tiers glowing harder), with aura discs, circling orbs,
@@ -41,7 +41,7 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   tier-scaled reveal (Rare+ reveals also show "1 in X" odds,
   presentation-exaggerated 10x rarer than the true base odds), and
   chunky genre UI (style pass 1/5, #723: one-color-each left rail
-  with icon badges + SHOP notify dot, charcoal panels with green
+  with drawn shape icon badges (pass 4/5, #726) + SHOP notify dot, charcoal panels with green
   headers/red X, rarity-tinted Index cards, green/pink/grey button
   states, bottom-left stats with no panel, top-center pill title,
   bottom-right friend-boost + version labels). Panel text
