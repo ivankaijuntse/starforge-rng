@@ -56,13 +56,11 @@ local function run(): number
 			-- inside the +/-27 perimeter fence (#785).
 			check(placement.maxFootprintStuds > 0, "footprint cap set: " .. entry.name)
 			check(
-				math.abs(placement.dx) + placement.maxFootprintStuds / 2
-					<= AssetConfig.FenceHalfExtentStuds,
+				math.abs(placement.dx) + placement.maxFootprintStuds / 2 <= AssetConfig.FenceHalfExtentStuds,
 				"footprint inside fence x: " .. entry.name
 			)
 			check(
-				math.abs(placement.dz) + placement.maxFootprintStuds / 2
-					<= AssetConfig.FenceHalfExtentStuds,
+				math.abs(placement.dz) + placement.maxFootprintStuds / 2 <= AssetConfig.FenceHalfExtentStuds,
 				"footprint inside fence z: " .. entry.name
 			)
 			-- Composition is mirror-symmetric about the path cross,
