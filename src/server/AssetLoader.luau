@@ -143,13 +143,7 @@ local function placeProp(
 	entry: AssetEntry
 )
 	if #prop:GetDescendants() > AssetConfig.MaxDescendantsPerProp then
-		warn(
-			string.format(
-				"[Starforge] asset %d (%s) prop over descendant cap, skipped",
-				entry.id,
-				entry.name
-			)
-		)
+		warn(string.format("[Starforge] asset %d (%s) prop over descendant cap, skipped", entry.id, entry.name))
 		return
 	end
 	local clone = prop:Clone()
@@ -167,11 +161,7 @@ local function placeProp(
 	-- can never swallow the plot or vanish.
 	local _, size = model:GetBoundingBox()
 	if size.Y > 0.01 then
-		local scale = math.clamp(
-			placement.targetHeightStuds / size.Y,
-			AssetConfig.MinScale,
-			AssetConfig.MaxScale
-		)
+		local scale = math.clamp(placement.targetHeightStuds / size.Y, AssetConfig.MinScale, AssetConfig.MaxScale)
 		model:ScaleTo(scale)
 	end
 	-- Centre the bounding box on the placement, bottom on the floor
@@ -179,10 +169,7 @@ local function placeProp(
 	local targetX = center.x + placement.dx
 	local targetZ = center.z + placement.dz
 	local floorY = baseTopY + 0.45
-	model:PivotTo(
-		CFrame.new(targetX, floorY, targetZ)
-			* CFrame.Angles(0, math.rad(placement.rotationYDegrees), 0)
-	)
+	model:PivotTo(CFrame.new(targetX, floorY, targetZ) * CFrame.Angles(0, math.rad(placement.rotationYDegrees), 0))
 	local boxCFrame, boxSize = model:GetBoundingBox()
 	model:PivotTo(
 		model:GetPivot()
@@ -202,11 +189,7 @@ local AssetLoader = {}
 -- while loading, the clones are simply never parented. The
 -- primitive dressing is already built by PlotService and stays as
 -- the fallback under/behind every prop.
-function AssetLoader.decoratePlot(
-	plotModel: Model,
-	center: { x: number, z: number },
-	baseTopY: number
-)
+function AssetLoader.decoratePlot(plotModel: Model, center: { x: number, z: number }, baseTopY: number)
 	local folder = Instance.new("Folder")
 	folder.Name = "OwnerAssets"
 	folder.Parent = plotModel
