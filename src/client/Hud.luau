@@ -67,6 +67,18 @@ local function outline(parent: Instance, thickness: number): UIStroke
 	return stroke
 end
 
+-- Brainrot gradient (agent-board #805): UIGradient multiplies
+-- BackgroundColor3, so white-to-grey shading keeps every dynamic
+-- state colour while giving the saturated top-lit fill.
+local function shade(parent: Instance)
+	local gradient = Instance.new("UIGradient")
+	local top, bottom = Theme.gradientStops()
+	gradient.Color = ColorSequence.new(color(top), color(bottom))
+	gradient.Rotation = 90
+	gradient.Parent = parent
+end
+
+
 -- Button hover/press juice (#725): a UIScale tweens to the Theme
 -- motion scales; restores on leave/release so a press that slides
 -- off never leaves the button squashed.
@@ -129,8 +141,9 @@ local function backdrop(
 	padding.PaddingLeft = UDim.new(0, 10)
 	padding.PaddingRight = UDim.new(0, 10)
 	padding.Parent = frame
+	shade(frame)
 	if withStroke then
-		outline(frame, 3)
+		outline(frame, 4)
 	end
 	return frame
 end
@@ -167,7 +180,7 @@ local function label(
 	textLabel.Position = position
 	textLabel.Size = size
 	textLabel.BackgroundTransparency = 1
-	textLabel.Font = Enum.Font.LuckiestGuy
+	textLabel.Font = Enum.Font.FredokaOne
 	textLabel.TextColor3 = color(Theme.White)
 	textLabel.TextSize = textSize
 	textLabel.TextStrokeTransparency = 0
@@ -268,7 +281,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	revealTierLabel.Position = UDim2.fromScale(0.5, 0.545)
 	revealTierLabel.Size = UDim2.fromScale(0.7, 0.08)
 	revealTierLabel.BackgroundTransparency = 1
-	revealTierLabel.Font = Enum.Font.LuckiestGuy
+	revealTierLabel.Font = Enum.Font.FredokaOne
 	revealTierLabel.Text = ""
 	revealTierLabel.TextSize = 30
 	revealTierLabel.TextTransparency = 1
@@ -293,7 +306,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 		popup.Position = UDim2.fromScale(0.5, 0.58)
 		popup.Size = UDim2.fromScale(0.4, 0.06)
 		popup.BackgroundTransparency = 1
-		popup.Font = Enum.Font.LuckiestGuy
+		popup.Font = Enum.Font.SourceSansBold
 		popup.Text = ""
 		popup.TextSize = 26
 		popup.TextTransparency = 1
@@ -319,7 +332,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	rollButton.Position = UDim2.fromScale(0.5, 0.78)
 	rollButton.Size = UDim2.fromScale(0.34, 0.11)
 	rollButton.BackgroundColor3 = color(Theme.ShopGreen)
-	rollButton.Font = Enum.Font.LuckiestGuy
+	rollButton.Font = Enum.Font.FredokaOne
 	rollButton.Text = "FORGE"
 	rollButton.TextColor3 = color(Theme.White)
 	rollButton.TextSize = 34
@@ -330,7 +343,8 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = rollButton
-	outline(rollButton, 4)
+	shade(rollButton)
+	outline(rollButton, 5)
 	juiceButton(rollButton)
 
 	-- Timing-slider forge panel (#606): shown while a roll's slider
@@ -355,7 +369,8 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	local forgeCorner = Instance.new("UICorner")
 	forgeCorner.CornerRadius = UDim.new(0, 14)
 	forgeCorner.Parent = forgePanel
-	outline(forgePanel, 3)
+	shade(forgePanel)
+	outline(forgePanel, 4)
 
 	local function forgePart(name: string, position: UDim2, size: UDim2, partColor: Color3, zIndex: number): Frame
 		local part = Instance.new("Frame")
@@ -466,6 +481,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	local welcomeCorner = Instance.new("UICorner")
 	welcomeCorner.CornerRadius = UDim.new(0, 16)
 	welcomeCorner.Parent = welcomePanel
+	shade(welcomePanel)
 	outline(welcomePanel, 4)
 	local welcomeHeader = Instance.new("Frame")
 	welcomeHeader.Name = "Header"
@@ -474,6 +490,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	welcomeHeader.BorderSizePixel = 0
 	welcomeHeader.ZIndex = 11
 	welcomeHeader.Parent = welcomePanel
+	shade(welcomeHeader)
 	local welcomeTitle = label(welcomePanel, "Title", UDim2.fromScale(0.5, 0.11), UDim2.fromScale(0.9, 0.18), 30)
 	welcomeTitle.Text = "WELCOME BACK!"
 	welcomeTitle.ZIndex = 12
@@ -486,7 +503,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	welcomeClaimButton.Position = UDim2.fromScale(0.5, 0.76)
 	welcomeClaimButton.Size = UDim2.fromScale(0.5, 0.18)
 	welcomeClaimButton.BackgroundColor3 = color(Theme.ShopGreen)
-	welcomeClaimButton.Font = Enum.Font.LuckiestGuy
+	welcomeClaimButton.Font = Enum.Font.FredokaOne
 	welcomeClaimButton.Text = "CLAIM"
 	welcomeClaimButton.TextColor3 = color(Theme.White)
 	welcomeClaimButton.TextSize = 28
@@ -496,7 +513,8 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	local claimCorner = Instance.new("UICorner")
 	claimCorner.CornerRadius = UDim.new(0, 12)
 	claimCorner.Parent = welcomeClaimButton
-	outline(welcomeClaimButton, 3)
+	shade(welcomeClaimButton)
+	outline(welcomeClaimButton, 4)
 	juiceButton(welcomeClaimButton)
 	welcomeClaimButton.Activated:Connect(function()
 		welcomePanel.Visible = false
