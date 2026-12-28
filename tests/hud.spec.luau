@@ -220,6 +220,15 @@ local function run(): number
 	check(HudMath.planetStardustLabel(0) == "+0 stardust", "planet label zero")
 	check(string.find(HudMath.planetStardustLabel(120), "/s", 1, true) == nil, "planet label has no /s")
 
+	-- Gain popups (#725): small fixed pool, rises and fades; text is
+	-- amount + unit from the shared formatter.
+	local popup = HudMath.popupProfile()
+	check(popup.poolSize >= 3 and popup.poolSize <= 8, "popup pool is small and fixed")
+	check(popup.riseScale > 0 and popup.riseScale < 0.2, "popup rises a short float")
+	check(popup.seconds > 0.5 and popup.seconds < 2, "popup readable then gone")
+	check(HudMath.gainPopupText(240, "Stardust") == "+240 Stardust", "stardust popup text")
+	check(HudMath.gainPopupText(150_000, "XP") == "+150.00K XP", "big gain popup compacts")
+
 	return checks
 end
 

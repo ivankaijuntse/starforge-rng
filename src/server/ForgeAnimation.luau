@@ -43,6 +43,9 @@ type Session = {
 	hammerMotor: Motor6D?,
 	hammerMotorC0: CFrame?,
 	planet: Part?,
+	chunks: { Part },
+	sparks: ParticleEmitter?,
+	fxTweens: { Tween },
 	playing: boolean,
 	diedConnection: RBXScriptConnection?,
 }
@@ -160,6 +163,108 @@ local function findShoulder(character: Model): Motor6D?
 	return nil
 end
 
+-- Impact pool (#725): chunky blocks + a spark emitter created once
+-- per session (pool size = the impact cap), reused every tier hit
+-- and destroyed with the session -- no per-hit allocation, no
+-- per-frame rebuilds. Chunks are anchored/collision-free visuals.
+local function makeImpactPool(session: Session, plot: Model)
+	local planet = session.planet
+	if planet == nil then
+		return
+	end
+	local cap = ForgeMath.impactProfile(8).chunkCount
+	for index = 1, cap do
+		local chunk = Instance.new("Part")
+		chunk.Name = "ForgeChunk" .. index
+		chunk.Size = Vector3.new(0.28, 0.28, 0.28)
+		chunk.Anchored = true
+		chunk.CanCollide = false
+		chunk.CanQuery = false
+		chunk.CanTouch = false
+		chunk.Transparency = 1
+		chunk.Parent = plot
+		table.insert(session.chunks, chunk)
+	end
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Name = "ForgeSparks"
+	sparks.Rate = 0
+	sparks.Lifetime = NumberRange.new(0.3, 0.55)
+	sparks.Speed = NumberRange.new(5, 9)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Drag = 2
+	sparks.Acceleration = Vector3.new(0, -18, 0)
+	sparks.LightEmission = 0.6
+	sparks.Size = NumberSequence.new(0.16)
+	sparks.Parent = planet
+	session.sparks = sparks
+end
+
+-- One tier hit lands (#725): planet pops (overshoot, settle back
+-- on the anvil), pooled chunks burst out in tier colour and settle
+-- around the anvil fading, sparks emit once. Counts/scale come
+-- from ForgeMath.impactProfile (capped); grant/timing untouched.
+local function burstImpact(session: Session, tierIndex: number)
+	local planet = session.planet
+	if planet == nil or planet.Parent == nil then
+		return
+	end
+	for _, tween in ipairs(session.fxTweens) do
+		tween:Cancel()
+	end
+	session.fxTweens = {}
+	local profile = ForgeMath.impactProfile(tierIndex)
+	local visual = RarityData.TierVisuals[tierIndex + 1]
+	local accent = if visual ~= nil
+		then Color3.fromRGB(visual.accentColor.r, visual.accentColor.g, visual.accentColor.b)
+		else Color3.new(1, 1, 1)
+	local anvilX, anvilTopY, anvilZ = PlotLayout.forgeAnvilPosition(session.center)
+	local diameter = ForgeMath.planetDiameterStuds(tierIndex)
+	local popped = diameter * profile.popScale
+	planet.Size = Vector3.new(popped, popped, popped)
+	planet.CFrame = CFrame.new(anvilX, anvilTopY + popped / 2, anvilZ)
+	local settle = TweenService:Create(
+		planet,
+		TweenInfo.new(profile.settleSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{
+			Size = Vector3.new(diameter, diameter, diameter),
+			CFrame = CFrame.new(anvilX, anvilTopY + diameter / 2, anvilZ),
+		}
+	)
+	table.insert(session.fxTweens, settle)
+	settle:Play()
+	for index, chunk in ipairs(session.chunks) do
+		if index > profile.chunkCount then
+			chunk.Transparency = 1
+		else
+			local angle = index * 2.39996 -- golden angle: even burst
+			local distance = 1.1 + (index % 4) * 0.4
+			chunk.Color = accent
+			chunk.Material = if tierIndex >= 3 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			chunk.Transparency = 0
+			chunk.CFrame = CFrame.new(anvilX, anvilTopY + diameter, anvilZ)
+			local tween = TweenService:Create(
+				chunk,
+				TweenInfo.new(profile.settleSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{
+					CFrame = CFrame.new(
+						anvilX + math.cos(angle) * distance,
+						anvilTopY + 0.14,
+						anvilZ + math.sin(angle) * distance
+					) * CFrame.Angles(angle, angle * 2, 0),
+					Transparency = 0.85,
+				}
+			)
+			table.insert(session.fxTweens, tween)
+			tween:Play()
+		end
+	end
+	local sparks = session.sparks
+	if sparks ~= nil then
+		sparks.Color = ColorSequence.new(accent)
+		sparks:Emit(profile.sparkCount)
+	end
+end
+
 -- End a session: hammer removed, shoulder restored, planet reset,
 -- and -- only if this is still the player's living character --
 -- control and (unless the character died/left) position restored.
@@ -172,6 +277,15 @@ local function endSession(player: Player, restorePosition: boolean)
 	sessions[player] = nil
 	if session.diedConnection ~= nil then
 		session.diedConnection:Disconnect()
+	end
+	for _, tween in ipairs(session.fxTweens) do
+		tween:Cancel()
+	end
+	for _, chunk in ipairs(session.chunks) do
+		chunk:Destroy()
+	end
+	if session.sparks ~= nil then
+		session.sparks:Destroy()
 	end
 	if session.hammer ~= nil then
 		session.hammer:Destroy()
@@ -247,6 +361,9 @@ function ForgeAnimation.begin(player: Player): number?
 		hammerMotor = nil,
 		hammerMotorC0 = nil,
 		planet = if planet ~= nil and planet:IsA("Part") then planet else nil,
+		chunks = {},
+		sparks = nil,
+		fxTweens = {},
 		playing = false,
 		diedConnection = nil,
 	}
@@ -266,6 +383,7 @@ function ForgeAnimation.begin(player: Player): number?
 	character:PivotTo(CFrame.lookAt(Vector3.new(standX, standY, standZ), Vector3.new(center.x, standY, center.z)))
 	equipHammer(session)
 	setPlanet(session, 0)
+	makeImpactPool(session, plot)
 	-- Safety net: a slider that never resolves (and never times out
 	-- into play) must not leave the character frozen at the anvil.
 	task.delay(Config.ForgeSliderWindowSeconds + Config.ForgeAnimationCapSeconds + 3, function()
@@ -323,6 +441,7 @@ function ForgeAnimation.play(player: Player, finalTierIndex: number, sessionId: 
 				return
 			end
 			setPlanet(session, tierIndex)
+			burstImpact(session, tierIndex)
 			tweenJoint(
 				session.shoulder,
 				session.shoulderC0,

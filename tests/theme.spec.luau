@@ -72,6 +72,15 @@ local function run(): number
 	check(Theme.SignNavy.b > Theme.SignNavy.r and Theme.SignNavy.r < 40, "sign board is dark navy")
 	check(Theme.PedestalYellow.r > 240 and Theme.PedestalYellow.g > 180, "pedestal disc is glowing yellow")
 
+	-- Motion (#725): hover grows, press squashes, rest/unknown is 1;
+	-- panels pop from below full scale, quickly.
+	check(Theme.buttonScale("hover") > 1, "hover grows the button")
+	check(Theme.buttonScale("press") < 1, "press squashes the button")
+	check(Theme.buttonScale("rest") == 1 and Theme.buttonScale("anything") == 1, "rest scale is 1")
+	check(Theme.PanelPopFromScale < 1 and Theme.PanelPopFromScale > 0.8, "panel pop starts near full size")
+	check(Theme.PanelOpenSeconds > 0 and Theme.PanelOpenSeconds < 0.5, "panel open is snappy")
+	check(Theme.PanelCloseSeconds > 0 and Theme.PanelCloseSeconds <= Theme.PanelOpenSeconds, "panel close is snappier")
+
 	return checks
 end
 

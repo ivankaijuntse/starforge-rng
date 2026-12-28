@@ -352,6 +352,27 @@
   reference gameplay (no chopping/eggs/mounts/zones/strength/
   stealing/paid boosts), layout/sign text/version placement and
   gameplay/economy unchanged.
+- Animation/feedback style spec (agent-board #725, style pass 3/5
+  vs reference video; passes 4-5 #726-#727): pure profiles --
+  `ForgeMath.impactProfile(tierIndex)` (chunk/spark counts grow
+  with tier, hard-capped 14/32, planet pop overshoot, settle
+  inside a strike pause; forge.spec), `HudMath.popupProfile`/
+  `gainPopupText` (6-label pool, rise/fade; hud.spec), Theme
+  motion scales (hover 1.05 / press 0.94, panel pop from 0.92;
+  theme.spec). Server `ForgeAnimation` builds the chunk pool +
+  one Rate=0 spark emitter per session, bursts them in tier
+  accent colour on each hit and pops/settles the anvil planet,
+  all destroyed/cancelled with the session. Client: pooled gain
+  popups (duplicate Stardust/shards, strike luck, sell/fuse --
+  server numbers only), big floating tier-coloured rarity word
+  over the reveal (rarity-word/popup UIStroke refs retained in
+  HudRefs and faded/restored with the text, #746 -- UIStroke
+  transparency is independent of TextTransparency), forge-panel planet pop, panel open/close
+  UIScale pop (intended state in PanelOpen attribute, generation-
+  guarded close), hover/press juice on rail/close/action/craft/
+  FORGE/CLAIM buttons. Style only: no copied assets/animations,
+  slider/luck/server logic and tier pauses unchanged, no constant
+  income popups (1s tick would spam; orbit +N labels stay).
 - Roll (T5): `src/server/RollService.server.luau` is the
   server-authoritative roll handler wiring; the pure core is
   `src/server/RollCore.luau` (ModuleScript, since a .server Script
@@ -999,3 +1020,37 @@ the same PR.
   banner/pedestal), stall roofs + sign readability from pen and
   spawn, stone/grass contrast, props clear of pens/stance,
   v0.13.0 bottom-right.
+
+- 2026-12-28 (agent-board #725, muse-builder-3): style pass 3/5,
+  animations/feedback vs reference video (youtube 0SAmzM5OJzs;
+  style only, no gameplay/assets copied; resumed when #724's
+  PR #48 merged). Already present: hammer swing + tier-climb
+  planet, reveal pop/ring, orbit particles/+N labels, saturated
+  outlined buttons. Added: per-hit pooled chunk burst + capped
+  sparks + planet pop/settle on the world anvil (ForgeMath
+  .impactProfile, session pool destroyed on cleanup) and panel
+  planet pop; pooled floating gain popups (duplicate Stardust/
+  shards, strike luck, sell/fuse); big floating tier-coloured
+  rarity word over the reveal; panel open/close pop; button
+  hover-grow/press-squash. Pure profiles pinned in forge/hud/
+  theme specs. Slider/luck/server logic, tier pauses, odds and
+  version placement unchanged. Config.Version 0.13.0 -> 0.14.0
+  (minor, feature). Tier B (roll-adjacent). Pass log: pass 1 =
+  #723, pass 2 = #724, pass 3 = this entry; passes 4-5
+  (#726-#727) check/fix vs video. CHECK vs video: swing+impact
+  chunk burst 0:16/0:58/11:12, floating gain numbers -994/+240/
+  +150K XP (ours +Stardust/+Shards/+luck), rarity word UNCOMMON
+  4:26/LEGENDARY 11:16/MYTHIC 10:22/SECRET 11:48, panel/button
+  tweens 2:14/5:00. Gaps for pass 4/5: chunks tween-settle (no
+  physics bounce), no glow trails/speed streaks (5:26/7:34; no
+  movement mechanic to trail), no egg countdown equivalent
+  (1:22; forge slider/feedback already covers timing), no
+  constant small gain popups (income tick spam), hover juice is
+  mouse-only (touch gets press squash). Studio playtest owed
+  (no Studio here): hit burst/pop at Common/Epic/top tier,
+  popup readability over bright plot, rarity word, panel pop +
+  rapid toggle, button juice, sell/fuse popups, v0.14.0.
+  Review fix (#746, board #745): rarity-word and pooled-popup
+  UIStrokes are retained and faded/restored with their text
+  (generation/tween-cancel guarded), so no dark outline remains
+  after the fade; version stays v0.14.0 (PR #49 unmerged).

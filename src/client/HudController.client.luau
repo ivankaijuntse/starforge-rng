@@ -47,6 +47,46 @@ end
 -- was visible to every player with no gate, so gate it here.
 local hud = Hud.build(playerGui, HudMath.oddsPanelVisible(RunService:IsStudio()))
 local panels = Panels.build(playerGui)
+-- Floating gain popups (#725): round-robin over Hud's fixed pool;
+-- each rises + fades, generation-guarded so reuse never gets
+-- hidden by the previous popup's timer. Server numbers only.
+local popupIndex = 0
+local popupGenerations: { [number]: number } = {}
+local function spawnPopup(text: string, popupColor: Color3, yScale: number?)
+	local profile = HudMath.popupProfile()
+	popupIndex = popupIndex % #hud.popups + 1
+	local index = popupIndex
+	local popup = hud.popups[index]
+	popupGenerations[index] = (popupGenerations[index] or 0) + 1
+	local generation = popupGenerations[index]
+	local startY = yScale or 0.58
+	popup.Text = text
+	popup.TextColor3 = popupColor
+	popup.Position = UDim2.fromScale(0.42 + (index % 3) * 0.08, startY)
+	popup.TextTransparency = 0
+	popup.TextStrokeTransparency = 0
+	-- Restore the outline with the text (#746): UIStroke.Transparency
+	-- does not follow TextTransparency, so it fades separately below.
+	local popupStroke = hud.popupStrokes[index]
+	popupStroke.Transparency = 0
+	popup.Visible = true
+	TweenService:Create(popup, TweenInfo.new(profile.seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = UDim2.fromScale(0.42 + (index % 3) * 0.08, startY - profile.riseScale),
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	}):Play()
+	TweenService:Create(
+		popupStroke,
+		TweenInfo.new(profile.seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Transparency = 1 }
+	):Play()
+	task.delay(profile.seconds, function()
+		if popupGenerations[index] == generation then
+			popup.Visible = false
+		end
+	end)
+end
+
 local latestRevision = -1
 local currentState: PlayerState? = nil
 local rollRemote: RemoteFunction? = nil
@@ -59,6 +99,8 @@ local rolling = false
 local buying = false
 local revealTween: Tween? = nil
 local revealFadeTween: Tween? = nil
+local revealTierFadeTween: Tween? = nil
+local revealTierStrokeFadeTween: Tween? = nil
 local revealFlashTween: Tween? = nil
 local revealStrokeTween: Tween? = nil
 local revealGeneration = 0
@@ -348,6 +390,11 @@ sellBody = function(bodyId: string)
 		end
 		if response.ok then
 			local body = Config.bodyById(bodyId)
+			spawnPopup(
+				HudMath.gainPopupText(if typeof(response.value) == "number" then response.value else 0, "Stardust"),
+				Color3.fromRGB(255, 196, 40),
+				0.5
+			)
 			hud.statusLabel.Text = string.format(
 				"Sold %s (+%s Stardust)",
 				if body ~= nil then body.name else bodyId,
@@ -399,6 +446,13 @@ fuseBodies = function(bodyIds: { string })
 			elseif response.mutationUpgrade == true then
 				extra = " (mutation upgrade)"
 			end
+			spawnPopup(
+				if typeof(response.salvageStardust) == "number" and response.salvageStardust > 0
+					then HudMath.gainPopupText(response.salvageStardust, "Stardust")
+					else "FUSED!",
+				Color3.fromRGB(240, 80, 160),
+				0.5
+			)
 			hud.statusLabel.Text = string.format(
 				"Fused into %s%s%s",
 				if body ~= nil then body.name else resultId,
@@ -502,6 +556,26 @@ local function showReveal(outcome: any)
 	hud.revealLabel.TextColor3 = tierColor
 	hud.revealLabel.TextTransparency = 0
 	hud.revealLabel.TextStrokeTransparency = profile.strokeTransparency
+	-- Big floating rarity word (#725), tier-coloured, pops with
+	-- the reveal line and fades with it below.
+	hud.revealTierLabel.Text = string.upper(if tier ~= nil then tier.displayName else tostring(outcome.tier))
+	hud.revealTierLabel.TextColor3 = tierColor
+	hud.revealTierLabel.TextTransparency = 0
+	hud.revealTierLabel.TextStrokeTransparency = profile.strokeTransparency
+	-- Restore the rarity-word outline with the text (#746).
+	hud.revealTierStroke.Transparency = 0
+	hud.revealTierLabel.TextSize = profile.fromSize
+	TweenService:Create(
+		hud.revealTierLabel,
+		TweenInfo.new(profile.seconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ TextSize = profile.toSize + 14 }
+	):Play()
+	if typeof(outcome.duplicateStardust) == "number" and outcome.duplicateStardust > 0 then
+		spawnPopup(HudMath.gainPopupText(outcome.duplicateStardust, "Stardust"), Color3.fromRGB(255, 196, 40), 0.5)
+	end
+	if typeof(outcome.shardsGained) == "number" and outcome.shardsGained > 0 then
+		spawnPopup(HudMath.gainPopupText(outcome.shardsGained, "Shards"), Color3.fromRGB(90, 240, 255), 0.54)
+	end
 	hud.revealBackdrop.BackgroundColor3 = tierColor:Lerp(Color3.new(0, 0, 0), 0.75)
 	hud.revealBackdrop.BackgroundTransparency = profile.backdropTransparency
 	-- Expanding ring flash (#498), Epic+ only via the profile: starts
@@ -535,6 +609,12 @@ local function showReveal(outcome: any)
 	if revealFadeTween ~= nil then
 		revealFadeTween:Cancel()
 	end
+	if revealTierFadeTween ~= nil then
+		revealTierFadeTween:Cancel()
+	end
+	if revealTierStrokeFadeTween ~= nil then
+		revealTierStrokeFadeTween:Cancel()
+	end
 	hud.revealLabel.TextSize = profile.fromSize
 	local tween = TweenService:Create(
 		hud.revealLabel,
@@ -559,6 +639,22 @@ local function showReveal(outcome: any)
 			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ BackgroundTransparency = 1 }
 		):Play()
+		local tierFade = TweenService:Create(
+			hud.revealTierLabel,
+			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ TextTransparency = 1, TextStrokeTransparency = 1 }
+		)
+		revealTierFadeTween = tierFade
+		tierFade:Play()
+		-- Fade the outline too (#746), else the dark rarity-word
+		-- stroke stays on screen after the text is gone.
+		local tierStrokeFade = TweenService:Create(
+			hud.revealTierStroke,
+			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Transparency = 1 }
+		)
+		revealTierStrokeFadeTween = tierStrokeFade
+		tierStrokeFade:Play()
 	end)
 end
 
@@ -596,7 +692,16 @@ local function playForgeAnimation(outcome: any)
 		local tierEntry = Config.RarityTiers[tierIndex + 1]
 		hud.forgePlanet.BackgroundColor3 = Color3.fromRGB(visual.color.r, visual.color.g, visual.color.b)
 		local diameter = 40 + tierIndex * 9
-		hud.forgePlanet.Size = UDim2.fromOffset(diameter, diameter)
+		-- Tier-up pop (#725): overshoot by the impact profile, then
+		-- settle to the tier size inside the strike pause.
+		local impact = ForgeMath.impactProfile(tierIndex)
+		local popped = diameter * impact.popScale
+		hud.forgePlanet.Size = UDim2.fromOffset(popped, popped)
+		TweenService:Create(
+			hud.forgePlanet,
+			TweenInfo.new(math.min(impact.settleSeconds, interval), Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Size = UDim2.fromOffset(diameter, diameter) }
+		):Play()
 		hud.forgeTierLabel.Text = tierEntry.displayName
 		hud.forgeTierLabel.TextColor3 = TIER_COLORS[visual.tier] or Color3.new(1, 1, 1)
 		-- Hammer swing + impact: fast down-stroke, then recover.
@@ -749,6 +854,9 @@ local function requestRoll()
 				hud.forgeFeedbackLabel.Text = if bonus > 0
 					then string.format("%s! +%.1f luck", tostring(outcome.strikeGrade or ""), bonus)
 					else string.format("%s - no bonus", tostring(outcome.strikeGrade or "MISS"))
+				if bonus > 0 then
+					spawnPopup(string.format("+%.1f luck", bonus), Color3.fromRGB(60, 220, 90), 0.3)
+				end
 				hud.statusLabel.Text = ""
 				-- The lock runs from the strike; the animation plays
 				-- inside it, then the countdown below waits out any

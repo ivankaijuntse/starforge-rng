@@ -14,6 +14,8 @@
 -- Cells/rows are created once and reused: StateSync pushes arrive
 -- every economy tick, so render only updates text/color/visibility.
 
+local TweenService = game:GetService("TweenService")
+
 local PanelMath = require(script.Parent:WaitForChild("PanelMath"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -67,6 +69,72 @@ local function makeLabel(parent: Instance, name: string, textSize: number): Text
 	outline(textLabel, 2)
 	textLabel.Parent = parent
 	return textLabel
+end
+
+-- Button hover/press juice (#725): UIScale tweens to the Theme
+-- motion scales, restored on leave/release.
+local function juiceButton(button: TextButton)
+	local scale = Instance.new("UIScale")
+	scale.Parent = button
+	local function to(state: string)
+		TweenService:Create(
+			scale,
+			TweenInfo.new(Theme.ButtonTweenSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Scale = Theme.buttonScale(state) }
+		):Play()
+	end
+	button.MouseEnter:Connect(function()
+		to("hover")
+	end)
+	button.MouseLeave:Connect(function()
+		to("rest")
+	end)
+	button.MouseButton1Down:Connect(function()
+		to("press")
+	end)
+	button.MouseButton1Up:Connect(function()
+		to("hover")
+	end)
+end
+
+-- Panel open/close pop (#725): open scales up with a Back ease,
+-- close shrinks then hides. Intended state lives in the PanelOpen
+-- attribute (Visible lags during the close tween) and a generation
+-- counter stops a stale close from hiding a reopened panel.
+local function isPanelOpen(panel: Frame): boolean
+	return panel:GetAttribute("PanelOpen") == true
+end
+
+local function setPanelVisible(panel: Frame, visible: boolean)
+	local generation = ((panel:GetAttribute("PanelGeneration") or 0) :: number) + 1
+	panel:SetAttribute("PanelGeneration", generation)
+	panel:SetAttribute("PanelOpen", visible)
+	local scale = panel:FindFirstChildOfClass("UIScale")
+	if visible then
+		panel.Visible = true
+		if scale ~= nil then
+			scale.Scale = Theme.PanelPopFromScale
+			TweenService:Create(
+				scale,
+				TweenInfo.new(Theme.PanelOpenSeconds, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			):Play()
+		end
+	elseif scale ~= nil and panel.Visible then
+		local tween = TweenService:Create(
+			scale,
+			TweenInfo.new(Theme.PanelCloseSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Scale = Theme.PanelPopFromScale }
+		)
+		tween.Completed:Connect(function()
+			if panel:GetAttribute("PanelGeneration") == generation then
+				panel.Visible = false
+			end
+		end)
+		tween:Play()
+	else
+		panel.Visible = false
+	end
 end
 
 -- Left-rail chunky toggle (#525; #723): one saturated color each,
@@ -133,6 +201,7 @@ local function makeToggle(
 	dotCorner.CornerRadius = UDim.new(0.5, 0)
 	dotCorner.Parent = dot
 	outline(dot, 2)
+	juiceButton(button)
 	return button
 end
 
@@ -162,6 +231,8 @@ local function makePanel(parent: Instance, name: string, title: string, header: 
 	corner.CornerRadius = UDim.new(0, 16)
 	corner.Parent = panel
 	outline(panel, 4)
+	local panelScale = Instance.new("UIScale")
+	panelScale.Parent = panel
 
 	local headerFrame = Instance.new("Frame")
 	headerFrame.Name = "Header"
@@ -193,8 +264,9 @@ local function makePanel(parent: Instance, name: string, title: string, header: 
 	closeCorner.CornerRadius = UDim.new(0, 10)
 	closeCorner.Parent = close
 	outline(close, 3)
+	juiceButton(close)
 	close.Activated:Connect(function()
-		panel.Visible = false
+		setPanelVisible(panel, false)
 	end)
 
 	local list = Instance.new("ScrollingFrame")
@@ -290,6 +362,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	sellFuseCorner.CornerRadius = UDim.new(0, 12)
 	sellFuseCorner.Parent = sellFuseAction
 	outline(sellFuseAction, 3)
+	juiceButton(sellFuseAction)
 	local upgradeLayout = Instance.new("UIListLayout")
 	upgradeLayout.Padding = UDim.new(0, 6)
 	upgradeLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -367,6 +440,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	craftCorner.CornerRadius = UDim.new(0, 12)
 	craftCorner.Parent = craftButton
 	outline(craftButton, 3)
+	juiceButton(craftButton)
 
 	local mutationLabel = makeLabel(indexPanel, "Mutations", 14)
 	mutationLabel.AnchorPoint = Vector2.new(0.5, 0)
@@ -382,39 +456,33 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	local sellToggle = makeToggle(screenGui, "SellToggle", "SELL", "S", 0.65, Theme.RailOrange)
 	local fuseToggle = makeToggle(screenGui, "FuseToggle", "FUSE", "F", 0.78, Theme.RailPink)
 	local shopNotifyDot = shopToggle:FindFirstChild("NotifyDot") :: Frame
-	indexToggle.Activated:Connect(function()
-		indexPanel.Visible = not indexPanel.Visible
-		if indexPanel.Visible then
-			upgradePanel.Visible = false
-			dmPanel.Visible = false
-			sellFusePanel.Visible = false
+	local function togglePanel(panel: Frame, others: { Frame })
+		local opening = not isPanelOpen(panel)
+		setPanelVisible(panel, opening)
+		if opening then
+			for _, other in ipairs(others) do
+				setPanelVisible(other, false)
+			end
 		end
+	end
+	indexToggle.Activated:Connect(function()
+		togglePanel(indexPanel, { upgradePanel, dmPanel, sellFusePanel })
 	end)
 	shopToggle.Activated:Connect(function()
-		upgradePanel.Visible = not upgradePanel.Visible
-		if upgradePanel.Visible then
-			indexPanel.Visible = false
-			dmPanel.Visible = false
-			sellFusePanel.Visible = false
-		end
+		togglePanel(upgradePanel, { indexPanel, dmPanel, sellFusePanel })
 	end)
 	dmToggle.Activated:Connect(function()
-		dmPanel.Visible = not dmPanel.Visible
-		if dmPanel.Visible then
-			indexPanel.Visible = false
-			upgradePanel.Visible = false
-			sellFusePanel.Visible = false
-		end
+		togglePanel(dmPanel, { indexPanel, upgradePanel, sellFusePanel })
 	end)
 	local function openSellFuse(mode: "Sell" | "Fuse")
-		local wasVisible = sellFusePanel.Visible and sellFuseMode == mode
+		local wasVisible = isPanelOpen(sellFusePanel) and sellFuseMode == mode
 		local modeChanged = sellFuseMode ~= mode
 		sellFuseMode = mode
-		sellFusePanel.Visible = not wasVisible
-		if sellFusePanel.Visible then
-			indexPanel.Visible = false
-			upgradePanel.Visible = false
-			dmPanel.Visible = false
+		setPanelVisible(sellFusePanel, not wasVisible)
+		if not wasVisible then
+			setPanelVisible(indexPanel, false)
+			setPanelVisible(upgradePanel, false)
+			setPanelVisible(dmPanel, false)
 			if modeChanged then
 				-- An armed confirm belongs to the other mode: drop
 				-- it, then re-render rows/action now (#666) rather

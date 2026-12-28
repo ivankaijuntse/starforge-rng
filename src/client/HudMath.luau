@@ -316,4 +316,23 @@ function HudMath.revealProfile(tierRank: number, baseSeconds: number): RevealPro
 		flashTransparency = band.flashTransparency,
 	}
 end
+export type PopupProfile = {
+	poolSize: number, -- pooled floating labels, reused round-robin
+	riseScale: number, -- screen-height fraction a popup floats up
+	seconds: number, -- rise + fade duration
+}
+
+-- Floating gain popups (agent-board #725, style pass 3/5): a small
+-- fixed pool of outlined labels rises and fades for stardust/shard/
+-- luck/sell/fuse gains, so feedback never allocates per event or
+-- rebuilds per frame. Text is amount + unit only, from server
+-- numbers the caller already validated.
+function HudMath.popupProfile(): PopupProfile
+	return { poolSize = 6, riseScale = 0.09, seconds = 1.1 }
+end
+
+function HudMath.gainPopupText(amount: number, unit: string): string
+	return string.format("+%s %s", HudMath.formatNumber(amount), unit)
+end
+
 return HudMath
