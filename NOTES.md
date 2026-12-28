@@ -331,6 +331,27 @@
   never PanelBody) / red armed-confirm; "-- SECTION --" list
   dividers. Style only: no copied assets, no reference gameplay,
   labels/odds/version placement unchanged.
+- World style spec (agent-board #724, style pass 2/5 vs reference
+  video; passes 3-5 #725-#727): `PlotService` pins bright midday
+  Lighting (ClockTime 13, saturated flat look) and builds, per
+  plot: saturated lime checker grass with fat studs outside a
+  light stone checker tile floor (48x48, grass studs skipped
+  inside it), tan studded path cross (spawn->forge->cliffs plus
+  the SELL/FUSE station row), wooden post-rail perimeter fence at
+  +/-27 studs with a south entrance gap on the spawn path
+  (visual only, like the station pens; cliffs still behind it),
+  red pitched stall roofs + cream counter fronts on SELL/FUSE,
+  dark navy sign boards with white heading / accent entry / red
+  strip under (board-anchored SurfaceGuis unchanged, #605),
+  glowing yellow pedestal disc under a light stone forge plinth,
+  purple banner nameplate with white outlined text, and blocky
+  crystal/rock prop clusters colour-accented per corner
+  (pink/grape/cyan/gold; recolour identity, no zones). Palette
+  mirrored in `src/client/Theme.luau` world entries, pinned in
+  `tests/theme.spec.luau`. Style only: no copied assets, no
+  reference gameplay (no chopping/eggs/mounts/zones/strength/
+  stealing/paid boosts), layout/sign text/version placement and
+  gameplay/economy unchanged.
 - Roll (T5): `src/server/RollService.server.luau` is the
   server-authoritative roll handler wiring; the pure core is
   `src/server/RollCore.luau` (ModuleScript, since a .server Script
@@ -944,3 +965,37 @@ the same PR.
   saturation/spacing density not yet compared in Studio.
   Studio playtest owed (no Studio here): rail badges/dot, stats
   readability over bright plot, panel/card colors, v0.12.0.
+
+- 2026-12-28 (agent-board #724, muse-builder-1): style pass 2/5,
+  world/GFX restyle vs reference video (youtube 0SAmzM5OJzs; style
+  only, no gameplay/assets copied). Already present from #525:
+  checker grass + studs, stepped cliffs, fenced SELL/FUSE pens
+  with signs. Added: bright midday Lighting pinned in
+  PlotService; grass saturated to lime (118,230,72)/(76,196,64);
+  light stone checker tile floor inside the plot (grass studs
+  skipped there, aura discs/station rings raised above it); tan
+  studded path cross (spawn->forge, station row); wooden
+  post-rail perimeter fence with south entrance gap (visual
+  only); SELL/FUSE stalls get red pitched roofs, cream counter
+  fronts, navy sign boards with white heading + red strip;
+  glowing yellow pedestal disc + light stone forge plinth;
+  purple banner nameplate, white outlined text; blocky
+  crystal/rock props, pink/grape/cyan/gold corner accents (no
+  zones). World palette in Theme + theme.spec checks.
+  Gameplay/economy/odds/layout/sign text unchanged, version
+  bottom-right. Config.Version 0.12.0 -> 0.13.0 (minor,
+  feature). Pass log: pass 1 = #723 entry above; pass 2 = this
+  entry; passes 3-5 (#725-#727) check/fix vs video. CHECK vs
+  video: lime studded baseplate + tan paths (opening/0:44),
+  glowing yellow pedestal disc 0:44/1:16, banner nameplate
+  1:04/9:30, navy sign + red strip 1:16, red-roof cream stall
+  2:12, recolour accents (strawberry 3:08/grape 7:24/cosmic
+  purple 7:50/golden 11:08 -> corner crystal accents, no zones).
+  Gaps for pass 4/5: no true zone recolouring (by design), stud
+  density lower than reference (one fat stud per tile/path
+  step), sky is Lighting-only (no authored skybox/clouds),
+  saturation/spacing not yet compared in Studio. Studio
+  playtest owed (no Studio here): spawn view (path/fence gap/
+  banner/pedestal), stall roofs + sign readability from pen and
+  spawn, stone/grass contrast, props clear of pens/stance,
+  v0.13.0 bottom-right.
