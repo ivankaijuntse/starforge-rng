@@ -329,10 +329,8 @@ function AssetLoader.decoratePlot(plotModel: Model, center: { x: number, z: numb
 					return
 				end
 				local prop = props[((index - 1) % #props) + 1]
-				local budget = math.min(
-					AssetConfig.MaxDescendantsPerProp,
-					AssetConfig.MaxDescendantsPerPlot - placedDescendants
-				)
+				local budget =
+					math.min(AssetConfig.MaxDescendantsPerProp, AssetConfig.MaxDescendantsPerPlot - placedDescendants)
 				local ok, placed = pcall(placeProp, prop, placement, center, baseTopY, folder, entry, budget)
 				if ok then
 					placedDescendants += placed
