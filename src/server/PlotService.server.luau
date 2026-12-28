@@ -48,6 +48,19 @@ local SIGN_CREAM = Color3.fromRGB(250, 240, 214)
 local SIGN_NAVY = Color3.fromRGB(20, 26, 64)
 local PEDESTAL_YELLOW = Color3.fromRGB(255, 214, 64)
 local CLOUD_WHITE = Color3.fromRGB(248, 250, 255)
+-- Brainrot pass 2/3 (#806; mirrors client Theme): red carpet +
+-- gold trim to the forge, glossy podium-row stone.
+local CARPET_RED = Color3.fromRGB(214, 30, 52)
+local CARPET_TRIM = Color3.fromRGB(255, 196, 40)
+local PODIUM_STONE = Color3.fromRGB(240, 238, 248)
+local PODIUM_TOPS = {
+	Color3.fromRGB(0, 171, 40),
+	Color3.fromRGB(0, 131, 171),
+	Color3.fromRGB(134, 0, 171),
+	Color3.fromRGB(251, 214, 0),
+	Color3.fromRGB(255, 0, 0),
+	Color3.fromRGB(255, 0, 221),
+}
 
 -- Bright midday sky (#724): the reference world is flat, saturated
 -- and sunlit, so pin Lighting instead of inheriting place defaults.
@@ -59,6 +72,34 @@ Lighting.OutdoorAmbient = Color3.fromRGB(170, 185, 205)
 Lighting.GlobalShadows = true
 Lighting.EnvironmentDiffuseScale = 0.6
 Lighting.EnvironmentSpecularScale = 0.3
+-- Cartoon post chain (#806): saturated daytime grade + soft haze
+-- + sun rays over the primitive clouds. Get-or-create by name so
+-- a place that already carries effects is restyled, not stacked.
+local function lightingEffect(className: string, name: string): Instance
+	local existing = Lighting:FindFirstChild(name)
+	if existing ~= nil and existing.ClassName == className then
+		return existing
+	end
+	local effect = Instance.new(className)
+	effect.Name = name
+	effect.Parent = Lighting
+	return effect
+end
+local atmosphere = lightingEffect("Atmosphere", "StarforgeAtmosphere") :: Atmosphere
+atmosphere.Density = 0.22
+atmosphere.Offset = 0.25
+atmosphere.Color = Color3.fromRGB(210, 235, 255)
+atmosphere.Decay = Color3.fromRGB(120, 180, 255)
+atmosphere.Glare = 0.25
+atmosphere.Haze = 1.2
+local grade = lightingEffect("ColorCorrectionEffect", "StarforgeGrade") :: ColorCorrectionEffect
+grade.Brightness = 0.04
+grade.Contrast = 0.08
+grade.Saturation = 0.28
+grade.TintColor = Color3.fromRGB(255, 246, 230)
+local sunRays = lightingEffect("SunRaysEffect", "StarforgeSunRays") :: SunRaysEffect
+sunRays.Intensity = 0.07
+sunRays.Spread = 0.85
 
 type PlotRecord = {
 	slotIndex: number,
@@ -81,6 +122,17 @@ local function makePart(name: string, size: Vector3, cframe: CFrame, color: Colo
 	part.Color = color
 	part.Material = material
 	part.Anchored = true
+	-- Glossy smooth cartoon surfaces (#806): no default studs on
+	-- any face, a little reflectance on the flat-colour plastic.
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.LeftSurface = Enum.SurfaceType.Smooth
+	part.RightSurface = Enum.SurfaceType.Smooth
+	part.FrontSurface = Enum.SurfaceType.Smooth
+	part.BackSurface = Enum.SurfaceType.Smooth
+	if material == Enum.Material.SmoothPlastic then
+		part.Reflectance = 0.12
+	end
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
@@ -215,22 +267,18 @@ local function buildCheckerGrass(model: Model, center: { x: number, z: number },
 			if math.abs(x - center.x) < 24 and math.abs(z - center.z) < 24 then
 				continue
 			end
-			-- Denser studs (#726, pass 4/5): 2x2 smaller studs per
-			-- tile instead of one fat stud, closer to the reference
-			-- baseplate texture.
-			for _, dx in ipairs({ -2, 2 }) do
-				for _, dz in ipairs({ -2, 2 }) do
-					local stud = makePart(
-						"GrassStud",
-						Vector3.new(0.35, 1.7, 1.7),
-						CFrame.new(x + dx, baseTopY + 0.55, z + dz) * CFrame.Angles(0, 0, math.pi / 2),
-						if light then GRASS_DARK else GRASS_LIGHT,
-						Enum.Material.SmoothPlastic
-					)
-					stud.Shape = Enum.PartType.Cylinder
-					stud.Parent = model
-				end
-			end
+			-- Studs recede (#806): one low, flat stud per tile
+			-- instead of the pass-4/5 2x2 set, so the glossy
+			-- checker reads first and the studs second.
+			local stud = makePart(
+				"GrassStud",
+				Vector3.new(0.22, 2, 2),
+				CFrame.new(x, baseTopY + 0.48, z) * CFrame.Angles(0, 0, math.pi / 2),
+				if light then GRASS_DARK else GRASS_LIGHT,
+				Enum.Material.SmoothPlastic
+			)
+			stud.Shape = Enum.PartType.Cylinder
+			stud.Parent = model
 		end
 	end
 end
@@ -335,6 +383,27 @@ local function buildPaths(model: Model, center: { x: number, z: number }, baseTo
 	end
 	strip("PathNorthSouth", Vector3.new(6, 0.12, 58), center.x, center.z + 3)
 	strip("PathStationRow", Vector3.new(52, 0.12, 6), center.x, center.z + 15)
+	-- Red carpet (#806) over the tan path for the spawn-to-forge
+	-- run: entrance gap to the forge pedestal, gold trim both
+	-- edges. Visual only, sits above the path, below the studs.
+	local carpet = makePart(
+		"ForgeCarpet",
+		Vector3.new(4.4, 0.08, 23),
+		CFrame.new(center.x, baseTopY + 0.6, center.z + 15.5),
+		CARPET_RED,
+		Enum.Material.Fabric
+	)
+	carpet.Parent = model
+	for _, side in ipairs({ -1, 1 }) do
+		local trim = makePart(
+			"ForgeCarpetTrim",
+			Vector3.new(0.35, 0.09, 23),
+			CFrame.new(center.x + side * 2.35, baseTopY + 0.6, center.z + 15.5),
+			CARPET_TRIM,
+			Enum.Material.Neon
+		)
+		trim.Parent = model
+	end
 	local function stud(x: number, z: number)
 		local part = makePart(
 			"PathStud",
@@ -346,11 +415,12 @@ local function buildPaths(model: Model, center: { x: number, z: number }, baseTo
 		part.Shape = Enum.PartType.Cylinder
 		part.Parent = model
 	end
-	-- Studs every 3 studs (#726 density), was every 6.
-	for offset = -24, 24, 3 do
+	-- Studs every 6 studs again (#806: studs recede, glossy
+	-- surfaces lead; the carpet run carries no centreline studs).
+	for offset = -24, 0, 6 do
 		stud(center.x, center.z + offset)
 	end
-	for offset = -24, 24, 3 do
+	for offset = -24, 24, 6 do
 		if offset ~= 0 then
 			stud(center.x + offset, center.z + 15)
 		end
@@ -442,6 +512,70 @@ local function buildProps(model: Model, center: { x: number, z: number }, baseTo
 			part.Parent = model
 		end
 	end
+end
+
+-- Podium row (#806): six glossy display podiums across the north
+-- of the plot, rarity-palette tops rising toward the centre --
+-- the podium-row presentation language, adapted to a game whose
+-- bodies orbit (the row is the display backdrop, bodies stay in
+-- orbit). Clear of the north path centreline, crystal corners
+-- (+/-24) and the cliffs; visual only, like the props.
+local function buildPodiumRow(model: Model, center: { x: number, z: number }, baseTopY: number)
+	for index, offsetX in ipairs({ -18, -11, -4, 4, 11, 18 }) do
+		local height = 1.6 + (3 - math.abs(index - 3.5)) * 0.55
+		local podium = makePart(
+			"DisplayPodium" .. index,
+			Vector3.new(4.2, height, 4.2),
+			CFrame.new(center.x + offsetX, baseTopY + 0.45 + height / 2, center.z - 19),
+			PODIUM_STONE,
+			Enum.Material.SmoothPlastic
+		)
+		podium.Parent = model
+		local top = makePart(
+			"DisplayPodiumTop" .. index,
+			Vector3.new(4.6, 0.35, 4.6),
+			CFrame.new(center.x + offsetX, baseTopY + 0.45 + height + 0.17, center.z - 19),
+			PODIUM_TOPS[index],
+			Enum.Material.Neon
+		)
+		top.Transparency = 0.15
+		top.Parent = model
+	end
+end
+
+-- Plot sign (#806): a SurfaceGui board arched over the south
+-- entrance gap naming the owner, both faces, so the plot reads
+-- from spawn and from inside. Text is anchored to the board
+-- (boardSign, #605), never a floating billboard.
+local function buildPlotSign(model: Model, center: { x: number, z: number }, baseTopY: number, displayName: string)
+	for _, side in ipairs({ -1, 1 }) do
+		local post = makePart(
+			"PlotSignPost",
+			Vector3.new(0.6, 7.6, 0.6),
+			CFrame.new(center.x + side * 4.8, baseTopY + 3.8, center.z + 27),
+			FENCE_WOOD,
+			Enum.Material.Wood
+		)
+		post.Parent = model
+	end
+	local board = makePart(
+		"PlotSignBoard",
+		Vector3.new(11, 2.8, 0.4),
+		CFrame.new(center.x, baseTopY + 7.4, center.z + 27),
+		SIGN_NAVY,
+		Enum.Material.SmoothPlastic
+	)
+	board.Parent = model
+	boardSign(board, Enum.NormalId.Front, "STARFORGE", displayName .. "'s plot", PEDESTAL_YELLOW)
+	boardSign(board, Enum.NormalId.Back, "STARFORGE", displayName .. "'s plot", PEDESTAL_YELLOW)
+	local strip = makePart(
+		"PlotSignStrip",
+		Vector3.new(11, 0.45, 0.45),
+		CFrame.new(center.x, baseTopY + 5.8, center.z + 27),
+		ROOF_RED,
+		Enum.Material.SmoothPlastic
+	)
+	strip.Parent = model
 end
 
 -- Sell/Fuse station (#525, mechanic #634): chunky counter, glowing
@@ -576,6 +710,8 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	buildCliffs(model, center, half, baseTopY)
 	buildPerimeterFence(model, center, baseTopY)
 	buildProps(model, center, baseTopY)
+	buildPodiumRow(model, center, baseTopY)
+	buildPlotSign(model, center, baseTopY, player.DisplayName)
 	buildStation(
 		model,
 		"SELL",
@@ -648,9 +784,21 @@ local function buildPlot(player: Player, slotIndex: number): Model
 
 	local light = Instance.new("PointLight")
 	light.Color = FORGE_COLOR
-	light.Brightness = 1.5
-	light.Range = 24
+	light.Brightness = 2
+	light.Range = 28
 	light.Parent = core
+	-- Glow halo (#806): a soft transparent shell around the core
+	-- so the forge blooms against the saturated grade.
+	local halo = makePart(
+		"ForgeHalo",
+		Vector3.new(5.2, 5.2, 5.2),
+		CFrame.new(center.x, baseTopY + 4, center.z),
+		FORGE_COLOR,
+		Enum.Material.Neon
+	)
+	halo.Shape = Enum.PartType.Ball
+	halo.Transparency = 0.82
+	halo.Parent = model
 
 	-- Genre aura dressing (#498), code primitives only: rising forge
 	-- sparks (rate well under the per-body particle cap), two flat neon
@@ -658,7 +806,7 @@ local function buildPlot(player: Player, slotIndex: number): Model
 	-- neon caps so a plot reads as a shrine from across the grid.
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Color = ColorSequence.new(FORGE_COLOR)
-	sparks.Rate = 18
+	sparks.Rate = 28
 	sparks.Lifetime = NumberRange.new(0.8, 1.6)
 	sparks.Speed = NumberRange.new(2, 3.5)
 	sparks.Acceleration = Vector3.new(0, 2, 0)

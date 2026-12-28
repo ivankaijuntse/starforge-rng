@@ -145,6 +145,28 @@ local function run(): number
 	check(Theme.mutationAccent("None") == Theme.White, "no mutation keeps white")
 	check(Theme.mutationAccent("nope") == Theme.White, "unknown mutation keeps white")
 
+	-- Brainrot pass 2/3 (#806): carpet/podium world palette and
+	-- the overhead label stack order (Mutation/Rarity/Income/Name,
+	-- mutation row dropped when none, never a price row).
+	check(Theme.CarpetRed.r > 180 and Theme.CarpetRed.g < 60, "carpet is saturated red")
+	check(Theme.CarpetTrim.r > 240 and Theme.CarpetTrim.g > 170, "carpet trim is gold")
+	check(Theme.PodiumStone.r > 230 and Theme.PodiumStone.b >= Theme.PodiumStone.r, "podium stone is pale glossy")
+	local stack = Theme.overheadLabelStack("VoidTouched", "Epic", "+40 stardust", "Kepler")
+	check(#stack == 4, "mutated stack has four rows")
+	check(
+		stack[1].kind == "mutation"
+			and stack[2].kind == "rarity"
+			and stack[3].kind == "income"
+			and stack[4].kind == "name",
+		"label stack order is mutation/rarity/income/name"
+	)
+	check(stack[1].text == "VoidTouched" and stack[4].text == "Kepler", "label stack carries its texts")
+	local plain = Theme.overheadLabelStack("None", "Rare", "+9 stardust", "Vega")
+	check(#plain == 3 and plain[1].kind == "rarity", "no mutation drops the mutation row")
+	for _, row in ipairs(stack) do
+		check(row.kind ~= "price", "label stack never carries a price row")
+	end
+
 	return checks
 end
 

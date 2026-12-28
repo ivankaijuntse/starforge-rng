@@ -21,6 +21,7 @@ local Remotes = require(ReplicatedStorage:WaitForChild("Remotes"))
 local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local OrbitSelection = require(script.Parent:WaitForChild("OrbitSelection"))
 local HudMath = require(script.Parent:WaitForChild("HudMath"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
 
 type PlayerState = Types.PlayerState
 type Entry = {
@@ -262,10 +263,13 @@ local function render(state: PlayerState, selected: { OrbitSelection.SelectedBod
 			orb.Parent = folder
 			table.insert(orbs, orb)
 		end
-		-- Floating label (#525, #633): every body shows its stardust
-		-- amount only ("+3 stardust", body income x mutation, before
-		-- Forge/DM; no per-second wording); Rare+ also shows the
-		-- chunky name/tier title (#498).
+		-- Overhead label stack (#525, #633; restacked #806): every
+		-- body shows its stardust amount only ("+3 stardust", body
+		-- income x mutation, before Forge/DM; no per-second
+		-- wording); Rare+ shows the full outlined stack, one row
+		-- each top to bottom Mutation / Rarity / Income / Name
+		-- (Theme.overheadLabelStack; no Price row -- bodies are
+		-- never for sale), each row its own colour.
 		do
 			local mutationMultiplier = 1
 			for _, mutation in ipairs(Config.Mutations) do
@@ -275,7 +279,7 @@ local function render(state: PlayerState, selected: { OrbitSelection.SelectedBod
 			end
 			local income = (if bodyData then bodyData.incomePerSecond else 0) * mutationMultiplier
 			local incomeText = HudMath.planetStardustLabel(income)
-			local titleText = incomeText
+			local rows: { Theme.OverheadLabelRow }
 			if visual.showFloatingTitle then
 				local tierDisplay = item.body.tier
 				for _, tierEntry in ipairs(Config.RarityTiers) do
@@ -283,27 +287,41 @@ local function render(state: PlayerState, selected: { OrbitSelection.SelectedBod
 						tierDisplay = tierEntry.displayName
 					end
 				end
-				titleText = item.body.name .. "\n" .. tierDisplay
-				if item.mutation ~= "None" then
-					titleText ..= " - " .. item.mutation
+				rows = Theme.overheadLabelStack(item.mutation, tierDisplay, incomeText, item.body.name)
+			else
+				rows = { { kind = "income", text = incomeText } }
+			end
+			local function rowColor(kind: string): Color3
+				if kind == "mutation" then
+					local rgb = Theme.mutationAccent(item.mutation)
+					return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
+				elseif kind == "rarity" then
+					return accent
+				elseif kind == "income" then
+					return Color3.fromRGB(Theme.PopupGreen.r, Theme.PopupGreen.g, Theme.PopupGreen.b)
 				end
-				titleText ..= "\n" .. incomeText
+				return Color3.fromRGB(255, 255, 255)
 			end
 			local billboard = Instance.new("BillboardGui")
 			billboard.Name = "FloatingTitle"
-			billboard.Size = UDim2.fromOffset(180, 48)
-			billboard.StudsOffset = Vector3.new(0, diameter / 2 + 1.4, 0)
+			billboard.Size = UDim2.fromOffset(190, #rows * 19)
+			billboard.StudsOffset = Vector3.new(0, diameter / 2 + 0.7 + #rows * 0.32, 0)
 			billboard.MaxDistance = 140
 			billboard.AlwaysOnTop = false
-			local titleLabel = Instance.new("TextLabel")
-			titleLabel.Size = UDim2.fromScale(1, 1)
-			titleLabel.BackgroundTransparency = 1
-			titleLabel.Text = titleText
-			titleLabel.TextColor3 = accent
-			titleLabel.TextStrokeTransparency = 0
-			titleLabel.Font = Enum.Font.LuckiestGuy
-			titleLabel.TextSize = 17
-			titleLabel.Parent = billboard
+			for rowIndex, row in ipairs(rows) do
+				local label = Instance.new("TextLabel")
+				label.Name = "Label" .. row.kind
+				label.Position = UDim2.fromScale(0, (rowIndex - 1) / #rows)
+				label.Size = UDim2.fromScale(1, 1 / #rows)
+				label.BackgroundTransparency = 1
+				label.Text = row.text
+				label.TextColor3 = rowColor(row.kind)
+				label.TextStrokeColor3 = Color3.fromRGB(Theme.Outline.r, Theme.Outline.g, Theme.Outline.b)
+				label.TextStrokeTransparency = 0
+				label.Font = Enum.Font.FredokaOne
+				label.TextSize = if row.kind == "name" then 18 else 16
+				label.Parent = billboard
+			end
 			billboard.Parent = part
 		end
 		-- Ring/phase/speed/height from the pure layout (#485): even

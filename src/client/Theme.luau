@@ -64,6 +64,12 @@ local Theme = {
 	-- Style pass 4/5 (#726): chunky primitive clouds over the
 	-- bright midday sky (PlotService mirrors this value).
 	CloudWhite = { r = 248, g = 250, b = 255 } :: Rgb,
+	-- Brainrot pass 2/3 (#806; PlotService mirrors these): red
+	-- carpet with gold trim on the spawn-to-forge run, glossy
+	-- podium-row stone for the north display row.
+	CarpetRed = { r = 214, g = 30, b = 52 } :: Rgb,
+	CarpetTrim = { r = 255, g = 196, b = 40 } :: Rgb,
+	PodiumStone = { r = 240, g = 238, b = 248 } :: Rgb,
 	-- Style pass 5/5 (#727) consistency sweep: the last hardcoded
 	-- client colours live here too, so HUD/panels/popups/forge
 	-- panel/version share the one palette above. TitleCyan /
@@ -147,6 +153,29 @@ end
 function Theme.rarityCard(tierIndex: number): Rgb
 	local clamped = math.clamp(math.floor(tierIndex), 0, #RARITY_CARDS - 1)
 	return RARITY_CARDS[clamped + 1]
+end
+
+-- Overhead planet label stack (#806 brainrot pass 2/3): one
+-- outlined row each, top to bottom Mutation / Rarity / Income /
+-- Name (the spec's Price row is omitted -- bodies are never for
+-- sale). The mutation row is dropped when there is none, so the
+-- renderer sizes the billboard from the row count alone.
+export type OverheadLabelRow = { kind: string, text: string }
+
+function Theme.overheadLabelStack(
+	mutationId: string,
+	rarityDisplay: string,
+	incomeText: string,
+	bodyName: string
+): { OverheadLabelRow }
+	local rows: { OverheadLabelRow } = {}
+	if mutationId ~= "None" and mutationId ~= "" then
+		table.insert(rows, { kind = "mutation", text = mutationId })
+	end
+	table.insert(rows, { kind = "rarity", text = rarityDisplay })
+	table.insert(rows, { kind = "income", text = incomeText })
+	table.insert(rows, { kind = "name", text = bodyName })
+	return rows
 end
 
 -- "-- SECTION --" divider label (#723 panel sections).
