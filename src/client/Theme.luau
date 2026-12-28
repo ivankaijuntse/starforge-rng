@@ -120,13 +120,6 @@ end
 -- greyed inert/unaffordable, red armed-confirm.
 function Theme.buttonFill(state: string): Rgb
 	if state == "active" then
-		-- Text-in-frame range (#727, extending #604 from HUD to panels):
--- scaled text may shrink from its design size down to a legible
--- floor at narrow aspects, never grow past the design size.
-function Theme.fittedTextSizeRange(designSize: number): (number, number)
-	return designSize, math.min(8, designSize)
-end
-
 return Theme.ShopGreen
 	elseif state == "secondary" then
 		return Theme.RailPink
@@ -203,6 +196,13 @@ local ICONS: { [string]: { IconShape } } = {
 
 function Theme.iconShapes(name: string): { IconShape }
 	return ICONS[name] or { { kind = "diamond", x = 0.25, y = 0.25, w = 0.5, h = 0.5, fill = "main" } }
+end
+
+-- Text-in-frame range (#727, extending #604 from HUD to panels):
+-- scaled text may shrink from its design size down to a legible
+-- floor at narrow aspects, never grow past the design size.
+function Theme.fittedTextSizeRange(designSize: number): (number, number)
+	return designSize, math.min(8, designSize)
 end
 
 return Theme
