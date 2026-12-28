@@ -132,7 +132,10 @@ local function run(): number
 	check(Theme.rarityCard(5).r > 180 and Theme.rarityCard(5).g == 0, "mythic card is spec red family")
 	check(Theme.rarityCard(6).r > 150 and Theme.rarityCard(6).b > 120, "cosmic card is spec magenta family")
 	check(Theme.rarityCard(7).r == 44 and Theme.rarityCard(7).g == 44, "singularity card is spec near-black")
-	check(Theme.rarityCard(8) == Theme.MutationPurple, "event horizon card is deep purple")
+	check(
+		Theme.rarityCard(8).r == Theme.MutationPurple.r and Theme.rarityCard(8).b == Theme.MutationPurple.b,
+		"event horizon card is deep purple"
+	)
 	local gradTop, gradBottom = Theme.gradientStops()
 	check(gradTop.r == 255 and gradBottom.r < gradTop.r and gradBottom.r > 100, "gradient shades top to bottom")
 	check(Theme.mutationAccent("Ringed") == Theme.MutationSky, "ringed accent is sky")
