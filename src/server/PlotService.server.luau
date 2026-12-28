@@ -311,8 +311,13 @@ local function buildPerimeterFence(model: Model, center: { x: number, z: number 
 	local edge = 27
 	local function rail(x: number, z: number, sx: number, sz: number)
 		for _, y in ipairs({ baseTopY + 1.1, baseTopY + 2.1 }) do
-			local part =
-				makePart("PlotFenceRail", Vector3.new(sx, 0.35, sz), CFrame.new(x, y, z), FENCE_WOOD, Enum.Material.Wood)
+			local part = makePart(
+				"PlotFenceRail",
+				Vector3.new(sx, 0.35, sz),
+				CFrame.new(x, y, z),
+				FENCE_WOOD,
+				Enum.Material.Wood
+			)
 			part.Parent = model
 		end
 	end
