@@ -1,10 +1,15 @@
 --!strict
--- Shared chunky genre theme (agent-board #525): one palette + pure
--- display helpers for the HUD/panels, mimicking the owner screenshots'
--- design language (big outlined text, saturated green/blue rail
--- buttons, purple/green panel headers, red close X) with original
--- code-generated UI only. Pure (RGB triples, no DataModel) so Lune
--- specs pin the helpers; builders convert triples to Color3.
+-- Shared chunky genre theme (agent-board #525; style pass 1/5
+-- #723 vs the reference video): one palette + pure display helpers
+-- for the HUD/panels -- saturated one-color-each left-rail buttons
+-- with icon badges + red notify dot, bottom-left stats with NO
+-- panel (icon-scale outlined numbers, small +/s line under),
+-- top-center pill, dark charcoal panels with a bright green header
+-- bar + red X, rarity-tinted cards, green primary / pink secondary
+-- buttons, greyed unaffordable state, "-- SECTION --" dividers,
+-- dark navy tooltips. Style only, original code-generated UI, no
+-- copied assets. Pure (RGB triples, no DataModel) so Lune specs
+-- pin the helpers; builders convert triples to Color3.
 
 export type Rgb = { r: number, g: number, b: number }
 
@@ -15,7 +20,13 @@ local Theme = {
 	HeaderPurple = { r = 132, g = 62, b = 220 } :: Rgb,
 	HeaderGreen = { r = 34, g = 176, b = 76 } :: Rgb,
 	CloseRed = { r = 235, g = 48, b = 48 } :: Rgb,
-	PanelBody = { r = 24, g = 22, b = 44 } :: Rgb,
+	-- Dark charcoal panel body (#723; was navy-purple). PanelBody
+	-- is panel fill only -- inert buttons use DisabledGrey.
+	PanelBody = { r = 36, g = 36, b = 42 } :: Rgb,
+	RailPink = { r = 240, g = 80, b = 160 } :: Rgb,
+	RailOrange = { r = 245, g = 140, b = 30 } :: Rgb,
+	DisabledGrey = { r = 105, g = 105, b = 112 } :: Rgb,
+	TooltipNavy = { r = 16, g = 22, b = 52 } :: Rgb,
 	CounterDark = { r = 18, g = 18, b = 30 } :: Rgb,
 	Gold = { r = 255, g = 196, b = 40 } :: Rgb,
 	Outline = { r = 12, g = 10, b = 24 } :: Rgb,
@@ -43,6 +54,44 @@ function Theme.oneIn(percent: number): number?
 		return nil
 	end
 	return math.max(1, 100 / percent)
+end
+
+-- Rarity-tinted card fill by 0-based tier index (#723): brown
+-- Common, blue Rare, purple Epic, then hotter/darker tints up the
+-- ladder. Out-of-range indices clamp to the ends.
+local RARITY_CARDS: { Rgb } = {
+	{ r = 122, g = 82, b = 48 },
+	{ r = 62, g = 104, b = 62 },
+	{ r = 40, g = 90, b = 170 },
+	{ r = 110, g = 60, b = 180 },
+	{ r = 150, g = 110, b = 30 },
+	{ r = 150, g = 52, b = 110 },
+	{ r = 34, g = 110, b = 140 },
+	{ r = 30, g = 30, b = 64 },
+	{ r = 44, g = 20, b = 66 },
+}
+
+function Theme.rarityCard(tierIndex: number): Rgb
+	local clamped = math.clamp(math.floor(tierIndex), 0, #RARITY_CARDS - 1)
+	return RARITY_CARDS[clamped + 1]
+end
+
+-- "-- SECTION --" divider label (#723 panel sections).
+function Theme.sectionDivider(text: string): string
+	return "-- " .. string.upper(text) .. " --"
+end
+
+-- Button fill by state (#723): green primary buy, pink secondary,
+-- greyed inert/unaffordable, red armed-confirm.
+function Theme.buttonFill(state: string): Rgb
+	if state == "active" then
+		return Theme.ShopGreen
+	elseif state == "secondary" then
+		return Theme.RailPink
+	elseif state == "confirm" then
+		return Theme.CloseRed
+	end
+	return Theme.DisabledGrey
 end
 
 return Theme

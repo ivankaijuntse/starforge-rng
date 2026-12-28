@@ -1,10 +1,13 @@
 --!strict
 -- Code-generated Index (+ shard crafting, agent-board #585) +
 -- upgrade-shop + Dark Matter tree + SELL/FUSE panels (#439/#634;
--- chunky genre restyle #525): left-rail green SHOP / blue INDEX
--- buttons, centered modal panels with purple/green headers and a red
--- X, an Index grid of rarity-outlined silhouette cells (??? + 1-in-N)
--- with a tap detail pane + completion progress, and chunky shop rows.
+-- chunky genre restyle #525; style pass 1/5 #723): left-rail
+-- one-saturated-color-each buttons with icon badges + a red notify
+-- dot on SHOP while an upgrade is affordable, centered charcoal
+-- modal panels with bright green headers and a red X, an Index
+-- grid of rarity-tinted silhouette cards (??? + 1-in-N) with a
+-- navy tap detail pane + completion progress, "-- SECTION --"
+-- dividers, green primary / pink secondary / greyed inert rows.
 -- No GUI instances are authored in Studio. Data comes from PanelMath;
 -- wiring (remotes, state) lives in HudController.client.luau. Buying
 -- sends the track name only — the server decides cost and level.
@@ -36,6 +39,7 @@ export type PanelRefs = {
 	sellFuseInstruction: TextLabel,
 	sellFuseAction: TextButton,
 	sellFuseButtons: { TextButton },
+	shopNotifyDot: Frame,
 }
 
 local Panels = {}
@@ -65,8 +69,18 @@ local function makeLabel(parent: Instance, name: string, textSize: number): Text
 	return textLabel
 end
 
--- Left-rail chunky toggle (#525): green SHOP above blue INDEX.
-local function makeToggle(parent: Instance, name: string, text: string, y: number, fill: Theme.Rgb): TextButton
+-- Left-rail chunky toggle (#525; #723): one saturated color each,
+-- white icon badge (original letter glyph, no copied art) above a
+-- bold outlined label, red notify dot top-right (hidden unless a
+-- render turns it on -- SHOP while an upgrade is affordable).
+local function makeToggle(
+	parent: Instance,
+	name: string,
+	text: string,
+	icon: string,
+	y: number,
+	fill: Theme.Rgb
+): TextButton
 	local button = Instance.new("TextButton")
 	button.Name = name
 	button.AnchorPoint = Vector2.new(0.5, 0)
@@ -78,13 +92,58 @@ local function makeToggle(parent: Instance, name: string, text: string, y: numbe
 	button.TextColor3 = color(Theme.White)
 	button.TextSize = 20
 	button.TextWrapped = true
+	button.TextYAlignment = Enum.TextYAlignment.Bottom
 	button.AutoButtonColor = true
 	button.Parent = parent
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 14)
 	corner.Parent = button
 	outline(button, 4)
+	local badge = Instance.new("Frame")
+	badge.Name = "IconBadge"
+	badge.AnchorPoint = Vector2.new(0.5, 0)
+	badge.Position = UDim2.fromScale(0.5, 0.07)
+	badge.Size = UDim2.fromScale(0.44, 0.42)
+	badge.BackgroundColor3 = color(Theme.White)
+	badge.BorderSizePixel = 0
+	badge.ZIndex = 2
+	badge.Parent = button
+	local badgeCorner = Instance.new("UICorner")
+	badgeCorner.CornerRadius = UDim.new(0, 8)
+	badgeCorner.Parent = badge
+	outline(badge, 2)
+	local glyph = makeLabel(badge, "Icon", 20)
+	glyph.AnchorPoint = Vector2.new(0.5, 0.5)
+	glyph.Position = UDim2.fromScale(0.5, 0.5)
+	glyph.Size = UDim2.fromScale(1, 1)
+	glyph.Text = icon
+	glyph.TextColor3 = color(Theme.Outline)
+	glyph.ZIndex = 3
+	local dot = Instance.new("Frame")
+	dot.Name = "NotifyDot"
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.96, 0.04)
+	dot.Size = UDim2.fromOffset(16, 16)
+	dot.BackgroundColor3 = color(Theme.CloseRed)
+	dot.BorderSizePixel = 0
+	dot.Visible = false
+	dot.ZIndex = 4
+	dot.Parent = button
+	local dotCorner = Instance.new("UICorner")
+	dotCorner.CornerRadius = UDim.new(0.5, 0)
+	dotCorner.Parent = dot
+	outline(dot, 2)
 	return button
+end
+
+-- "-- SECTION --" divider row for a list panel (#723).
+local function makeDivider(parent: Instance, text: string)
+	local divider = makeLabel(parent, "SectionDivider", 16)
+	divider.Size = UDim2.new(1, -8, 0, 24)
+	divider.LayoutOrder = 0
+	divider.Text = Theme.sectionDivider(text)
+	divider.TextColor3 = color(Theme.Gold)
+	divider.ZIndex = 10
 end
 
 -- Centered modal with a colored header strip and red X close (#525).
@@ -168,9 +227,9 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	screenGui.Name = "StarforgePanels"
 	screenGui.ResetOnSpawn = false
 
-	local indexPanel, indexList = makePanel(screenGui, "IndexPanel", "INDEX", Theme.HeaderPurple)
+	local indexPanel, indexList = makePanel(screenGui, "IndexPanel", "INDEX", Theme.HeaderGreen)
 	local upgradePanel, upgradeList = makePanel(screenGui, "UpgradePanel", "SHOP", Theme.HeaderGreen)
-	local dmPanel, dmList = makePanel(screenGui, "DmTreePanel", "DARK MATTER", Theme.HeaderPurple)
+	local dmPanel, dmList = makePanel(screenGui, "DmTreePanel", "DARK MATTER", Theme.HeaderGreen)
 	local sellFusePanel, sellFuseList = makePanel(screenGui, "SellFusePanel", "SELL / FUSE", Theme.HeaderGreen)
 
 	-- Index grid (#525): 4 columns of silhouette cells; the list sits
@@ -217,7 +276,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	sellFuseAction.AnchorPoint = Vector2.new(0.5, 0)
 	sellFuseAction.Position = UDim2.fromScale(0.5, 0.795)
 	sellFuseAction.Size = UDim2.fromScale(0.8, 0.09)
-	sellFuseAction.BackgroundColor3 = color(Theme.PanelBody)
+	sellFuseAction.BackgroundColor3 = color(Theme.DisabledGrey)
 	sellFuseAction.Font = Enum.Font.LuckiestGuy
 	sellFuseAction.Text = "SELL"
 	sellFuseAction.TextColor3 = color(Theme.White)
@@ -235,6 +294,9 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	upgradeLayout.Padding = UDim.new(0, 6)
 	upgradeLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	upgradeLayout.Parent = upgradeList
+	makeDivider(upgradeList, "Upgrades")
+	makeDivider(dmList, "Dark Matter")
+	makeDivider(sellFuseList, "Owned Bodies")
 
 	-- Completion headline + progress bar above the Index grid.
 	local completionLabel = makeLabel(indexPanel, "Completion", 18)
@@ -275,6 +337,14 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	indexDetail.Text = "Tap a body for details"
 	indexDetail.TextWrapped = true
 	indexDetail.ZIndex = 10
+	-- Dark navy tooltip-style detail pane (#723); renderIndex tints
+	-- its text with the selected body's rarity color.
+	indexDetail.BackgroundColor3 = color(Theme.TooltipNavy)
+	indexDetail.BackgroundTransparency = 0.05
+	local detailCorner = Instance.new("UICorner")
+	detailCorner.CornerRadius = UDim.new(0, 10)
+	detailCorner.Parent = indexDetail
+	outline(indexDetail, 2)
 	-- Shard-craft button for the tapped Index cell (#585): two-click
 	-- confirm like the DM tree; inert until a craftable missing body
 	-- is selected and affordable. Wiring in renderIndex below.
@@ -283,7 +353,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	craftButton.AnchorPoint = Vector2.new(0.5, 0)
 	craftButton.Position = UDim2.fromScale(0.5, 0.795)
 	craftButton.Size = UDim2.fromScale(0.66, 0.07)
-	craftButton.BackgroundColor3 = color(Theme.PanelBody)
+	craftButton.BackgroundColor3 = color(Theme.DisabledGrey)
 	craftButton.Font = Enum.Font.LuckiestGuy
 	craftButton.Text = "CRAFT: tap a missing Epic+ body"
 	craftButton.TextColor3 = color(Theme.White)
@@ -306,11 +376,12 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	mutationLabel.TextWrapped = true
 	mutationLabel.ZIndex = 10
 
-	local shopToggle = makeToggle(screenGui, "UpgradeToggle", "SHOP", 0.26, Theme.ShopGreen)
-	local indexToggle = makeToggle(screenGui, "IndexToggle", "INDEX", 0.39, Theme.IndexBlue)
-	local dmToggle = makeToggle(screenGui, "DmTreeToggle", "DM TREE", 0.52, Theme.HeaderPurple)
-	local sellToggle = makeToggle(screenGui, "SellToggle", "SELL", 0.65, Theme.ShopGreen)
-	local fuseToggle = makeToggle(screenGui, "FuseToggle", "FUSE", 0.78, Theme.HeaderPurple)
+	local shopToggle = makeToggle(screenGui, "UpgradeToggle", "SHOP", "$", 0.26, Theme.ShopGreen)
+	local indexToggle = makeToggle(screenGui, "IndexToggle", "INDEX", "?", 0.39, Theme.IndexBlue)
+	local dmToggle = makeToggle(screenGui, "DmTreeToggle", "DM TREE", "D", 0.52, Theme.HeaderPurple)
+	local sellToggle = makeToggle(screenGui, "SellToggle", "SELL", "S", 0.65, Theme.RailOrange)
+	local fuseToggle = makeToggle(screenGui, "FuseToggle", "FUSE", "F", 0.78, Theme.RailPink)
+	local shopNotifyDot = shopToggle:FindFirstChild("NotifyDot") :: Frame
 	indexToggle.Activated:Connect(function()
 		indexPanel.Visible = not indexPanel.Visible
 		if indexPanel.Visible then
@@ -364,7 +435,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 						else "FUSE: tap 3 same-tier bodies (0/3)"
 					sellFuseAction.Active = false
 					sellFuseAction.AutoButtonColor = false
-					sellFuseAction.BackgroundColor3 = color(Theme.PanelBody)
+					sellFuseAction.BackgroundColor3 = color(Theme.DisabledGrey)
 				end
 			end
 		end
@@ -399,10 +470,23 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 		sellFuseInstruction = sellFuseInstruction,
 		sellFuseAction = sellFuseAction,
 		sellFuseButtons = {},
+		shopNotifyDot = shopNotifyDot,
 	}
 end
 
 -- Last rendered Index data, for cell-tap detail without re-rendering.
+-- Tier order mirrors Config.RarityTiers for rarity card tints.
+local TIER_INDEX: { [string]: number } = {
+	Common = 0,
+	Uncommon = 1,
+	Rare = 2,
+	Epic = 3,
+	Legendary = 4,
+	Mythic = 5,
+	Cosmic = 6,
+	Singularity = 7,
+	EventHorizon = 8,
+}
 local lastEntries: { PanelMath.IndexEntry } = {}
 local lastFormat: (number) -> string = function(value: number): string
 	return tostring(value)
@@ -497,8 +581,8 @@ local function refreshCraftButton(refs: PanelRefs)
 			and pendingCraftBodyId == entry.bodyId
 			and active
 		then color(Theme.CloseRed)
-		elseif active then color(Theme.ShopGreen)
-		else color(Theme.PanelBody)
+		elseif active then color(Theme.buttonFill("secondary"))
+		else color(Theme.DisabledGrey)
 	button:SetAttribute("CraftBodyId", if entry ~= nil then entry.bodyId else nil)
 	local confirmText = if entry ~= nil and entry.craftAffordable then PanelMath.craftConfirmText(entry) else nil
 	button:SetAttribute("CraftArmedText", confirmText)
@@ -588,7 +672,8 @@ function Panels.renderIndex(
 		local cell = indexCell(refs, index)
 		cell.Visible = true
 		local tierColor = tierColors[entry.tier] or color(Theme.White)
-		cell.TextColor3 = tierColor
+		cell.BackgroundColor3 = color(Theme.rarityCard(TIER_INDEX[entry.tier] or 0))
+		cell.TextColor3 = color(Theme.White)
 		local stroke = cell:FindFirstChildOfClass("UIStroke")
 		if stroke ~= nil then
 			stroke.Color = tierColor
@@ -616,6 +701,7 @@ function Panels.renderIndex(
 	end
 	if selectedCell >= 1 and entries[selectedCell] ~= nil then
 		refs.indexDetail.Text = detailText(entries[selectedCell])
+		refs.indexDetail.TextColor3 = tierColors[entries[selectedCell].tier] or color(Theme.White)
 	end
 	refreshCraftButton(refs)
 	local mutationLines = {}
@@ -640,7 +726,7 @@ local function upgradeButton(refs: PanelRefs, index: number): TextButton
 		button = Instance.new("TextButton")
 		button.Name = "Upgrade" .. index
 		button.Size = UDim2.new(1, -8, 0, 52)
-		button.BackgroundColor3 = color(Theme.PanelBody)
+		button.BackgroundColor3 = color(Theme.DisabledGrey)
 		button.Font = Enum.Font.LuckiestGuy
 		button.TextColor3 = Color3.fromRGB(255, 255, 255)
 		button.TextSize = 16
@@ -668,7 +754,11 @@ function Panels.renderUpgrades(
 	formatNumber: (number) -> string,
 	onBuy: (PanelMath.TrackName) -> ()
 )
+	local anyAffordable = false
 	for index, row in ipairs(rows) do
+		if row.affordable and row.nextCost ~= nil then
+			anyAffordable = true
+		end
 		local button = upgradeButton(refs, index)
 		button.Visible = true
 		local costLine: string
@@ -684,12 +774,13 @@ function Panels.renderUpgrades(
 		local active = buyEnabled and row.affordable
 		button.Active = active
 		button.AutoButtonColor = active
-		button.BackgroundColor3 = if active then color(Theme.ShopGreen) else color(Theme.PanelBody)
+		button.BackgroundColor3 = if active then color(Theme.ShopGreen) else color(Theme.DisabledGrey)
 		button:SetAttribute("BuyTrack", row.track)
 	end
 	for index = #rows + 1, #refs.upgradeButtons do
 		refs.upgradeButtons[index].Visible = false
 	end
+	refs.shopNotifyDot.Visible = anyAffordable
 	-- One handler per button, connected once: it reads the current
 	-- track attribute, so re-renders never stack handlers.
 	for _, button in ipairs(refs.upgradeButtons) do
@@ -716,7 +807,7 @@ local function dmButton(refs: PanelRefs, index: number): TextButton
 		button = Instance.new("TextButton")
 		button.Name = "DmNode" .. index
 		button.Size = UDim2.new(1, -8, 0, 52)
-		button.BackgroundColor3 = color(Theme.PanelBody)
+		button.BackgroundColor3 = color(Theme.DisabledGrey)
 		button.Font = Enum.Font.LuckiestGuy
 		button.TextColor3 = Color3.fromRGB(255, 255, 255)
 		button.TextSize = 16
@@ -776,7 +867,7 @@ function Panels.renderDmTree(
 		button.BackgroundColor3 = if armed
 			then color(Theme.CloseRed)
 			elseif active then color(Theme.HeaderPurple)
-			else color(Theme.PanelBody)
+			else color(Theme.DisabledGrey)
 		button:SetAttribute("BuyNode", row.node)
 		-- Full armed text for the click handler to apply synchronously
 		-- on first click (#599); cleared when the row cannot be bought.
@@ -893,7 +984,7 @@ local function refreshSellFuse(refs: PanelRefs)
 				else "SELL: tap an owned body"
 			button.Active = false
 			button.AutoButtonColor = false
-			button.BackgroundColor3 = color(Theme.PanelBody)
+			button.BackgroundColor3 = color(Theme.DisabledGrey)
 			return
 		end
 		local armed = pendingSellBodyId == row.bodyId
@@ -905,7 +996,7 @@ local function refreshSellFuse(refs: PanelRefs)
 		button.BackgroundColor3 = if armed and lastSellEnabled
 			then color(Theme.CloseRed)
 			elseif lastSellEnabled then color(Theme.ShopGreen)
-			else color(Theme.PanelBody)
+			else color(Theme.DisabledGrey)
 		return
 	end
 	refs.sellFuseInstruction.Text =
@@ -929,7 +1020,7 @@ local function refreshSellFuse(refs: PanelRefs)
 		button.Text = string.format("FUSE: tap 3 same-tier bodies (%d/3)", #selectedFuseBodyIds)
 		button.Active = false
 		button.AutoButtonColor = false
-		button.BackgroundColor3 = color(Theme.PanelBody)
+		button.BackgroundColor3 = color(Theme.DisabledGrey)
 		return
 	end
 	local preview = PanelMath.fusePreview(lastSellFuseState :: PanelMath.StateLike, selectedFuseBodyIds)
@@ -940,7 +1031,7 @@ local function refreshSellFuse(refs: PanelRefs)
 			else "FUSE: pick 3 owned bodies of the same tier"
 		button.Active = false
 		button.AutoButtonColor = false
-		button.BackgroundColor3 = color(Theme.PanelBody)
+		button.BackgroundColor3 = color(Theme.DisabledGrey)
 		return
 	end
 	local resultName = lastBodyNames[preview.resultBodyId or ""] or preview.resultBodyId or "?"
@@ -957,8 +1048,8 @@ local function refreshSellFuse(refs: PanelRefs)
 	button.AutoButtonColor = lastFuseEnabled
 	button.BackgroundColor3 = if armed and lastFuseEnabled
 		then color(Theme.CloseRed)
-		elseif lastFuseEnabled then color(Theme.HeaderPurple)
-		else color(Theme.PanelBody)
+		elseif lastFuseEnabled then color(Theme.buttonFill("secondary"))
+		else color(Theme.DisabledGrey)
 end
 
 local renderSellFuseRows: (refs: PanelRefs) -> ()
@@ -972,7 +1063,7 @@ local function sellFuseButton(refs: PanelRefs, index: number): TextButton
 		local button = Instance.new("TextButton")
 		button.Name = "OwnedBody" .. index
 		button.Size = UDim2.new(1, -8, 0, 44)
-		button.BackgroundColor3 = color(Theme.PanelBody)
+		button.BackgroundColor3 = color(Theme.DisabledGrey)
 		button.Font = Enum.Font.LuckiestGuy
 		button.TextColor3 = color(Theme.White)
 		button.TextSize = 15
@@ -1050,8 +1141,8 @@ renderSellFuseRows = function(refs: PanelRefs)
 				lastFormat(row.incomePerSecond)
 			)
 		button.BackgroundColor3 = if selected
-			then color(if sellFuseMode == "Sell" then Theme.ShopGreen else Theme.HeaderPurple)
-			else color(Theme.PanelBody)
+			then color(if sellFuseMode == "Sell" then Theme.ShopGreen else Theme.buttonFill("secondary"))
+			else color(Theme.DisabledGrey)
 		button:SetAttribute("BodyId", row.bodyId)
 	end
 	for index = #lastSellFuseRows + 1, #refs.sellFuseButtons do

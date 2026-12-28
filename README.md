@@ -36,8 +36,11 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   (odds panel is Studio-only, #633), a roll button with a
   tier-scaled reveal (Rare+ reveals also show "1 in X" odds,
   presentation-exaggerated 10x rarer than the true base odds), and
-  chunky genre UI (left-rail Shop/Index modals, bottom-left
-  counters, bottom-right friend-boost + version labels). Panel text
+  chunky genre UI (style pass 1/5, #723: one-color-each left rail
+  with icon badges + SHOP notify dot, charcoal panels with green
+  headers/red X, rarity-tinted Index cards, green/pink/grey button
+  states, bottom-left stats with no panel, top-center pill title,
+  bottom-right friend-boost + version labels). Panel text
   is parented inside its panel frame and wraps/scales to fit the
   box at any aspect ratio; there is no next-upgrade HUD bar.
 - **Manual rolling only (#607):** one centred FORGE button; there is

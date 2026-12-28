@@ -40,6 +40,26 @@ local function run(): number
 		)
 	end
 
+	-- Style pass 1/5 (#723): rarity cards, dividers, button states,
+	-- charcoal panel / grey inert / navy tooltip palette.
+	check(Theme.rarityCard(0).r > Theme.rarityCard(0).b, "common card is brown")
+	check(Theme.rarityCard(2).b > Theme.rarityCard(2).r, "rare card is blue")
+	check(
+		Theme.rarityCard(3).r > Theme.rarityCard(3).g and Theme.rarityCard(3).b > Theme.rarityCard(3).g,
+		"epic card is purple"
+	)
+	check(Theme.rarityCard(-3) == Theme.rarityCard(0), "rarity card clamps low")
+	check(Theme.rarityCard(99) == Theme.rarityCard(8), "rarity card clamps high")
+	check(Theme.sectionDivider("Upgrades") == "-- UPGRADES --", "section divider format")
+	check(Theme.buttonFill("active") == Theme.ShopGreen, "primary buy is green")
+	check(Theme.buttonFill("secondary") == Theme.RailPink, "secondary is pink")
+	check(Theme.buttonFill("confirm") == Theme.CloseRed, "confirm is red")
+	check(Theme.buttonFill("disabled") == Theme.DisabledGrey, "inert is grey")
+	check(Theme.buttonFill("anything") == Theme.DisabledGrey, "unknown state is grey")
+	check(math.abs(Theme.PanelBody.r - Theme.PanelBody.b) <= 10, "panel body is charcoal, not navy")
+	check(Theme.TooltipNavy.b > Theme.TooltipNavy.r, "tooltip is navy")
+	check(Theme.RailPink.r > 200 and Theme.RailOrange.g > 100, "rail pink/orange saturated")
+
 	return checks
 end
 
