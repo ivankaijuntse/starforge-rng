@@ -23,6 +23,7 @@ local Types = require(ReplicatedStorage:WaitForChild("Types"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local HudMath = require(script.Parent:WaitForChild("HudMath"))
 local Panels = require(script.Parent:WaitForChild("Panels"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
 local PanelMath = require(script.Parent:WaitForChild("PanelMath"))
 local Odds = require(ReplicatedStorage:WaitForChild("Odds"))
 local ForgeMath = require(ReplicatedStorage:WaitForChild("ForgeMath"))
@@ -116,6 +117,11 @@ local welcomeShown = false
 local TIER_COLORS: { [string]: Color3 } = {}
 for _, visual in ipairs(RarityData.TierVisuals) do
 	TIER_COLORS[visual.tier] = Color3.fromRGB(visual.accentColor.r, visual.accentColor.g, visual.accentColor.b)
+end
+
+-- Popup/forge colours come from the one Theme palette (#727).
+local function themeColor(rgb: Theme.Rgb): Color3
+	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
 end
 
 -- Assigned below; renderState passes it to the upgrade panel buttons.
@@ -392,7 +398,7 @@ sellBody = function(bodyId: string)
 			local body = Config.bodyById(bodyId)
 			spawnPopup(
 				HudMath.gainPopupText(if typeof(response.value) == "number" then response.value else 0, "Stardust"),
-				Color3.fromRGB(255, 196, 40),
+				themeColor(Theme.Gold),
 				0.5
 			)
 			hud.statusLabel.Text = string.format(
@@ -450,7 +456,7 @@ fuseBodies = function(bodyIds: { string })
 				if typeof(response.salvageStardust) == "number" and response.salvageStardust > 0
 					then HudMath.gainPopupText(response.salvageStardust, "Stardust")
 					else "FUSED!",
-				Color3.fromRGB(240, 80, 160),
+				themeColor(Theme.RailPink),
 				0.5
 			)
 			hud.statusLabel.Text = string.format(
@@ -571,10 +577,10 @@ local function showReveal(outcome: any)
 		{ TextSize = profile.toSize + 14 }
 	):Play()
 	if typeof(outcome.duplicateStardust) == "number" and outcome.duplicateStardust > 0 then
-		spawnPopup(HudMath.gainPopupText(outcome.duplicateStardust, "Stardust"), Color3.fromRGB(255, 196, 40), 0.5)
+		spawnPopup(HudMath.gainPopupText(outcome.duplicateStardust, "Stardust"), themeColor(Theme.Gold), 0.5)
 	end
 	if typeof(outcome.shardsGained) == "number" and outcome.shardsGained > 0 then
-		spawnPopup(HudMath.gainPopupText(outcome.shardsGained, "Shards"), Color3.fromRGB(90, 240, 255), 0.54)
+		spawnPopup(HudMath.gainPopupText(outcome.shardsGained, "Shards"), themeColor(Theme.TitleCyan), 0.54)
 	end
 	hud.revealBackdrop.BackgroundColor3 = tierColor:Lerp(Color3.new(0, 0, 0), 0.75)
 	hud.revealBackdrop.BackgroundTransparency = profile.backdropTransparency
@@ -781,7 +787,7 @@ local function requestRoll()
 		hud.forgeGreenZone.Size = UDim2.fromScale(1, zoneHalfWidth * 2)
 		hud.forgeFeedbackLabel.Text = "Click anywhere to hit the green zone!"
 		hud.forgeTierLabel.Text = ""
-		hud.forgePlanet.BackgroundColor3 = Color3.fromRGB(168, 158, 145)
+		hud.forgePlanet.BackgroundColor3 = themeColor(Theme.PlanetCommon)
 		hud.forgePlanet.Size = UDim2.fromOffset(40, 40)
 		hud.forgeHammer.Rotation = -35
 		hud.forgePanel.Visible = true
@@ -855,7 +861,7 @@ local function requestRoll()
 					then string.format("%s! +%.1f luck", tostring(outcome.strikeGrade or ""), bonus)
 					else string.format("%s - no bonus", tostring(outcome.strikeGrade or "MISS"))
 				if bonus > 0 then
-					spawnPopup(string.format("+%.1f luck", bonus), Color3.fromRGB(60, 220, 90), 0.3)
+					spawnPopup(string.format("+%.1f luck", bonus), themeColor(Theme.PopupGreen), 0.3)
 				end
 				hud.statusLabel.Text = ""
 				-- The lock runs from the strike; the animation plays

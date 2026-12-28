@@ -51,6 +51,23 @@ local Theme = {
 	-- Style pass 4/5 (#726): chunky primitive clouds over the
 	-- bright midday sky (PlotService mirrors this value).
 	CloudWhite = { r = 248, g = 250, b = 255 } :: Rgb,
+	-- Style pass 5/5 (#727) consistency sweep: the last hardcoded
+	-- client colours live here too, so HUD/panels/popups/forge
+	-- panel/version share the one palette above. TitleCyan /
+	-- TitlePurple match the Cosmic/Epic rarity accents and
+	-- PlanetCommon the Common body colour (RarityData), so the
+	-- title and idle forge planet read as the same rarity language.
+	TitleCyan = { r = 90, g = 240, b = 255 } :: Rgb,
+	TitlePurple = { r = 190, g = 110, b = 255 } :: Rgb,
+	PopupGreen = { r = 60, g = 220, b = 90 } :: Rgb,
+	ForgeTrack = { r = 40, g = 40, b = 52 } :: Rgb,
+	AnvilBase = { r = 90, g = 95, b = 110 } :: Rgb,
+	AnvilStem = { r = 70, g = 75, b = 90 } :: Rgb,
+	AnvilTop = { r = 120, g = 128, b = 145 } :: Rgb,
+	PlanetCommon = { r = 168, g = 158, b = 145 } :: Rgb,
+	HammerWood = { r = 150, g = 105, b = 60 } :: Rgb,
+	HammerHead = { r = 140, g = 148, b = 165 } :: Rgb,
+	VersionText = { r = 200, g = 205, b = 225 } :: Rgb,
 	-- Motion (#725): panel pop + button juice timing/scales.
 	PanelPopFromScale = 0.92,
 	PanelOpenSeconds = 0.18,
@@ -179,6 +196,13 @@ local ICONS: { [string]: { IconShape } } = {
 
 function Theme.iconShapes(name: string): { IconShape }
 	return ICONS[name] or { { kind = "diamond", x = 0.25, y = 0.25, w = 0.5, h = 0.5, fill = "main" } }
+end
+
+-- Text-in-frame range (#727, extending #604 from HUD to panels):
+-- scaled text may shrink from its design size down to a legible
+-- floor at narrow aspects, never grow past the design size.
+function Theme.fittedTextSizeRange(designSize: number): (number, number)
+	return designSize, math.min(8, designSize)
 end
 
 return Theme

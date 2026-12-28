@@ -6,7 +6,8 @@
 -- dot on SHOP while an upgrade is affordable, centered charcoal
 -- modal panels with bright green headers and a red X, an Index
 -- grid of rarity-tinted silhouette cards (??? + 1-in-N) with a
--- navy tap detail pane + completion progress, "-- SECTION --"
+-- navy detail pane (tap selects, hover previews the tooltip,
+-- #727) + completion progress, "-- SECTION --"
 -- dividers, green primary / pink secondary / greyed inert rows.
 -- No GUI instances are authored in Studio. Data comes from PanelMath;
 -- wiring (remotes, state) lives in HudController.client.luau. Buying
@@ -58,6 +59,19 @@ local function outline(parent: Instance, thickness: number, rgb: Theme.Rgb?): UI
 	return stroke
 end
 
+-- Fit text to its own box (#727, same rule as Hud #604): wrap +
+-- scale down (never above the design size) so panel text stays
+-- inside its frame at narrow aspects instead of clipping.
+local function fitText(textObject: TextLabel | TextButton, designSize: number)
+	local maxSize, minSize = Theme.fittedTextSizeRange(designSize)
+	textObject.TextWrapped = true
+	textObject.TextScaled = true
+	local constraint = Instance.new("UITextSizeConstraint")
+	constraint.MaxTextSize = maxSize
+	constraint.MinTextSize = minSize
+	constraint.Parent = textObject
+end
+
 local function makeLabel(parent: Instance, name: string, textSize: number): TextLabel
 	local textLabel = Instance.new("TextLabel")
 	textLabel.Name = name
@@ -66,6 +80,7 @@ local function makeLabel(parent: Instance, name: string, textSize: number): Text
 	textLabel.TextColor3 = color(Theme.White)
 	textLabel.TextSize = textSize
 	textLabel.TextStrokeTransparency = 0
+	fitText(textLabel, textSize)
 	outline(textLabel, 2)
 	textLabel.Parent = parent
 	return textLabel
@@ -161,6 +176,7 @@ local function makeToggle(
 	button.TextSize = 20
 	button.TextWrapped = true
 	button.TextYAlignment = Enum.TextYAlignment.Bottom
+	fitText(button, 20)
 	button.AutoButtonColor = true
 	button.Parent = parent
 	local corner = Instance.new("UICorner")
@@ -276,6 +292,7 @@ local function makePanel(parent: Instance, name: string, title: string, header: 
 	close.Text = "X"
 	close.TextColor3 = color(Theme.White)
 	close.TextSize = 26
+	fitText(close, 26)
 	close.ZIndex = 10
 	close.Parent = panel
 	local closeCorner = Instance.new("UICorner")
@@ -372,6 +389,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	sellFuseAction.TextColor3 = color(Theme.White)
 	sellFuseAction.TextSize = 16
 	sellFuseAction.TextWrapped = true
+	fitText(sellFuseAction, 16)
 	sellFuseAction.Active = false
 	sellFuseAction.AutoButtonColor = false
 	sellFuseAction.ZIndex = 10
@@ -450,6 +468,7 @@ function Panels.build(playerGui: PlayerGui): PanelRefs
 	craftButton.TextColor3 = color(Theme.White)
 	craftButton.TextSize = 16
 	craftButton.TextWrapped = true
+	fitText(craftButton, 16)
 	craftButton.Active = false
 	craftButton.AutoButtonColor = false
 	craftButton.ZIndex = 10
@@ -578,6 +597,12 @@ local lastFormat: (number) -> string = function(value: number): string
 	return tostring(value)
 end
 local selectedCell = 0
+-- Hover tooltip preview (#727, reference 12:22): hovering an Index
+-- cell previews its detail in the navy pane without selecting it
+-- (craft still acts on the tapped cell only); leaving restores
+-- the selected cell's detail. Touch keeps tap-to-select.
+local hoverCell = 0
+local lastTierColors: { [string]: Color3 } = {}
 -- Body armed for craft confirm (first click), crafted on second
 -- click (#585), mirroring pendingDmNode below.
 local pendingCraftBodyId: string? = nil
@@ -695,6 +720,21 @@ local function refreshCraftButton(refs: PanelRefs)
 	end
 end
 
+local function showDetail(refs: PanelRefs, entry: PanelMath.IndexEntry)
+	refs.indexDetail.Text = detailText(entry)
+	refs.indexDetail.TextColor3 = lastTierColors[entry.tier] or color(Theme.White)
+end
+
+local function restoreDetail(refs: PanelRefs)
+	local entry = if selectedCell >= 1 then lastEntries[selectedCell] else nil
+	if entry ~= nil then
+		showDetail(refs, entry)
+	else
+		refs.indexDetail.Text = "Tap a body for details"
+		refs.indexDetail.TextColor3 = color(Theme.White)
+	end
+end
+
 local function indexCell(refs: PanelRefs, index: number): TextButton
 	local cell = refs.indexCells[index]
 	if cell == nil then
@@ -705,6 +745,7 @@ local function indexCell(refs: PanelRefs, index: number): TextButton
 		cell.TextColor3 = color(Theme.White)
 		cell.TextSize = 15
 		cell.TextWrapped = true
+		fitText(cell, 15)
 		cell.LayoutOrder = index
 		cell.ZIndex = 10
 		cell.Parent = refs.indexList
@@ -720,9 +761,22 @@ local function indexCell(refs: PanelRefs, index: number): TextButton
 				if pendingCraftBodyId ~= entry.bodyId then
 					pendingCraftBodyId = nil
 				end
-				refs.indexDetail.Text = detailText(entry)
+				showDetail(refs, entry)
 			end
 			refreshCraftButton(refs)
+		end)
+		cell.MouseEnter:Connect(function()
+			hoverCell = index
+			local entry = lastEntries[index]
+			if entry ~= nil then
+				showDetail(refs, entry)
+			end
+		end)
+		cell.MouseLeave:Connect(function()
+			if hoverCell == index then
+				hoverCell = 0
+				restoreDetail(refs)
+			end
 		end)
 	end
 	return cell
@@ -743,6 +797,7 @@ function Panels.renderIndex(
 	onCraft: (string) -> ()
 )
 	lastEntries = entries
+	lastTierColors = tierColors
 	lastFormat = formatNumber
 	lastCraftEnabled = craftEnabled
 	lastOnCraft = onCraft
@@ -785,9 +840,12 @@ function Panels.renderIndex(
 	for index = #entries + 1, #refs.indexCells do
 		refs.indexCells[index].Visible = false
 	end
-	if selectedCell >= 1 and entries[selectedCell] ~= nil then
-		refs.indexDetail.Text = detailText(entries[selectedCell])
-		refs.indexDetail.TextColor3 = tierColors[entries[selectedCell].tier] or color(Theme.White)
+	-- A hovered cell keeps its tooltip preview across StateSync
+	-- re-renders; otherwise the selected cell's detail shows.
+	if hoverCell >= 1 and entries[hoverCell] ~= nil then
+		showDetail(refs, entries[hoverCell])
+	elseif selectedCell >= 1 and entries[selectedCell] ~= nil then
+		showDetail(refs, entries[selectedCell])
 	end
 	refreshCraftButton(refs)
 	local mutationLines = {}
@@ -814,9 +872,10 @@ local function upgradeButton(refs: PanelRefs, index: number): TextButton
 		button.Size = UDim2.new(1, -8, 0, 52)
 		button.BackgroundColor3 = color(Theme.DisabledGrey)
 		button.Font = Enum.Font.LuckiestGuy
-		button.TextColor3 = Color3.fromRGB(255, 255, 255)
+		button.TextColor3 = color(Theme.White)
 		button.TextSize = 16
 		button.TextWrapped = true
+		fitText(button, 16)
 		button.ZIndex = 10
 		button.LayoutOrder = index
 		button.Parent = refs.upgradeList
@@ -895,9 +954,10 @@ local function dmButton(refs: PanelRefs, index: number): TextButton
 		button.Size = UDim2.new(1, -8, 0, 52)
 		button.BackgroundColor3 = color(Theme.DisabledGrey)
 		button.Font = Enum.Font.LuckiestGuy
-		button.TextColor3 = Color3.fromRGB(255, 255, 255)
+		button.TextColor3 = color(Theme.White)
 		button.TextSize = 16
 		button.TextWrapped = true
+		fitText(button, 16)
 		button.ZIndex = 10
 		button.LayoutOrder = index
 		button.Parent = refs.dmList
@@ -1154,6 +1214,7 @@ local function sellFuseButton(refs: PanelRefs, index: number): TextButton
 		button.TextColor3 = color(Theme.White)
 		button.TextSize = 15
 		button.TextWrapped = true
+		fitText(button, 15)
 		button.ZIndex = 10
 		button.LayoutOrder = index
 		button.Parent = refs.sellFuseList

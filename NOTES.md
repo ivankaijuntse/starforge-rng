@@ -374,7 +374,7 @@
   slider/luck/server logic and tier pauses unchanged, no constant
   income popups (1s tick would spam; orbit +N labels stay).
 - Style pass 4/5 spec (agent-board #726, fresh-eyes check of
-  passes 1-3 vs reference video; pass 5 #727 remains): ranked
+  passes 1-3 vs reference video; pass 5 #727 below): ranked
   gaps were letter-glyph rail icons, Lighting-only sky, and low
   stud density. Fixed: rail badges are drawn shape icons
   (Theme.iconShapes pure descriptors -- shop bag, index book,
@@ -388,6 +388,31 @@
   pill icon buttons (no features to attach), zone recolouring
   (by design, no zones). Style only; gameplay/economy/odds/
   labels/version placement unchanged.
+- Style pass 5/5 spec (agent-board #727, final check vs
+  reference video; completes passes 1-5 #723-#727): Index hover
+  tooltip -- hovering a cell previews its detail (rarity-tinted
+  text on the navy pane, reference 12:22) without selecting it,
+  leaving restores the tapped cell, craft still acts on the
+  tapped cell only, touch keeps tap-to-select, and the preview
+  survives StateSync re-renders. Panel text now fits its frame
+  like the HUD (#604 rule extended: wrap + TextScaled capped at
+  design size, floor 8, Theme.fittedTextSizeRange pinned in
+  theme.spec) on labels, rail toggles, close X, Index cells and
+  shop/DM/sell-fuse rows/action/craft buttons, so narrow aspects
+  shrink text instead of clipping it. One-palette sweep: the
+  last hardcoded client colours (title gradient, forge
+  track/zone/anvil/hammer/idle planet, gain popups, version
+  label) are Theme entries; title ends match the Cosmic/Epic
+  rarity accents and the idle planet the Common body colour.
+  Accepted remaining differences (final): no zone recolouring
+  or top pill icon buttons (no such starforge features; adding
+  them would mimic reference gameplay), no stone-floor studs
+  (part count under feet; grass/path studs already dense), no
+  chunk physics bounce or glow trails (pooled tween-settle
+  chunks keep the perf cap; no movement mechanic to trail), no
+  constant income popups (1s tick spam), letter-free drawn
+  icons instead of copied art. Style only; gameplay/economy/
+  odds/timing/labels/version placement unchanged.
 - Roll (T5): `src/server/RollService.server.luau` is the
   server-authoritative roll handler wiring; the pure core is
   `src/server/RollCore.luau` (ModuleScript, since a .server Script
@@ -1094,3 +1119,39 @@ the same PR.
   (denser studs; hover tooltip deferred). Studio playtest owed
   (no Studio here): icon readability at rail size, clouds over
   spawn/forge views, stud density/perf, v0.15.0 bottom-right.
+
+- 2026-12-28 (agent-board #727, muse-builder-1): style pass 5/5,
+  final check vs reference video (youtube 0SAmzM5OJzs; style
+  only, no gameplay/assets copied), completing passes 1-5
+  (#723-#727). Fixed the closable deferred gaps from pass 4:
+  Index hover tooltip preview in the navy detail pane (12:22;
+  hover never selects or arms craft, leave restores the tapped
+  cell, touch unchanged); panel text-in-frame fit (the #604 HUD
+  rule now covers panel labels/toggles/cells/rows/buttons via
+  Theme.fittedTextSizeRange, so narrow aspects shrink text to
+  an 8pt floor instead of clipping, wide aspects cap at design
+  size); one-palette consistency sweep (title gradient, forge
+  panel parts, gain popups, version label now Theme colours,
+  matching rarity accents/Common body colour). Config.Version
+  0.15.0 -> 0.16.0 (minor, feature). Pass log complete: pass 1
+  UI/HUD #723 v0.12.0, pass 2 world/GFX #724 v0.13.0, pass 3
+  animation/feedback #725 v0.14.0, pass 4 fresh-eyes fixes #726
+  v0.15.0, pass 5 final polish #727 v0.16.0 -- one chunky genre
+  language across rail/panels/world/signs/reveals, original
+  primitives only. Final CHECK vs video: opening/UI 0:00-1:20
+  (drawn rail icons, no-panel stats, pill title, clouds, dense
+  studs), panels 2:14/4:44/5:00/6:28 (charcoal/green header/red
+  X/rarity cards/dividers/greyed, now text-fitted), pedestal/
+  banner/signs/stalls 0:44-2:12, zone identities 3:08/7:24/
+  7:50/9:30/11:08 (corner crystal accents, no zones -- accepted,
+  no such feature), impact/popups/reveals 0:16/0:58/4:26/
+  10:22/11:12/11:16/11:48, late density 11:30-12:44 and tooltip
+  12:22 (hover preview now matches). Accepted differences and
+  why: zone recolouring + top pill buttons (would invent
+  reference gameplay), stone-floor studs (part count/feet),
+  chunk bounce/trails (perf cap, nothing to trail), constant
+  income popups (tick spam). Gameplay/economy/odds/timing
+  unchanged, odds panel Studio-only, version bottom-right.
+  Studio playtest owed (no Studio here; owner checklist in PR
+  covers all 5 passes): hover preview vs tap/craft, narrow +
+  wide aspect text fit, v0.16.0 bottom-right.

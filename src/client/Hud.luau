@@ -138,12 +138,13 @@ end
 -- Fit text to its own box (#604): wrap instead of overflowing, and
 -- scale the font down (never above the design size) when the box is
 -- too narrow/short for the text at that size.
-local function fitText(textObject: TextLabel | TextButton, maxTextSize: number)
+local function fitText(textObject: TextLabel | TextButton, designSize: number)
+	local maxSize, minSize = Theme.fittedTextSizeRange(designSize)
 	textObject.TextWrapped = true
 	textObject.TextScaled = true
 	local constraint = Instance.new("UITextSizeConstraint")
-	constraint.MaxTextSize = maxTextSize
-	constraint.MinTextSize = math.min(8, maxTextSize)
+	constraint.MaxTextSize = maxSize
+	constraint.MinTextSize = minSize
 	constraint.Parent = textObject
 end
 
@@ -231,7 +232,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	local title = label(topBackdrop, "Title", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.96, 0.9), 36)
 	title.Text = "Starforge RNG"
 	local titleGradient = Instance.new("UIGradient")
-	titleGradient.Color = ColorSequence.new(Color3.fromRGB(90, 240, 255), Color3.fromRGB(190, 110, 255))
+	titleGradient.Color = ColorSequence.new(color(Theme.TitleCyan), color(Theme.TitlePurple))
 	titleGradient.Parent = title
 
 	local stardustLabel = label(counterBackdrop, "Stardust", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.96, 0.4), 36)
@@ -320,7 +321,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	rollButton.BackgroundColor3 = color(Theme.ShopGreen)
 	rollButton.Font = Enum.Font.LuckiestGuy
 	rollButton.Text = "FORGE"
-	rollButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+	rollButton.TextColor3 = color(Theme.White)
 	rollButton.TextSize = 34
 	fitText(rollButton, 34)
 	rollButton.AutoButtonColor = true
@@ -372,7 +373,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	-- Vertical slider track + green zone + marker (controller sets
 	-- the zone band and marker height from the server slider).
 	local forgeTrack =
-		forgePart("SliderTrack", UDim2.fromScale(0.1, 0.56), UDim2.fromScale(0.06, 0.74), Color3.fromRGB(40, 40, 52), 5)
+		forgePart("SliderTrack", UDim2.fromScale(0.1, 0.56), UDim2.fromScale(0.06, 0.74), color(Theme.ForgeTrack), 5)
 	local trackCorner = Instance.new("UICorner")
 	trackCorner.CornerRadius = UDim.new(0.5, 0)
 	trackCorner.Parent = forgeTrack
@@ -381,7 +382,7 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	forgeGreenZone.AnchorPoint = Vector2.new(0.5, 0.5)
 	forgeGreenZone.Position = UDim2.fromScale(0.5, 0.5)
 	forgeGreenZone.Size = UDim2.fromScale(1, 0.18)
-	forgeGreenZone.BackgroundColor3 = Color3.fromRGB(60, 220, 90)
+	forgeGreenZone.BackgroundColor3 = color(Theme.PopupGreen)
 	forgeGreenZone.BackgroundTransparency = 0.25
 	forgeGreenZone.BorderSizePixel = 0
 	forgeGreenZone.ZIndex = 6
@@ -391,18 +392,18 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	forgeMarker.AnchorPoint = Vector2.new(0.5, 0.5)
 	forgeMarker.Position = UDim2.fromScale(0.5, 1)
 	forgeMarker.Size = UDim2.new(1.9, 0, 0, 6)
-	forgeMarker.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	forgeMarker.BackgroundColor3 = color(Theme.White)
 	forgeMarker.BorderSizePixel = 0
 	forgeMarker.ZIndex = 7
 	forgeMarker.Parent = forgeTrack
 	outline(forgeMarker, 1)
 
 	-- Anvil (top plate, stem, base) with the planet resting on it.
-	forgePart("AnvilBase", UDim2.fromScale(0.56, 0.82), UDim2.fromScale(0.34, 0.07), Color3.fromRGB(90, 95, 110), 5)
-	forgePart("AnvilStem", UDim2.fromScale(0.56, 0.76), UDim2.fromScale(0.12, 0.08), Color3.fromRGB(70, 75, 90), 5)
-	forgePart("AnvilTop", UDim2.fromScale(0.56, 0.71), UDim2.fromScale(0.44, 0.06), Color3.fromRGB(120, 128, 145), 5)
+	forgePart("AnvilBase", UDim2.fromScale(0.56, 0.82), UDim2.fromScale(0.34, 0.07), color(Theme.AnvilBase), 5)
+	forgePart("AnvilStem", UDim2.fromScale(0.56, 0.76), UDim2.fromScale(0.12, 0.08), color(Theme.AnvilStem), 5)
+	forgePart("AnvilTop", UDim2.fromScale(0.56, 0.71), UDim2.fromScale(0.44, 0.06), color(Theme.AnvilTop), 5)
 	local forgePlanet =
-		forgePart("Planet", UDim2.fromScale(0.56, 0.56), UDim2.fromOffset(52, 52), Color3.fromRGB(168, 158, 145), 6)
+		forgePart("Planet", UDim2.fromScale(0.56, 0.56), UDim2.fromOffset(52, 52), color(Theme.PlanetCommon), 6)
 	local planetCorner = Instance.new("UICorner")
 	planetCorner.CornerRadius = UDim.new(0.5, 0)
 	planetCorner.Parent = forgePlanet
@@ -411,14 +412,14 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	-- Hammer: handle frame the controller swings (Rotation tween),
 	-- head across its top. Pivot is the handle centre.
 	local forgeHammer =
-		forgePart("Hammer", UDim2.fromScale(0.84, 0.5), UDim2.fromOffset(14, 96), Color3.fromRGB(150, 105, 60), 7)
+		forgePart("Hammer", UDim2.fromScale(0.84, 0.5), UDim2.fromOffset(14, 96), color(Theme.HammerWood), 7)
 	forgeHammer.Rotation = -35
 	local hammerHead = Instance.new("Frame")
 	hammerHead.Name = "HammerHead"
 	hammerHead.AnchorPoint = Vector2.new(0.5, 0.5)
 	hammerHead.Position = UDim2.fromScale(0.5, 0.02)
 	hammerHead.Size = UDim2.fromOffset(58, 24)
-	hammerHead.BackgroundColor3 = Color3.fromRGB(140, 148, 165)
+	hammerHead.BackgroundColor3 = color(Theme.HammerHead)
 	hammerHead.BorderSizePixel = 0
 	hammerHead.ZIndex = 7
 	hammerHead.Parent = forgeHammer
