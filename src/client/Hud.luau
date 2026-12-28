@@ -26,7 +26,9 @@ export type HudRefs = {
 	oddsLabel: TextLabel,
 	revealLabel: TextLabel,
 	revealTierLabel: TextLabel,
+	revealTierStroke: UIStroke,
 	popups: { TextLabel },
+	popupStrokes: { UIStroke },
 	revealBackdrop: Frame,
 	revealFlash: Frame,
 	revealStroke: UIStroke,
@@ -272,12 +274,17 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 	revealTierLabel.TextStrokeTransparency = 1
 	revealTierLabel.ZIndex = 3
 	revealTierLabel.Parent = screenGui
-	outline(revealTierLabel, 3)
+	-- UIStroke.Transparency is independent of TextTransparency
+	-- (#746): retain the stroke so the controller fades/restores it
+	-- with the text; start transparent like the label.
+	local revealTierStroke = outline(revealTierLabel, 3)
+	revealTierStroke.Transparency = 1
 
 	-- Pooled floating gain popups (#725): fixed pool built once,
 	-- controller reuses round-robin (rise + fade), never allocates
 	-- per gain. Outlined, tier/gain coloured by the controller.
 	local popups: { TextLabel } = {}
+	local popupStrokes: { UIStroke } = {}
 	for index = 1, HudMath.popupProfile().poolSize do
 		local popup = Instance.new("TextLabel")
 		popup.Name = "GainPopup" .. index
@@ -293,8 +300,11 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 		popup.Visible = false
 		popup.ZIndex = 12
 		popup.Parent = screenGui
-		outline(popup, 3)
+		-- Retained for the controller's rise/fade (#746, as above).
+		local popupStroke = outline(popup, 3)
+		popupStroke.Transparency = 1
 		table.insert(popups, popup)
+		table.insert(popupStrokes, popupStroke)
 	end
 
 	local statusLabel = label(screenGui, "Status", UDim2.fromScale(0.5, 0.92), UDim2.fromScale(0.8, 0.04), 15)
@@ -504,7 +514,9 @@ function Hud.build(playerGui: PlayerGui, showOddsPanel: boolean): HudRefs
 		oddsLabel = oddsLabel,
 		revealLabel = revealLabel,
 		revealTierLabel = revealTierLabel,
+		revealTierStroke = revealTierStroke,
 		popups = popups,
+		popupStrokes = popupStrokes,
 		revealBackdrop = revealBackdrop,
 		revealFlash = revealFlash,
 		revealStroke = revealStroke,

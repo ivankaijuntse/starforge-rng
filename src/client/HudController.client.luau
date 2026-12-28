@@ -65,12 +65,21 @@ local function spawnPopup(text: string, popupColor: Color3, yScale: number?)
 	popup.Position = UDim2.fromScale(0.42 + (index % 3) * 0.08, startY)
 	popup.TextTransparency = 0
 	popup.TextStrokeTransparency = 0
+	-- Restore the outline with the text (#746): UIStroke.Transparency
+	-- does not follow TextTransparency, so it fades separately below.
+	local popupStroke = hud.popupStrokes[index]
+	popupStroke.Transparency = 0
 	popup.Visible = true
 	TweenService:Create(popup, TweenInfo.new(profile.seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Position = UDim2.fromScale(0.42 + (index % 3) * 0.08, startY - profile.riseScale),
 		TextTransparency = 1,
 		TextStrokeTransparency = 1,
 	}):Play()
+	TweenService:Create(
+		popupStroke,
+		TweenInfo.new(profile.seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Transparency = 1 }
+	):Play()
 	task.delay(profile.seconds, function()
 		if popupGenerations[index] == generation then
 			popup.Visible = false
@@ -90,6 +99,8 @@ local rolling = false
 local buying = false
 local revealTween: Tween? = nil
 local revealFadeTween: Tween? = nil
+local revealTierFadeTween: Tween? = nil
+local revealTierStrokeFadeTween: Tween? = nil
 local revealFlashTween: Tween? = nil
 local revealStrokeTween: Tween? = nil
 local revealGeneration = 0
@@ -551,6 +562,8 @@ local function showReveal(outcome: any)
 	hud.revealTierLabel.TextColor3 = tierColor
 	hud.revealTierLabel.TextTransparency = 0
 	hud.revealTierLabel.TextStrokeTransparency = profile.strokeTransparency
+	-- Restore the rarity-word outline with the text (#746).
+	hud.revealTierStroke.Transparency = 0
 	hud.revealTierLabel.TextSize = profile.fromSize
 	TweenService:Create(
 		hud.revealTierLabel,
@@ -596,6 +609,12 @@ local function showReveal(outcome: any)
 	if revealFadeTween ~= nil then
 		revealFadeTween:Cancel()
 	end
+	if revealTierFadeTween ~= nil then
+		revealTierFadeTween:Cancel()
+	end
+	if revealTierStrokeFadeTween ~= nil then
+		revealTierStrokeFadeTween:Cancel()
+	end
 	hud.revealLabel.TextSize = profile.fromSize
 	local tween = TweenService:Create(
 		hud.revealLabel,
@@ -620,11 +639,22 @@ local function showReveal(outcome: any)
 			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ BackgroundTransparency = 1 }
 		):Play()
-		TweenService:Create(
+		local tierFade = TweenService:Create(
 			hud.revealTierLabel,
 			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ TextTransparency = 1, TextStrokeTransparency = 1 }
-		):Play()
+		)
+		revealTierFadeTween = tierFade
+		tierFade:Play()
+		-- Fade the outline too (#746), else the dark rarity-word
+		-- stroke stays on screen after the text is gone.
+		local tierStrokeFade = TweenService:Create(
+			hud.revealTierStroke,
+			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Transparency = 1 }
+		)
+		revealTierStrokeFadeTween = tierStrokeFade
+		tierStrokeFade:Play()
 	end)
 end
 

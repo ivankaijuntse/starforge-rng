@@ -365,7 +365,9 @@
   all destroyed/cancelled with the session. Client: pooled gain
   popups (duplicate Stardust/shards, strike luck, sell/fuse --
   server numbers only), big floating tier-coloured rarity word
-  over the reveal, forge-panel planet pop, panel open/close
+  over the reveal (rarity-word/popup UIStroke refs retained in
+  HudRefs and faded/restored with the text, #746 -- UIStroke
+  transparency is independent of TextTransparency), forge-panel planet pop, panel open/close
   UIScale pop (intended state in PanelOpen attribute, generation-
   guarded close), hover/press juice on rail/close/action/craft/
   FORGE/CLAIM buttons. Style only: no copied assets/animations,
@@ -1048,3 +1050,7 @@ the same PR.
   (no Studio here): hit burst/pop at Common/Epic/top tier,
   popup readability over bright plot, rarity word, panel pop +
   rapid toggle, button juice, sell/fuse popups, v0.14.0.
+  Review fix (#746, board #745): rarity-word and pooled-popup
+  UIStrokes are retained and faded/restored with their text
+  (generation/tween-cancel guarded), so no dark outline remains
+  after the fade; version stays v0.14.0 (PR #49 unmerged).
