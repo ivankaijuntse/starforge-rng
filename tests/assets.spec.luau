@@ -1,6 +1,6 @@
 --!strict
 -- Pure-logic spec for the owner asset config (agent-board #784;
--- #785 pass 2/3 composition pins):
+-- #785 pass 2/3 composition pins; #786 pass 3/3 final pins):
 -- every owner-supplied ID is logged exactly once with a verified
 -- identity, enabled assets have in-fence placements, and disabled
 -- assets state why. The loader itself needs the DataModel, so it is
@@ -42,6 +42,15 @@ local function run(): number
 	-- UI/gameplay kits stay unplaced with reasons.
 	local enabled = AssetConfig.enabledEntries()
 	check(#enabled == 3, "three prop packs enabled")
+	local totalPlacements = 0
+	for _, entry in ipairs(enabled) do
+		totalPlacements += #entry.placements
+		-- Explicit pack discriminator (#786): only verified packs
+		-- may be picked apart; everything else is placed whole.
+		check(entry.isPack, "enabled asset is a verified pack: " .. entry.name)
+	end
+	check(totalPlacements == 16, "final placement count is 16 per plot")
+	check(totalPlacements <= AssetConfig.MaxPlacementsPerPlot, "placements within per-plot cap")
 	for _, entry in ipairs(enabled) do
 		check(#entry.placements >= 2, "enabled asset placed: " .. entry.name)
 		for _, placement in ipairs(entry.placements) do
@@ -72,6 +81,9 @@ local function run(): number
 					and other.dz == placement.dz
 					and other.targetHeightStuds == placement.targetHeightStuds
 					and other.maxFootprintStuds == placement.maxFootprintStuds
+					and other.zoneTint.r == placement.zoneTint.r
+					and other.zoneTint.g == placement.zoneTint.g
+					and other.zoneTint.b == placement.zoneTint.b
 				then
 					mirrored = true
 				end
@@ -81,6 +93,7 @@ local function run(): number
 	end
 	for _, entry in ipairs(AssetConfig.Entries) do
 		if not entry.enabled then
+			check(not entry.isPack, "disabled asset is not a pickable pack: " .. entry.name)
 			check(#entry.placements == 0, "disabled asset unplaced: " .. entry.name)
 			check(entry.note ~= "", "disabled asset states why: " .. entry.name)
 		end
@@ -92,6 +105,19 @@ local function run(): number
 	check(AssetConfig.MaxDescendantsPerProp > 0, "descendant cap positive")
 	check(AssetConfig.MinScale > 0 and AssetConfig.MinScale < 1, "min scale clamps down")
 	check(AssetConfig.MaxScale > 1, "max scale clamps up")
+	check(AssetConfig.MaxDescendantsPerPlot >= AssetConfig.MaxDescendantsPerProp, "plot budget covers one prop")
+	check(AssetConfig.PlaceholderTintBlend > 0 and AssetConfig.PlaceholderTintBlend < 1, "tint blend is partial")
+
+	-- Zone tint (#786): near-grey placeholder parts blend toward
+	-- the zone colour; saturated authored colours and near-black
+	-- detail are returned exact.
+	local grass = { r = 118, g = 230, b = 72 }
+	local gr, gg, gb = AssetConfig.tintForPart(0.5, 0.5, 0.5, grass)
+	check(gg > 0.5 and gr < 0.5 and gb < 0.5, "grey part blends toward grass tint")
+	local sr, sg, sb = AssetConfig.tintForPart(0.9, 0.1, 0.1, grass)
+	check(sr == 0.9 and sg == 0.1 and sb == 0.1, "saturated authored colour untouched")
+	local kr, kg, kb = AssetConfig.tintForPart(0.02, 0.02, 0.02, grass)
+	check(kr == 0.02 and kg == 0.02 and kb == 0.02, "near-black detail untouched")
 
 	return checks
 end
