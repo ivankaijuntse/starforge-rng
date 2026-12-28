@@ -44,7 +44,10 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   with drawn shape icon badges (pass 4/5, #726) + SHOP notify dot, charcoal panels with green
   headers/red X, rarity-tinted Index cards, green/pink/grey button
   states, bottom-left stats with no panel, top-center pill title,
-  bottom-right friend-boost + version labels). Panel text
+  bottom-right friend-boost + version labels; pass 5/5 #727 adds
+  an Index hover tooltip preview in the navy detail pane -- hover
+  never selects, tap/craft unchanged -- and one shared Theme
+  palette for title/forge-panel/popup/version colours). Panel text
   is parented inside its panel frame and wraps/scales to fit the
   box at any aspect ratio; there is no next-upgrade HUD bar.
 - **Manual rolling only (#607):** one centred FORGE button; there is

@@ -106,6 +106,20 @@ local function run(): number
 	check(#fallback == 1 and fallback[1].kind == "diamond", "unknown icon falls back to diamond")
 	check(Theme.CloudWhite.r > 240 and Theme.CloudWhite.b >= Theme.CloudWhite.r, "clouds are near-white")
 
+	-- Style pass 5/5 (#727): one-palette sweep + text-fit range.
+	-- Title gradient ends are the Cosmic/Epic rarity accents, the
+	-- idle forge planet is Common body colour, popup green is the
+	-- forge-zone green; fitted text never grows past design size
+	-- and never shrinks below the legible floor.
+	check(Theme.TitleCyan.b == 255 and Theme.TitlePurple.r > Theme.TitlePurple.g, "title gradient is cyan to purple")
+	check(Theme.PlanetCommon.r > Theme.PlanetCommon.b, "idle planet is warm Common grey-brown")
+	check(Theme.PopupGreen.g > 200 and Theme.PopupGreen.r < 100, "popup/zone green is saturated")
+	check(Theme.VersionText.b > Theme.VersionText.r, "version text is pale blue-grey")
+	local maxSize, minSize = Theme.fittedTextSizeRange(20)
+	check(maxSize == 20 and minSize == 8, "fitted text range caps at design, floors at 8")
+	local smallMax, smallMin = Theme.fittedTextSizeRange(6)
+	check(smallMax == 6 and smallMin == 6, "fitted text range never inverts")
+
 	return checks
 end
 

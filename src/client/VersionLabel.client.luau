@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Config"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui") :: PlayerGui
@@ -31,7 +32,7 @@ versionLabel.Size = UDim2.fromOffset(120, 18)
 versionLabel.BackgroundTransparency = 1
 versionLabel.Font = Enum.Font.Gotham
 versionLabel.Text = "v" .. Config.Version
-versionLabel.TextColor3 = Color3.fromRGB(200, 205, 225)
+versionLabel.TextColor3 = Color3.fromRGB(Theme.VersionText.r, Theme.VersionText.g, Theme.VersionText.b)
 versionLabel.TextSize = 13
 versionLabel.TextStrokeTransparency = 0.4
 versionLabel.TextXAlignment = Enum.TextXAlignment.Right
