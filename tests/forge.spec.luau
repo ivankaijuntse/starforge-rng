@@ -167,7 +167,10 @@ local function run(): number
 	local topImpact = ForgeMath.impactProfile(8)
 	check(commonImpact.chunkCount == 6 and commonImpact.sparkCount == 8, "common impact burst is small")
 	check(topImpact.chunkCount == 14 and topImpact.sparkCount == 32, "top impact burst hits the cap")
-	check(topImpact.popScale > commonImpact.popScale and commonImpact.popScale > 1, "planet pop overshoots, more at top")
+	check(
+		topImpact.popScale > commonImpact.popScale and commonImpact.popScale > 1,
+		"planet pop overshoots, more at top"
+	)
 	for tierIndex = 0, 8 do
 		local profile = ForgeMath.impactProfile(tierIndex)
 		check(profile.chunkCount <= 14 and profile.sparkCount <= 32, "impact capped at tier " .. tierIndex)
