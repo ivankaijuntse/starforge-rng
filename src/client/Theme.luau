@@ -48,6 +48,9 @@ local Theme = {
 	SignCream = { r = 250, g = 240, b = 214 } :: Rgb,
 	SignNavy = { r = 20, g = 26, b = 64 } :: Rgb,
 	PedestalYellow = { r = 255, g = 214, b = 64 } :: Rgb,
+	-- Style pass 4/5 (#726): chunky primitive clouds over the
+	-- bright midday sky (PlotService mirrors this value).
+	CloudWhite = { r = 248, g = 250, b = 255 } :: Rgb,
 	-- Motion (#725): panel pop + button juice timing/scales.
 	PanelPopFromScale = 0.92,
 	PanelOpenSeconds = 0.18,
@@ -120,6 +123,62 @@ function Theme.buttonScale(state: string): number
 		return 0.94
 	end
 	return 1
+end
+
+-- Drawn rail icons (style pass 4/5 #726): the pass-1 badges were
+-- letter glyphs ($ ? D S F); the reference rail carries drawn
+-- icons, so each badge is now a few code-built shapes. Pure
+-- descriptors in badge scale space (x/y = top-left, w/h = size);
+-- fill is "main" (the toggle colour), "accent" (gold), "white"
+-- or "dark" (outline). Panels renders rect/circle/diamond frames;
+-- unknown names fall back to a plain main diamond.
+export type IconShape = {
+	kind: string,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	fill: string,
+}
+
+local ICONS: { [string]: { IconShape } } = {
+	-- Shopping bag: handle posts + bar over a bag body.
+	shop = {
+		{ kind = "rect", x = 0.34, y = 0.14, w = 0.09, h = 0.24, fill = "dark" },
+		{ kind = "rect", x = 0.57, y = 0.14, w = 0.09, h = 0.24, fill = "dark" },
+		{ kind = "rect", x = 0.34, y = 0.14, w = 0.32, h = 0.09, fill = "dark" },
+		{ kind = "rect", x = 0.2, y = 0.36, w = 0.6, h = 0.5, fill = "main" },
+		{ kind = "rect", x = 0.2, y = 0.36, w = 0.6, h = 0.12, fill = "accent" },
+	},
+	-- Book: cover, spine, two page lines.
+	index = {
+		{ kind = "rect", x = 0.24, y = 0.14, w = 0.52, h = 0.72, fill = "main" },
+		{ kind = "rect", x = 0.24, y = 0.14, w = 0.13, h = 0.72, fill = "dark" },
+		{ kind = "rect", x = 0.46, y = 0.3, w = 0.22, h = 0.09, fill = "white" },
+		{ kind = "rect", x = 0.46, y = 0.48, w = 0.22, h = 0.09, fill = "white" },
+	},
+	-- Dark-matter gem: nested diamonds.
+	dm = {
+		{ kind = "diamond", x = 0.22, y = 0.22, w = 0.56, h = 0.56, fill = "main" },
+		{ kind = "diamond", x = 0.36, y = 0.36, w = 0.28, h = 0.28, fill = "white" },
+		{ kind = "diamond", x = 0.44, y = 0.44, w = 0.12, h = 0.12, fill = "dark" },
+	},
+	-- Coin: gold disc, white ring, dark centre.
+	sell = {
+		{ kind = "circle", x = 0.16, y = 0.16, w = 0.68, h = 0.68, fill = "accent" },
+		{ kind = "circle", x = 0.28, y = 0.28, w = 0.44, h = 0.44, fill = "white" },
+		{ kind = "circle", x = 0.42, y = 0.42, w = 0.16, h = 0.16, fill = "main" },
+	},
+	-- Fuse: two bodies merging, spark where they meet.
+	fuse = {
+		{ kind = "circle", x = 0.08, y = 0.3, w = 0.46, h = 0.46, fill = "main" },
+		{ kind = "circle", x = 0.46, y = 0.3, w = 0.46, h = 0.46, fill = "accent" },
+		{ kind = "diamond", x = 0.4, y = 0.4, w = 0.2, h = 0.2, fill = "white" },
+	},
+}
+
+function Theme.iconShapes(name: string): { IconShape }
+	return ICONS[name] or { { kind = "diamond", x = 0.25, y = 0.25, w = 0.5, h = 0.5, fill = "main" } }
 end
 
 return Theme
