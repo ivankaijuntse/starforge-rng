@@ -1340,3 +1340,33 @@ the same PR.
   playtest owed: FredokaOne rendering at HUD/panel sizes, gradient
   + stroke look on rail/cards/FORGE, Index card contrast per tier,
   v0.18.0 bottom-right.
+
+- 2026-12-28 (agent-board #806, muse-builder-1): brainrot style
+  pass 2/3 (world/model/texture look; pass 1 #805 UI, pass 3 #807
+  final). Lighting post chain in PlotService (get-or-create
+  Atmosphere/ColorCorrectionEffect saturation 0.28/SunRaysEffect
+  over the existing bright midday + primitive clouds; no Sky
+  asset -- code-first only), red carpet with gold neon trim on
+  the spawn-to-forge run, six-podium north display row with
+  rarity-palette neon tops rising to centre (bodies stay in
+  orbit -- adapted, not static podium bodies), SurfaceGui plot
+  sign arched over the south entrance naming the owner (both
+  faces, board-anchored #605), glossy smooth surfaces (all
+  makePart faces Smooth, SmoothPlastic Reflectance 0.12) with
+  studs receding (one low grass stud/tile, path studs every 6,
+  none on the carpet), forge glow up (halo shell, PointLight
+  2/28, sparks 28/s; reveal particles/flash unchanged from
+  #498/#725), owner asset-pack props untouched. Overhead labels
+  restacked (OrbitRenderer + pure Theme.overheadLabelStack,
+  pinned in theme.spec): Rare+ one outlined FredokaOne row each
+  Mutation/Rarity/Income/Name in mutation-accent/rarity-accent/
+  popup-green/white; Common/Uncommon keep the #633 stardust-only
+  label; spec Price row rejected (bodies never for sale).
+  Style only: no source code/assets/text/mechanics, gameplay/
+  economy/odds/timing and manual rolls unchanged, version
+  bottom-right. Config.Version 0.18.0 -> 0.19.0 (minor,
+  feature). Tier B (packet). Studio playtest owed: grade/
+  atmosphere/sun-ray strength at spawn + forge, carpet/podium/
+  sign framing from spawn, label stack legibility at orbit
+  distance per tier/mutation, asset props still integrated,
+  v0.19.0 bottom-right.

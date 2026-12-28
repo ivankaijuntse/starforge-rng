@@ -23,7 +23,12 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
   2/5, #724: bright midday lighting, lime studded checker grass around
   a light stone tile floor, tan studded paths, post-rail perimeter
   fence, red-roof SELL/FUSE stalls with navy signs, glowing yellow
-  forge pedestal, colour-accented crystal props; pass 4/5 #726 adds chunky primitive clouds and denser grass/path studs).
+  forge pedestal, colour-accented crystal props; pass 4/5 #726 adds chunky primitive clouds and denser grass/path studs;
+  brainrot pass 2/3 #806 adds an Atmosphere/colour-grade/SunRays
+  post chain, a red carpet with gold trim from spawn to the
+  forge, a rarity-topped podium display row, a SurfaceGui plot
+  sign over the entrance, glossy smooth surfaces with receding
+  studs, and a stronger forge glow).
   Owner-supplied Creator Store prop packs (asset pass 1/3, #784;
   pass 2/3 #785 placement/composition fixes; pass 3/3 #786 final
   polish/load-failure safety) dress the plot edges/entrance/
@@ -34,8 +39,10 @@ Design and balance source of truth: [`docs/DESIGN.md`](docs/DESIGN.md)
 - **Orbit renderer (T10):** your best bodies orbit as primitives using
   the shared rarity visual params (evenly spaced per ring, outer rings
   slower, rare tiers glowing harder), with aura discs, circling orbs,
-  floating name/tier titles from Rare up, particles, and floating
-  "+N stardust" amount-only labels (#633). The orbit anchors to your assigned plot's centre (re-resolved
+  floating titles from Rare up (brainrot pass 2/3 #806 restacks
+  them as outlined Mutation/Rarity/Income/Name rows), particles,
+  and floating "+N stardust" amount-only labels below Rare
+  (#633). The orbit anchors to your assigned plot's centre (re-resolved
   on respawn and plot-slot reuse; spawn position is only a
   pre-assignment fallback).
 - **HUD (T11):** Stardust, luck points (pity counters are hidden; the
