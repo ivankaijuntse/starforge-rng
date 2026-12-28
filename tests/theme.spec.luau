@@ -154,7 +154,10 @@ local function run(): number
 	local stack = Theme.overheadLabelStack("VoidTouched", "Epic", "+40 stardust", "Kepler")
 	check(#stack == 4, "mutated stack has four rows")
 	check(
-		stack[1].kind == "mutation" and stack[2].kind == "rarity" and stack[3].kind == "income" and stack[4].kind == "name",
+		stack[1].kind == "mutation"
+			and stack[2].kind == "rarity"
+			and stack[3].kind == "income"
+			and stack[4].kind == "name",
 		"label stack order is mutation/rarity/income/name"
 	)
 	check(stack[1].text == "VoidTouched" and stack[4].text == "Kepler", "label stack carries its texts")
